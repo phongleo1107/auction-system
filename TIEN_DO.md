@@ -9,47 +9,85 @@
 
 | Thành viên | Mảng | Tuần này đang làm | Trạng thái |
 |---|---|---|---|
-| Nguyễn Văn Toàn | Domain / OOP | | 🟡 |
-| Vũ Hoàng Anh | Server & Networking | | 🟡 |
-| Nguyễn Đình Tú | Client GUI | | 🟡 |
-| Lê Hải Phong | Logic, Data & Quality | | 🟡 |
+| Nguyễn Văn Toàn | Domain / OOP | Model và invariant dữ liệu | 🟡 |
+| Vũ Hoàng Anh | Server foundation | Protocol class, I/O và exception biên | 🟡 |
+| Nguyễn Đình Tú | Client GUI | FXML/controller khung và validation | 🟡 |
+| Lê Hải Phong | Logic, Data & Quality | DAO I/O, API nghiệp vụ và test cơ bản | 🟡 |
 
 Chú thích: 🟢 đúng tiến độ · 🟡 có chậm trễ nhỏ · 🔴 bị chặn, cần hỗ trợ
 
 ---
 
-## Tuần 6 (ngày 16/10 đến 23/10)
+## Tuần 5 (hiện tại)
+
+### Nguyễn Văn Toàn
+- **Đã làm:** Có skeleton model cơ bản.
+- **Đang làm:** Hoàn thiện `Entity`, `User`, `Item`, `Auction`, `BidTransaction`; kiểm tra quan hệ kế thừa và invariant dữ liệu.
+- **Sẽ làm tuần tới:** Áp dụng Factory Method sau khi học mẫu thiết kế.
+- **Khó khăn / cần hỗ trợ:** Cần thống nhất API model với Hải Phong trước khi viết service.
+- **Link commit / PR:**
+
+### Vũ Hoàng Anh
+- **Đã làm:** Có skeleton network và protocol.
+- **Đang làm:** Chốt `Request`/`Response`, xử lý exception ở biên và thử I/O cấu hình/cổng.
+- **Sẽ làm tuần tới:** Áp dụng Observer ở mức broadcast sau khi học mẫu thiết kế.
+- **Khó khăn / cần hỗ trợ:** Socket và serialization là phần tự học, chỉ làm spike nhỏ trong tuần 5.
+- **Link commit / PR:**
+
+### Nguyễn Đình Tú
+- **Đã làm:** Có JavaFX entry point, FXML login và controller khung.
+- **Đang làm:** Dựng màn hình login/danh sách auction và validation dữ liệu nhập.
+- **Sẽ làm tuần tới:** Tách View/Controller rõ hơn và chuẩn bị Observer phía client.
+- **Khó khăn / cần hỗ trợ:** Chưa triển khai realtime hoặc đa luồng ở tuần 5.
+- **Link commit / PR:**
+
+### Lê Hải Phong
+- **Đã làm:** Có Maven, JUnit, CI và skeleton DAO/service.
+- **Đang làm:** Viết DAO file I/O/serialization tối thiểu, API `AuctionManager`, test exception và collection.
+- **Sẽ làm tuần tới:** Áp dụng Singleton có lý do rõ ràng và bổ sung test cho Factory/Observer.
+- **Khó khăn / cần hỗ trợ:** Cần API model ổn định từ Toàn.
+- **Link commit / PR:**
+
+### Quyết định chung trong tuần
+- Tuần 5 chỉ dùng kiến thức đã học: OOP, abstract/interface, generic, collection, exception và I/O.
+- Socket/serialization chỉ làm spike tự học; server đa luồng để sau tuần 7.
+- Không mở rộng API công khai nếu chưa có review chéo.
+
+---
+
+## Tuần 6 (kế hoạch)
 
 ### Nguyễn Văn Toàn
 - **Đã làm:**
-- **Đang làm:** Chốt mô hình `Entity`, `User`, `Item`, các role và `AuctionStatus`; tạo skeleton các model và `ItemFactory`.
-- **Sẽ làm tuần tới:** Hoàn thiện thuộc tính/domain API của `Item`, `Auction`, `BidTransaction`; bổ sung test cho Factory Method và thống nhất API với Hải Phong.
+- **Đang làm:** Áp dụng Factory Method cho sản phẩm và củng cố model.
+- **Sẽ làm tuần tới:** Chuẩn bị xử lý đồng thời sau khi học đa luồng.
 - **Khó khăn / cần hỗ trợ:**
 - **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/domain-skeleton`.
 
 ### Vũ Hoàng Anh
 - **Đã làm:**
-- **Đang làm:** Chuẩn bị khung `Server`, `ClientHandler`, `Request`, `Response` và interface Observer cho luồng broadcast.
-- **Sẽ làm tuần tới:** Chốt protocol request/response với Đình Tú; cài server socket đa luồng tối thiểu và test kết nối.
+- **Đang làm:** Áp dụng Observer cho thông báo thay đổi và hoàn thiện protocol.
+- **Sẽ làm tuần tới:** Chuẩn bị thiết kế server đa luồng, chưa triển khai race-condition phức tạp.
 - **Khó khăn / cần hỗ trợ:**
 - **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/network-skeleton`.
 
 ### Nguyễn Đình Tú
 - **Đã làm:**
-- **Đang làm:** Tạo entry point JavaFX, FXML đăng nhập và controller khung để kiểm tra môi trường JavaFX.
-- **Sẽ làm tuần tới:** Dựng các màn hình danh sách/chi tiết phiên đấu giá; thống nhất protocol và callback realtime với Hoàng Anh.
+- **Đang làm:** Hoàn thiện màn hình danh sách/chi tiết và kết nối Observer phía client.
+- **Sẽ làm tuần tới:** Chuẩn bị test UI/API và refactor controller.
 - **Khó khăn / cần hỗ trợ:**
 - **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/gui-skeleton`.
 
 ### Lê Hải Phong
 - **Đã làm:**
-- **Đang làm:** Tạo Maven build, JUnit 5, Checkstyle plugin, GitHub Actions, DAO Serialization và `AuctionManager` Singleton.
-- **Sẽ làm tuần tới:** Chốt API nghiệp vụ với Toàn; cài kiểm tra bid/trạng thái, exception và test đơn vị đầu tiên.
+- **Đang làm:** Áp dụng Singleton/DAO ổn định và viết test cho pattern.
+- **Sẽ làm tuần tới:** Chuẩn bị refactor và mở rộng JUnit sau khi học kiểm thử.
 - **Khó khăn / cần hỗ trợ:**
 - **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/logic-quality-skeleton`.
 
 ### Quyết định chung trong tuần
 - Dùng `dev` làm nhánh tích hợp; `main` chỉ nhận thay đổi đã review và CI xanh.
+- Nội dung tuần 6 là kế hoạch, không coi là tiến độ đã hoàn thành.
 - Mỗi thành viên phát triển trên `feature/<ten-nhiem-vu>` và mở PR vào `dev`.
 - Skeleton tuần 6 chỉ cung cấp API và điểm nối; logic nghiệp vụ sẽ được cài từ tuần 7.
 

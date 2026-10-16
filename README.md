@@ -49,9 +49,9 @@ Các package đã được tạo theo PRD trong `src/main/java/com/team/auction`
 - `observer`, `network`: Observer và protocol/socket client-server.
 - `gui`: JavaFX entry point, controller và FXML.
 
-Tuần 6 là skeleton: các method chưa có nghiệp vụ sẽ ném
+Skeleton hiện tại là khung chuẩn bị cho tuần 6: các method chưa có nghiệp vụ sẽ ném
 `UnsupportedOperationException("TODO")`. Logic đấu giá, socket và giao diện đầy
-đủ sẽ được triển khai theo kế hoạch tuần 7 trở đi.
+đủ sẽ được triển khai theo kế hoạch các tuần tiếp theo.
 
 ## Quy tắc làm việc
 - Nhánh: `main` (ổn định), `dev` (tích hợp), `feature/<tên>` (mỗi người một nhánh)
@@ -59,14 +59,25 @@ Tuần 6 là skeleton: các method chưa có nghiệp vụ sẽ ném
 - Mọi thay đổi vào `dev` đi qua Pull Request, cần ít nhất 1 người review
 - **Mỗi thành viên phải hiểu và giải thích được toàn bộ code.** Nếu không, cả nhóm bị 0 điểm.
 
-## Phân công
+## Trạng thái học tập và phân công hiện tại
+
+Hiện tại nhóm đang ở **tuần 5**. Kiến thức đã học gồm hệ sinh thái Java, OOP,
+Java nâng cao, kế thừa/đa hình, lớp trừu tượng, interface, generic, cấu trúc dữ
+liệu, xử lý ngoại lệ và luồng vào/ra. Design pattern học ở tuần 6, đa luồng ở
+tuần 7, tái cấu trúc và kiểm thử ở tuần 8, tích hợp/triển khai ở tuần 9. Lập
+trình mạng và serialization là phần tự học.
+
+Phân công chi tiết theo giai đoạn hiện tại được duy trì trong
+[AGENT.md](AGENT.md) và [TIEN_DO.md](TIEN_DO.md).
+
+## Phân công tổng quát
 
 | Thành viên | Mảng phụ trách | Ghi chú |
 |---|---|---|
-| Nguyễn Văn Toàn | Domain / OOP | Entity, User, Item, ItemFactory |
-| Vũ Hoàng Anh | Server & Networking | Server, ClientHandler, protocol, broadcast |
-| Nguyễn Đình Tú | Client GUI | FXML, controller, màn hình realtime |
-| Lê Hải Phong | Logic, Data & Quality | AuctionManager, exception, Serialization, JUnit, CI |
+| Nguyễn Văn Toàn | Domain / OOP | Entity, User, Item, Auction, BidTransaction |
+| Vũ Hoàng Anh | Server foundation | Protocol, I/O và exception ở biên; socket spike tự học |
+| Nguyễn Đình Tú | Client GUI | FXML, controller, validation và view model |
+| Lê Hải Phong | Logic, Data & Quality | AuctionManager, DAO I/O, exception và test cơ bản |
 
 Mọi người đều review PR của các mảng khác.
 
@@ -74,6 +85,7 @@ Mọi người đều review PR của các mảng khác.
 
 | Tuần | Mục tiêu |
 |---|---|
+| 5 | Cấu trúc dữ liệu, xử lý ngoại lệ, luồng vào/ra và hoàn thiện API khung |
 | 6 | Tạo repo, skeleton, class diagram, JavaFX Hello World |
 | 7 | Observer, logic đấu giá, xử lý đồng thời |
 | 8 | Custom exception, JUnit, refactor, MVC |
@@ -82,6 +94,9 @@ Mọi người đều review PR của các mảng khác.
 | 11–12 | Tích hợp end-to-end, sửa lỗi |
 | 13–14 | Hoàn thiện UI, chức năng nâng cao, README, slide |
 | 15 | Demo và trình bày |
+
+**Tự học song song:** lập trình mạng và Java Serialization; chỉ tích hợp vào
+luồng chính sau khi protocol và API đã được review.
 
 ## Tài liệu
 - OpenJFX: https://openjfx.io/openjfx-docs/
