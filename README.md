@@ -32,10 +32,10 @@ Bài tập lớn Lập trình nâng cao, HK II 2025–2026. Nhóm 4 người.
 
 | Thành viên | Mảng phụ trách | Ghi chú |
 |---|---|---|
-| [Tên A] | Domain / OOP | Entity, User, Item, ItemFactory |
-| [Tên B] | Server & Networking | Server, ClientHandler, protocol, broadcast |
-| [Tên C] | Client GUI | FXML, controller, màn hình realtime |
-| [Tên D] | Logic, Data & Quality | AuctionManager, exception, Serialization, JUnit, CI |
+| Nguyễn Văn Toàn | Domain / OOP | Entity, User, Item, ItemFactory |
+| Vũ Hoàng Anh | Server & Networking | Server, ClientHandler, protocol, broadcast |
+| Nguyễn Đình Tú | Client GUI | FXML, controller, màn hình realtime |
+| Lê Hải Phong | Logic, Data & Quality | AuctionManager, exception, Serialization, JUnit, CI |
 
 Mọi người đều review PR của các mảng khác.
 
