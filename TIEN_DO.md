@@ -55,7 +55,7 @@ Chú thích: 🟢 đúng tiến độ · 🟡 có chậm trễ nhỏ · 🔴 b�
 
 ---
 
-## Tuần 6 (kế hoạch)
+## Tuần 6 (dự kiến)
 
 ### Nguyễn Văn Toàn
 - **Đã làm:**
