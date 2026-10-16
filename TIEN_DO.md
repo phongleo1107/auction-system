@@ -18,7 +18,7 @@ Chú thích: 🟢 đúng tiến độ · 🟡 có chậm trễ nhỏ · 🔴 b�
 
 ---
 
-## Tuần 5 (hiện tại)
+## Tuần 5 (16/10 - 23/10)
 
 ### Nguyễn Văn Toàn
 - **Đã làm:** Có skeleton model cơ bản.
