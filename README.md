@@ -22,15 +22,25 @@ Bài tập lớn Lập trình nâng cao, HK II 2025–2026. Nhóm 4 người.
 - JUnit 5, Checkstyle, GitHub Actions
 - Google Java Style Guide
 
+## Trạng thái hiện tại
+
+Repo skeleton đã được tạo đầy đủ và nhóm đang làm việc trong **tuần 5**.
+Các package, class khung, Maven, JUnit, JavaFX entry point, FXML mẫu và CI đã
+có sẵn để mọi thành viên bắt đầu phát triển ngay.
+
+Các method chưa triển khai nghiệp vụ vẫn ném
+`UnsupportedOperationException("TODO")`; đây là điểm bắt đầu để bổ sung logic
+theo nhiệm vụ tuần 5, không phải lỗi cần xử lý đồng loạt ngay lúc này.
+
 ## Bắt đầu nhanh
 
 Yêu cầu JDK 17+ và Maven 3.9+.
 
 ```bash
-mvn test
+mvn -B test
 ```
 
-Lệnh trên biên dịch toàn bộ skeleton và chạy test mẫu. Để chạy màn hình JavaFX tối thiểu:
+Lệnh trên biên dịch project và chạy test mẫu. Để chạy màn hình JavaFX tối thiểu:
 
 ```bash
 mvn javafx:run
@@ -49,9 +59,10 @@ Các package đã được tạo theo PRD trong `src/main/java/com/team/auction`
 - `observer`, `network`: Observer và protocol/socket client-server.
 - `gui`: JavaFX entry point, controller và FXML.
 
-Skeleton hiện tại là khung chuẩn bị cho tuần 6: các method chưa có nghiệp vụ sẽ ném
-`UnsupportedOperationException("TODO")`. Logic đấu giá, socket và giao diện đầy
-đủ sẽ được triển khai theo kế hoạch các tuần tiếp theo.
+Skeleton đã hoàn tất ở mức cấu trúc. Tuần 5 tập trung triển khai collection,
+exception, file I/O và API nghiệp vụ cơ bản trên nền cấu trúc này. Logic đấu
+giá đầy đủ, socket, đa luồng và giao diện hoàn chỉnh sẽ được phát triển theo
+các tuần tiếp theo.
 
 ## Quy tắc làm việc
 - Nhánh: `main` (ổn định), `dev` (tích hợp), `feature/<tên>` (mỗi người một nhánh)
@@ -59,7 +70,7 @@ Skeleton hiện tại là khung chuẩn bị cho tuần 6: các method chưa có
 - Mọi thay đổi vào `dev` đi qua Pull Request, cần ít nhất 1 người review
 - **Mỗi thành viên phải hiểu và giải thích được toàn bộ code.** Nếu không, cả nhóm bị 0 điểm.
 
-## Trạng thái học tập và phân công hiện tại
+## Kiến thức hiện tại và phân công tuần 5
 
 Hiện tại nhóm đang ở **tuần 5**. Kiến thức đã học gồm hệ sinh thái Java, OOP,
 Java nâng cao, kế thừa/đa hình, lớp trừu tượng, interface, generic, cấu trúc dữ
@@ -67,8 +78,15 @@ liệu, xử lý ngoại lệ và luồng vào/ra. Design pattern học ở tu�
 tuần 7, tái cấu trúc và kiểm thử ở tuần 8, tích hợp/triển khai ở tuần 9. Lập
 trình mạng và serialization là phần tự học.
 
-Phân công chi tiết theo giai đoạn hiện tại được duy trì trong
-[AGENT.md](AGENT.md) và [TIEN_DO.md](TIEN_DO.md).
+| Thành viên | Việc cần làm ngay trong tuần 5 |
+|---|---|
+| Nguyễn Văn Toàn | Hoàn thiện model `Entity`, `User`, `Item`, `Auction`, `BidTransaction`; kiểm tra kế thừa, đa hình, collection và invariant dữ liệu |
+| Vũ Hoàng Anh | Chốt `Request`/`Response`, xử lý exception ở biên, thử I/O cấu hình/cổng; chỉ làm socket spike nhỏ |
+| Nguyễn Đình Tú | Dựng login/danh sách auction bằng FXML/controller và validation dữ liệu nhập |
+| Lê Hải Phong | Hoàn thiện `AuctionManager` ở mức API, DAO file I/O/serialization tối thiểu, test exception và collection |
+
+Phân công và tiến độ chi tiết được duy trì trong [AGENT.md](AGENT.md) và
+[TIEN_DO.md](TIEN_DO.md).
 
 ## Phân công tổng quát
 
@@ -85,11 +103,11 @@ Mọi người đều review PR của các mảng khác.
 
 | Tuần | Mục tiêu |
 |---|---|
-| 5 | Cấu trúc dữ liệu, xử lý ngoại lệ, luồng vào/ra và hoàn thiện API khung |
-| 6 | Tạo repo, skeleton, class diagram, JavaFX Hello World |
-| 7 | Observer, logic đấu giá, xử lý đồng thời |
-| 8 | Custom exception, JUnit, refactor, MVC |
-| 9 | Maven, Checkstyle, CI, Socket, Serialization |
+| 5 **(hiện tại)** | Hoàn thiện chức năng trên skeleton: cấu trúc dữ liệu, exception, I/O và API nghiệp vụ |
+| 6 | Mẫu thiết kế: Factory Method, Observer, Singleton; hoàn thiện class diagram |
+| 7 | Đa luồng, xử lý đồng thời và bảo vệ dữ liệu đấu giá |
+| 8 | Tái cấu trúc mã nguồn, JUnit, kiểm thử hồi quy và MVC |
+| 9 | Tích hợp, triển khai, Checkstyle, CI, Socket và Serialization |
 | 10 | Server đa luồng, realtime qua socket, GUI chính, coverage ≥ 60% |
 | 11–12 | Tích hợp end-to-end, sửa lỗi |
 | 13–14 | Hoàn thiện UI, chức năng nâng cao, README, slide |
