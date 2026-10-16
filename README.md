@@ -22,6 +22,37 @@ Bài tập lớn Lập trình nâng cao, HK II 2025–2026. Nhóm 4 người.
 - JUnit 5, Checkstyle, GitHub Actions
 - Google Java Style Guide
 
+## Bắt đầu nhanh
+
+Yêu cầu JDK 17+ và Maven 3.9+.
+
+```bash
+mvn test
+```
+
+Lệnh trên biên dịch toàn bộ skeleton và chạy test mẫu. Để chạy màn hình JavaFX tối thiểu:
+
+```bash
+mvn javafx:run
+```
+
+Nhánh `dev` là nhánh tích hợp hằng ngày; `main` chỉ chứa phiên bản ổn định.
+Mỗi thành viên tạo `feature/<ten-nhiem-vu>`, mở Pull Request vào `dev`, chờ
+ít nhất một người review và CI xanh trước khi merge.
+
+## Cấu trúc mã nguồn
+
+Các package đã được tạo theo PRD trong `src/main/java/com/team/auction`:
+
+- `model`, `factory`: entity, role, trạng thái và Factory Method.
+- `service`, `exception`, `dao`: điểm nối cho nghiệp vụ, lỗi và Serialization.
+- `observer`, `network`: Observer và protocol/socket client-server.
+- `gui`: JavaFX entry point, controller và FXML.
+
+Tuần 6 là skeleton: các method chưa có nghiệp vụ sẽ ném
+`UnsupportedOperationException("TODO")`. Logic đấu giá, socket và giao diện đầy
+đủ sẽ được triển khai theo kế hoạch tuần 7 trở đi.
+
 ## Quy tắc làm việc
 - Nhánh: `main` (ổn định), `dev` (tích hợp), `feature/<tên>` (mỗi người một nhánh)
 - Commit theo Conventional Commits, commit thường xuyên mỗi ngày
