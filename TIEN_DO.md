@@ -1,109 +1,72 @@
-# Tiến độ dự án
-
-> Mỗi tuần, mỗi thành viên cập nhật mục của mình **trước buổi họp nhóm**.
-> Mỗi lần cập nhật, ghi thêm vào đầu mục "Tuần X", không xóa tuần cũ.
+# TIEN_DO.md – Kế Hoạch & Tiến Độ Dự Án
 
 ---
 
-## Bảng tổng quan
+## Bảng Tổng Quan Tiến Độ
+| Thành viên | Mảng phụ trách | Nhiệm vụ chính Tuần 1 | Trạng thái |
+| :--- | :--- | :--- | :---: |
+| **Nguyễn Văn Toàn** | Domain / OOP | Cấu trúc Model, Kế thừa, Đa hình & `ItemFactory` | 🟡 Đang làm |
+| **Lê Hải Phong** | Logic & Data | Nghiệp vụ `AuctionManager`, Exception Custom & `FileDAO` | 🟡 Đang làm |
+| **Vũ Hoàng Anh** | Server & Network | Giao thức Socket, Server đa luồng & Broadcast `Observer` | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Giao diện FXML (Login, Auction List) & Controller JavaFX | 🟡 Đang làm |
 
-| Thành viên | Mảng | Tuần này đang làm | Trạng thái |
-|---|---|---|---|
-| Nguyễn Văn Toàn | Domain / OOP | Model và invariant dữ liệu | 🟡 |
-| Vũ Hoàng Anh | Server foundation | Protocol class, I/O và exception biên | 🟡 |
-| Nguyễn Đình Tú | Client GUI | FXML/controller khung và validation | 🟡 |
-| Lê Hải Phong | Logic, Data & Quality | DAO I/O, API nghiệp vụ và test cơ bản | 🟡 |
-
-Chú thích: 🟢 đúng tiến độ · 🟡 có chậm trễ nhỏ · 🔴 bị chặn, cần hỗ trợ
-
----
-
-## Tuần 5 (16/10 - 23/10)
-
-### Nguyễn Văn Toàn
-- **Đã làm:** Có skeleton model cơ bản.
-- **Đang làm:** Hoàn thiện `Entity`, `User`, `Item`, `Auction`, `BidTransaction`; kiểm tra quan hệ kế thừa và invariant dữ liệu.
-- **Sẽ làm tuần tới:** Áp dụng Factory Method sau khi học mẫu thiết kế.
-- **Khó khăn / cần hỗ trợ:** Cần thống nhất API model với Hải Phong trước khi viết service.
-- **Link commit / PR:**
-
-### Vũ Hoàng Anh
-- **Đã làm:** Có skeleton network và protocol.
-- **Đang làm:** Chốt `Request`/`Response`, xử lý exception ở biên và thử I/O cấu hình/cổng.
-- **Sẽ làm tuần tới:** Áp dụng Observer ở mức broadcast sau khi học mẫu thiết kế.
-- **Khó khăn / cần hỗ trợ:** Socket và serialization là phần tự học, chỉ làm spike nhỏ trong tuần 5.
-- **Link commit / PR:**
-
-### Nguyễn Đình Tú
-- **Đã làm:** Có JavaFX entry point, FXML login và controller khung.
-- **Đang làm:** Dựng màn hình login/danh sách auction và validation dữ liệu nhập.
-- **Sẽ làm tuần tới:** Tách View/Controller rõ hơn và chuẩn bị Observer phía client.
-- **Khó khăn / cần hỗ trợ:** Chưa triển khai realtime hoặc đa luồng ở tuần 5.
-- **Link commit / PR:**
-
-### Lê Hải Phong
-- **Đã làm:** Có Maven, JUnit, CI và skeleton DAO/service.
-- **Đang làm:** Viết DAO file I/O/serialization tối thiểu, API `AuctionManager`, test exception và collection.
-- **Sẽ làm tuần tới:** Áp dụng Singleton có lý do rõ ràng và bổ sung test cho Factory/Observer.
-- **Khó khăn / cần hỗ trợ:** Cần API model ổn định từ Toàn.
-- **Link commit / PR:**
-
-### Quyết định chung trong tuần
-- Tuần 5 chỉ dùng kiến thức đã học: OOP, abstract/interface, generic, collection, exception và I/O.
-- Socket/serialization chỉ làm spike tự học; server đa luồng để sau tuần 7.
-- Không mở rộng API công khai nếu chưa có review chéo.
+*Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
 ---
 
-## Tuần 6 (dự kiến)
+## Nhiệm Vụ Chi Tiết Tuần 1
 
-### Nguyễn Văn Toàn
-- **Đã làm:**
-- **Đang làm:** Áp dụng Factory Method cho sản phẩm và củng cố model.
-- **Sẽ làm tuần tới:** Chuẩn bị xử lý đồng thời sau khi học đa luồng.
-- **Khó khăn / cần hỗ trợ:**
-- **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/domain-skeleton`.
-
-### Vũ Hoàng Anh
-- **Đã làm:**
-- **Đang làm:** Áp dụng Observer cho thông báo thay đổi và hoàn thiện protocol.
-- **Sẽ làm tuần tới:** Chuẩn bị thiết kế server đa luồng, chưa triển khai race-condition phức tạp.
-- **Khó khăn / cần hỗ trợ:**
-- **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/network-skeleton`.
-
-### Nguyễn Đình Tú
-- **Đã làm:**
-- **Đang làm:** Hoàn thiện màn hình danh sách/chi tiết và kết nối Observer phía client.
-- **Sẽ làm tuần tới:** Chuẩn bị test UI/API và refactor controller.
-- **Khó khăn / cần hỗ trợ:**
-- **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/gui-skeleton`.
-
-### Lê Hải Phong
-- **Đã làm:**
-- **Đang làm:** Áp dụng Singleton/DAO ổn định và viết test cho pattern.
-- **Sẽ làm tuần tới:** Chuẩn bị refactor và mở rộng JUnit sau khi học kiểm thử.
-- **Khó khăn / cần hỗ trợ:**
-- **Link commit / PR:** Sẽ cập nhật sau khi mở PR `feature/logic-quality-skeleton`.
-
-### Quyết định chung trong tuần
-- Dùng `dev` làm nhánh tích hợp; `main` chỉ nhận thay đổi đã review và CI xanh.
-- Nội dung tuần 6 là kế hoạch, không coi là tiến độ đã hoàn thành.
-- Mỗi thành viên phát triển trên `feature/<ten-nhiem-vu>` và mở PR vào `dev`.
-- Skeleton tuần 6 chỉ cung cấp API và điểm nối; logic nghiệp vụ sẽ được cài từ tuần 7.
+### 1. Nguyễn Văn Toàn (Domain / OOP)
+* **Phạm vi mã nguồn:** Package `com.team.auction.model` và `com.team.auction.factory`.
+* **Công việc cụ thể:**
+  * Rà soát các lớp abstract `Entity`, `User`, `Item` và đảm bảo tính đóng gói (private/protected, getter/setter).
+  * Hoàn thiện các lớp con: `Bidder`, `Seller`, `Admin` (ghi đè `getRoleName()`) và `Electronics`, `Art`, `Vehicle` (ghi đè `getItemType()`).
+  * Hoàn thiện lớp `Auction`, `BidTransaction` và enum `AuctionStatus`.
+  * Viết phương thức `ItemFactory.createItem()` tạo đúng đối tượng theo loại sản phẩm.
+  * Viết unit test cho kế thừa, đa hình và `ItemFactory`.
+* **Trọng tâm khi vấn đáp:** Nắm vững và giải thích 4 tính chất OOP (Đóng gói, Kế thừa, Đa hình, Trừu tượng) cùng cách hoạt động của Factory Method.
 
 ---
 
-## Checklist tổng thể
+### 2. Lê Hải Phong (Logic & Data)
+* **Phạm vi mã nguồn:** Package `com.team.auction.service`, `com.team.auction.dao`, `com.team.auction.exception`.
+* **Công việc cụ thể:**
+  * Hoàn thiện 3 ngoại lệ: `InvalidBidException`, `AuctionClosedException`, `AuthenticationException`.
+  * Triển khai `AuctionManager` theo mẫu **Singleton**, lưu trữ `users` và `auctions` trong `ConcurrentHashMap`.
+  * Cài đặt logic nghiệp vụ: `registerUser()`, `createAuction()`, `placeBid()` (kiểm tra trạng thái phiên và chặn giá thấp hơn).
+  * Hoàn thiện `FileDAO` ghi/đọc dữ liệu nhị phân với `ObjectOutputStream` và `ObjectInputStream`.
+  * Viết unit test cho logic đặt giá và lưu/đọc file.
+* **Trọng tâm khi vấn đáp:** Giải thích được tác dụng của Singleton, lý do dùng Map in-memory, thread-safety cơ bản và ý nghĩa của `serialVersionUID`.
 
-- [x] Repo đã tạo, có nhánh `main` và `dev`
-- [x] `pom.xml` build được
-- [x] CI chạy xanh
-- [x] Skeleton package và class đã merge vào `dev`
-- [ ] Logic đấu giá có test
-- [ ] Socket client–server chạy được
-- [ ] Giao diện chính đã nối với logic
-- [ ] Realtime update hoạt động với 2 client trở lên
-- [ ] Serialization lưu và tải được dữ liệu
-- [ ] Chạy end-to-end: 1 server + nhiều client
-- [ ] README đầy đủ hướng dẫn cài đặt và chạy
-- [ ] Mọi thành viên giải thích được toàn bộ code
+---
+
+### 3. Vũ Hoàng Anh (Server & Network)
+* **Phạm vi mã nguồn:** Package `com.team.auction.network`, `com.team.auction.observer`.
+* **Công việc cụ thể:**
+  * Chuẩn hóa 2 gói tin giao thức: `Request` và `Response` (implements `Serializable`).
+  * Xây dựng `Server` lắng nghe kết nối qua `ServerSocket`, mở luồng `ClientHandler` cho mỗi client kết nối.
+  * Xây dựng `ServerConnection` phía client để kết nối socket, gửi `Request` và nhận `Response`.
+  * Định nghĩa interface `Observer` và `Subject` để chuẩn bị cho cơ chế broadcast cập nhật giá realtime.
+  * Viết test kiểm tra gửi nhận dữ liệu đơn giản qua giao thức `Request`/`Response`.
+* **Trọng tâm khi vấn đáp:** Giải thích cách Socket TCP trao đổi ObjectStream, mô hình Server đa luồng và nguyên lý Observer Pattern.
+
+---
+
+### 4. Nguyễn Đình Tú (Client GUI)
+* **Phạm vi mã nguồn:** Package `com.team.auction.gui`, `resources/fxml/`.
+* **Công việc cụ thể:**
+  * Hoàn thiện giao diện bằng SceneBuilder: `login.fxml` (đăng nhập) và `auction_list.fxml` (danh sách phiên).
+  * Viết `LoginController`: bắt sự kiện click nút Đăng nhập, kiểm tra không để trống username/password.
+  * Viết `AuctionListController`: bắt sự kiện Đặt giá, kiểm tra số tiền nhập vào phải là số thực dương (> 0).
+  * Kết nối điều hướng từ `MainApp` để khởi chạy và nạp đúng file FXML.
+* **Trọng tâm khi vấn đáp:** Giải thích mô hình MVC trong JavaFX, cách kết nối FXML với Controller qua `@FXML`, và quy trình validate dữ liệu người dùng.
+
+---
+
+## Danh Sách Nhiệm Vụ Tổng Quan Toàn Dự Án (Thời hạn 4-5 tuần)
+* **Giai đoạn 1 (Tuần 1):** Xây dựng khung kiến trúc, hoàn thiện OOP Model, Exception, Singleton Service và DAO lưu tệp.
+* **Giai đoạn 2:** Kết nối mạng hoàn chỉnh qua Java Socket, xử lý điều phối lệnh Request/Response giữa Client và Server.
+* **Giai đoạn 3:** Hiện thực hóa cơ chế Observer Pattern để Broadcast thông tin giá mới realtime tới toàn bộ Client đang xem.
+* **Giai đoạn 4:** Ghép nối giao diện JavaFX với Socket Client, cập nhật bảng danh sách và biểu đồ phiên đấu giá trực tiếp.
+* **Giai đoạn 5:** Xử lý đồng thời đa luồng (Thread-safe), chống race condition/lost update khi nhiều người cùng đặt giá.
+* **Giai đoạn 6:** Viết bộ kiểm thử tự động toàn diện (JUnit 5), tối ưu mã nguồn, đóng gói ứng dụng và nghiệm thu đồ án.
