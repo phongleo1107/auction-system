@@ -94,4 +94,13 @@ public class Response implements Serializable {
   public void setData(Object data) {
     this.data = data;
   }
+
+  @Override 
+  public String toString() {
+    return "Response{" +
+            "success=" + success +
+            ", message='" + message + '\'' +
+            ", data=" + data +
+            '}';
+  }
 }

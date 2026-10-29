@@ -65,4 +65,12 @@ public class Request implements Serializable {
   public void setPayload(Object payload) {
     this.payload = payload;
   }
+
+  @Override 
+  public String toString(){
+    return "Request{" +
+            "action='" + action + '\'' +
+            ", payload=" + payload +
+            '}';
+  }
 }
