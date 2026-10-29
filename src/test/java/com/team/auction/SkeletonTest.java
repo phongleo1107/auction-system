@@ -29,15 +29,29 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Kiểm thử toàn diện khung kiến trúc hệ thống đấu giá.
+ * Bộ kiểm thử tự động (Unit Tests) theo chuẩn TDD dành cho các thành viên nhóm.
+ * <p>
+ * Hướng dẫn sử dụng:
+ * 1. Khi chưa code, các test sẽ ném UnsupportedOperationException("TODO").
+ * 2. Khi mỗi thành viên hoàn thiện phần việc của mình, chạy test tương ứng để kiểm tra tính đúng đắn.
+ * 3. Chạy toàn bộ test: mvn test
+ * 4. Chạy từng test đơn lẻ: mvn test -Dtest=SkeletonTest#testUserInheritanceAndPolymorphism
  */
 class SkeletonTest {
 
   @BeforeEach
   void setUp() {
-    AuctionManager.getInstance().reset();
+    try {
+      AuctionManager.getInstance().reset();
+    } catch (UnsupportedOperationException ignored) {
+      // Bỏ qua khi AuctionManager chưa được cài đặt xong
+    }
   }
 
+  /**
+   * [Thành viên: Nguyễn Văn Toàn - Phần 1, Bài 1]
+   * Kiểm tra tính kế thừa và đa hình của cây phân cấp User (Bidder, Seller, Admin).
+   */
   @Test
   void testUserInheritanceAndPolymorphism() {
     User bidder = new Bidder("u1", "toan", "123", "Nguyễn Văn Toàn");
@@ -49,6 +63,10 @@ class SkeletonTest {
     assertEquals("ADMIN", admin.getRoleName());
   }
 
+  /**
+   * [Thành viên: Nguyễn Văn Toàn - Phần 1, Bài 2 & Bài 3]
+   * Kiểm tra tạo đối tượng bằng ItemFactory và tính đa hình của Item (Electronics, Art, Vehicle).
+   */
   @Test
   void testItemFactoryAndPolymorphism() {
     ItemFactory factory = new ItemFactory();
@@ -65,6 +83,10 @@ class SkeletonTest {
     assertEquals("VEHICLE", veh.getItemType());
   }
 
+  /**
+   * [Thành viên: Nguyễn Văn Toàn & Lê Hải Phong - Phần 1, Bài 4 & 5 / Phần 2, Bài 1]
+   * Kiểm tra vòng đời đặt giá trong Auction, ném AuctionClosedException và InvalidBidException.
+   */
   @Test
   void testAuctionBiddingFlowAndExceptions() throws Exception {
     ItemFactory factory = new ItemFactory();
@@ -98,6 +120,10 @@ class SkeletonTest {
     assertEquals(2, auction.getBidHistory().size());
   }
 
+  /**
+   * [Thành viên: Lê Hải Phong - Phần 2, Bài 2, 3 & 4]
+   * Kiểm tra AuctionManager Singleton, in-memory Map, placeBid service và AuthenticationException.
+   */
   @Test
   void testAuctionManagerSingletonAndService() throws Exception {
     AuctionManager manager = AuctionManager.getInstance();
@@ -124,6 +150,10 @@ class SkeletonTest {
     assertThrows(AuthenticationException.class, () -> manager.placeBid("auc-10", "seller1", 2000000.0));
   }
 
+  /**
+   * [Thành viên: Lê Hải Phong - Phần 2, Bài 5]
+   * Kiểm tra khả năng lưu và đọc đối tượng qua Java Serialization của FileDAO.
+   */
   @Test
   void testFileDAOSerialization() throws Exception {
     FileDAO dao = new FileDAO();
@@ -141,6 +171,10 @@ class SkeletonTest {
     new File(tempPath).delete();
   }
 
+  /**
+   * [Thành viên: Vũ Hoàng Anh - Phần 3, Bài 1]
+   * Kiểm tra đóng gói gói tin giao thức Request và Response.
+   */
   @Test
   void testProtocolRequestResponse() {
     Request req = new Request("LOGIN", "user_credentials");

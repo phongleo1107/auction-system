@@ -11,11 +11,15 @@ import java.time.LocalDateTime;
 public class BidTransaction implements Serializable {
   private static final long serialVersionUID = 1L;
 
-  private String id;
-  private String auctionId;
-  private String bidderId;
-  private double amount;
-  private LocalDateTime timestamp;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính của BidTransaction theo PRD
+  // Gợi ý:
+  // - id: String (Mã định danh giao dịch đặt giá)
+  // - auctionId: String (Mã phiên đấu giá tương ứng)
+  // - bidderId: String (Mã người tham gia đặt giá)
+  // - amount: double (Số tiền đặt giá)
+  // - timestamp: LocalDateTime (Thời điểm đặt giá)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo lượt đặt giá mặc định.
@@ -23,7 +27,7 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán timestamp = LocalDateTime.now().
    */
   public BidTransaction() {
-    this.timestamp = LocalDateTime.now();
+    // TODO: Sinh viên tự gán timestamp = LocalDateTime.now()
   }
 
   /**
@@ -33,11 +37,7 @@ public class BidTransaction implements Serializable {
    */
   public BidTransaction(String id, String auctionId, String bidderId, double amount,
                         LocalDateTime timestamp) {
-    this.id = id;
-    this.auctionId = auctionId;
-    this.bidderId = bidderId;
-    this.amount = amount;
-    this.timestamp = timestamp != null ? timestamp : LocalDateTime.now();
+    // TODO: Sinh viên tự gán các thuộc tính id, auctionId, bidderId, amount, timestamp
   }
 
   /**
@@ -46,7 +46,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Trả về trường id.
    */
   public String getId() {
-    return id;
+    // TODO: Sinh viên trả về trường id sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getId()");
   }
 
   /**
@@ -55,7 +56,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán giá trị vào trường id.
    */
   public void setId(String id) {
-    this.id = id;
+    // TODO: Sinh viên gán giá trị cho trường id sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setId()");
   }
 
   /**
@@ -64,7 +66,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Trả về trường auctionId.
    */
   public String getAuctionId() {
-    return auctionId;
+    // TODO: Sinh viên trả về trường auctionId sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getAuctionId()");
   }
 
   /**
@@ -73,7 +76,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán giá trị vào trường auctionId.
    */
   public void setAuctionId(String auctionId) {
-    this.auctionId = auctionId;
+    // TODO: Sinh viên gán giá trị cho trường auctionId sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setAuctionId()");
   }
 
   /**
@@ -82,7 +86,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Trả về trường bidderId.
    */
   public String getBidderId() {
-    return bidderId;
+    // TODO: Sinh viên trả về trường bidderId sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getBidderId()");
   }
 
   /**
@@ -91,7 +96,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán giá trị vào trường bidderId.
    */
   public void setBidderId(String bidderId) {
-    this.bidderId = bidderId;
+    // TODO: Sinh viên gán giá trị cho trường bidderId sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setBidderId()");
   }
 
   /**
@@ -100,7 +106,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Trả về trường amount.
    */
   public double getAmount() {
-    return amount;
+    // TODO: Sinh viên trả về trường amount sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getAmount()");
   }
 
   /**
@@ -109,7 +116,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán giá trị vào trường amount.
    */
   public void setAmount(double amount) {
-    this.amount = amount;
+    // TODO: Sinh viên gán giá trị cho trường amount sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setAmount()");
   }
 
   /**
@@ -118,7 +126,8 @@ public class BidTransaction implements Serializable {
    * Triển khai: Trả về trường timestamp.
    */
   public LocalDateTime getTimestamp() {
-    return timestamp;
+    // TODO: Sinh viên trả về trường timestamp sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getTimestamp()");
   }
 
   /**
@@ -127,6 +136,7 @@ public class BidTransaction implements Serializable {
    * Triển khai: Gán giá trị vào trường timestamp.
    */
   public void setTimestamp(LocalDateTime timestamp) {
-    this.timestamp = timestamp;
+    // TODO: Sinh viên gán giá trị cho trường timestamp sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setTimestamp()");
   }
 }

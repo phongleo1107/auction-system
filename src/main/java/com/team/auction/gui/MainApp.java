@@ -1,9 +1,6 @@
 package com.team.auction.gui;
 
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 /**
@@ -20,15 +17,12 @@ public class MainApp extends Application {
    */
   @Override
   public void start(Stage stage) throws Exception {
-    stage.setTitle("Online Auction System - Đấu Giá Trực Tuyến");
-    try {
-      Parent root = FXMLLoader.load(getClass().getResource("/fxml/login.fxml"));
-      stage.setScene(new Scene(root, 640, 480));
-    } catch (Exception e) {
-      // Fallback hiển thị nếu FXML đang được hoàn thiện
-      stage.setScene(new Scene(new javafx.scene.control.Label("Đang tải giao diện..."), 640, 480));
-    }
-    stage.show();
+    // TODO: Sinh viên tự cài đặt khởi động giao diện JavaFX:
+    // 1. Đặt tiêu đề cửa sổ qua stage.setTitle(...)
+    // 2. Nạp file FXML: Parent root = FXMLLoader.load(getClass().getResource("/fxml/login.fxml"))
+    // 3. Khởi tạo Scene với kích thước 640x480 và gắn vào stage
+    // 4. Gọi stage.show() để hiển thị cửa sổ
+    throw new UnsupportedOperationException("TODO: Cài đặt start()");
   }
 
   /**

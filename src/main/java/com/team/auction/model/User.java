@@ -10,9 +10,14 @@ import java.time.LocalDateTime;
 public abstract class User extends Entity {
   private static final long serialVersionUID = 1L;
 
-  protected String username;
-  protected String password;
-  protected String fullName;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính (attributes) theo thiết kế PRD
+  // Gợi ý:
+  // - username: String (Tên đăng nhập)
+  // - password: String (Mật khẩu tài khoản)
+  // - fullName: String (Họ tên đầy đủ người dùng)
+  // Sử dụng phạm vi protected để các lớp con (Bidder, Seller, Admin) sử dụng.
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo người dùng rỗng.
@@ -29,10 +34,7 @@ public abstract class User extends Entity {
    * Triển khai: Gán id, username, password, fullName và gọi constructor cha.
    */
   protected User(String id, String username, String password, String fullName) {
-    super(id, LocalDateTime.now());
-    this.username = username;
-    this.password = password;
-    this.fullName = fullName;
+    // TODO: Sinh viên gọi super(id, createdAt) và gán các thuộc tính username, password, fullName
   }
 
   /**
@@ -48,7 +50,8 @@ public abstract class User extends Entity {
    * Triển khai: Trả về trường username.
    */
   public String getUsername() {
-    return username;
+    // TODO: Sinh viên trả về username sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getUsername()");
   }
 
   /**
@@ -57,7 +60,8 @@ public abstract class User extends Entity {
    * Triển khai: Gán giá trị vào trường username.
    */
   public void setUsername(String username) {
-    this.username = username;
+    // TODO: Sinh viên gán giá trị cho trường username sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setUsername()");
   }
 
   /**
@@ -66,7 +70,8 @@ public abstract class User extends Entity {
    * Triển khai: Trả về trường password.
    */
   public String getPassword() {
-    return password;
+    // TODO: Sinh viên trả về password sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getPassword()");
   }
 
   /**
@@ -75,7 +80,8 @@ public abstract class User extends Entity {
    * Triển khai: Gán giá trị vào trường password.
    */
   public void setPassword(String password) {
-    this.password = password;
+    // TODO: Sinh viên gán giá trị cho trường password sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setPassword()");
   }
 
   /**
@@ -84,7 +90,8 @@ public abstract class User extends Entity {
    * Triển khai: Trả về trường fullName.
    */
   public String getFullName() {
-    return fullName;
+    // TODO: Sinh viên trả về fullName sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getFullName()");
   }
 
   /**
@@ -93,6 +100,7 @@ public abstract class User extends Entity {
    * Triển khai: Gán giá trị vào trường fullName.
    */
   public void setFullName(String fullName) {
-    this.fullName = fullName;
+    // TODO: Sinh viên gán giá trị cho trường fullName sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setFullName()");
   }
 }

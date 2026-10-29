@@ -10,9 +10,14 @@ import java.time.LocalDateTime;
 public abstract class Item extends Entity {
   private static final long serialVersionUID = 1L;
 
-  protected String name;
-  protected String description;
-  protected double startingPrice;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính (attributes) theo thiết kế PRD
+  // Gợi ý:
+  // - name: String (Tên sản phẩm)
+  // - description: String (Mô tả chi tiết sản phẩm)
+  // - startingPrice: double (Giá khởi điểm khi bắt đầu đấu giá)
+  // Sử dụng phạm vi protected để các lớp con kế thừa.
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo sản phẩm rỗng.
@@ -29,10 +34,7 @@ public abstract class Item extends Entity {
    * Triển khai: Gọi super(id, now) và gán name, description, startingPrice.
    */
   protected Item(String id, String name, String description, double startingPrice) {
-    super(id, LocalDateTime.now());
-    this.name = name;
-    this.description = description;
-    this.startingPrice = startingPrice;
+    // TODO: Sinh viên gọi super(id, createdAt) và gán name, description, startingPrice
   }
 
   /**
@@ -48,7 +50,8 @@ public abstract class Item extends Entity {
    * Triển khai: Trả về trường name.
    */
   public String getName() {
-    return name;
+    // TODO: Sinh viên trả về trường name sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getName()");
   }
 
   /**
@@ -57,7 +60,8 @@ public abstract class Item extends Entity {
    * Triển khai: Gán giá trị vào trường name.
    */
   public void setName(String name) {
-    this.name = name;
+    // TODO: Sinh viên gán giá trị cho trường name sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setName()");
   }
 
   /**
@@ -66,7 +70,8 @@ public abstract class Item extends Entity {
    * Triển khai: Trả về trường description.
    */
   public String getDescription() {
-    return description;
+    // TODO: Sinh viên trả về trường description sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getDescription()");
   }
 
   /**
@@ -75,7 +80,8 @@ public abstract class Item extends Entity {
    * Triển khai: Gán giá trị vào trường description.
    */
   public void setDescription(String description) {
-    this.description = description;
+    // TODO: Sinh viên gán giá trị cho trường description sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setDescription()");
   }
 
   /**
@@ -84,7 +90,8 @@ public abstract class Item extends Entity {
    * Triển khai: Trả về trường startingPrice.
    */
   public double getStartingPrice() {
-    return startingPrice;
+    // TODO: Sinh viên trả về trường startingPrice sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getStartingPrice()");
   }
 
   /**
@@ -93,6 +100,7 @@ public abstract class Item extends Entity {
    * Triển khai: Gán giá trị vào trường startingPrice.
    */
   public void setStartingPrice(double startingPrice) {
-    this.startingPrice = startingPrice;
+    // TODO: Sinh viên gán giá trị cho trường startingPrice sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setStartingPrice()");
   }
 }

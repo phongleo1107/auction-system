@@ -10,8 +10,11 @@ import java.io.Serializable;
 public class Request implements Serializable {
   private static final long serialVersionUID = 1L;
 
-  private String action;
-  private Object payload;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính của gói tin Request:
+  // - action: String (Tên lệnh hoặc hành động: LOGIN, GET_AUCTIONS, PLACE_BID...)
+  // - payload: Object (Dữ liệu đính kèm yêu cầu)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo gói tin yêu cầu rỗng.
@@ -26,8 +29,7 @@ public class Request implements Serializable {
    * Triển khai: Gán giá trị vào thuộc tính action và payload.
    */
   public Request(String action, Object payload) {
-    this.action = action;
-    this.payload = payload;
+    // TODO: Sinh viên tự gán action và payload
   }
 
   /**
@@ -36,7 +38,8 @@ public class Request implements Serializable {
    * Triển khai: Trả về trường action.
    */
   public String getAction() {
-    return action;
+    // TODO: Sinh viên trả về trường action sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getAction()");
   }
 
   /**
@@ -45,7 +48,8 @@ public class Request implements Serializable {
    * Triển khai: Gán giá trị vào trường action.
    */
   public void setAction(String action) {
-    this.action = action;
+    // TODO: Sinh viên gán giá trị cho trường action sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setAction()");
   }
 
   /**
@@ -54,7 +58,8 @@ public class Request implements Serializable {
    * Triển khai: Trả về trường payload.
    */
   public Object getPayload() {
-    return payload;
+    // TODO: Sinh viên trả về trường payload sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getPayload()");
   }
 
   /**
@@ -63,7 +68,8 @@ public class Request implements Serializable {
    * Triển khai: Gán giá trị vào trường payload.
    */
   public void setPayload(Object payload) {
-    this.payload = payload;
+    // TODO: Sinh viên gán giá trị cho trường payload sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setPayload()");
   }
 
   @Override 

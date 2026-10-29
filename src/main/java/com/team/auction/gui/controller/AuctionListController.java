@@ -1,9 +1,6 @@
 package com.team.auction.gui.controller;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.TextField;
 
 /**
  * Mục đích: Điều khiển tương tác trên màn hình Danh sách phiên đấu giá (auction_list.fxml).
@@ -12,14 +9,12 @@ import javafx.scene.control.TextField;
  */
 public class AuctionListController {
 
-  @FXML
-  private ListView<String> auctionListView;
-
-  @FXML
-  private TextField bidAmountField;
-
-  @FXML
-  private Label statusLabel;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thành phần @FXML tương ứng với auction_list.fxml:
+  // - @FXML private ListView<String> auctionListView;
+  // - @FXML private TextField bidAmountField;
+  // - @FXML private Label statusLabel;
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo controller danh sách đấu giá.
@@ -35,23 +30,12 @@ public class AuctionListController {
    */
   @FXML
   public void handlePlaceBid() {
-    String input = bidAmountField != null ? bidAmountField.getText().trim() : "";
-    if (input.isEmpty()) {
-      setStatus("Vui lòng nhập số tiền muốn đặt giá!", true);
-      return;
-    }
-
-    try {
-      double amount = Double.parseDouble(input);
-      if (amount <= 0) {
-        setStatus("Số tiền đặt giá phải là số dương lớn hơn 0!", true);
-        return;
-      }
-      setStatus("Đang gửi lệnh đặt giá: " + amount, false);
-      // TODO: Gửi Request PLACE_BID lên Server qua ServerConnection
-    } catch (NumberFormatException e) {
-      setStatus("Số tiền nhập vào không hợp lệ! Vui lòng chỉ nhập số.", true);
-    }
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Kiểm tra bidAmountField không để trống
+    // 2. Double.parseDouble(input), bắt NumberFormatException nếu nhập sai định dạng
+    // 3. Kiểm tra số tiền phải > 0
+    // 4. Cập nhật thông báo lên statusLabel
+    throw new UnsupportedOperationException("TODO: Cài đặt handlePlaceBid()");
   }
 
   /**
@@ -60,10 +44,8 @@ public class AuctionListController {
    * Triển khai: Thiết lập nội dung cho statusLabel và đổi màu sắc phù hợp.
    */
   public void setStatus(String message, boolean isError) {
-    if (statusLabel != null) {
-      statusLabel.setText(message);
-      statusLabel.setStyle(isError ? "-fx-text-fill: red;" : "-fx-text-fill: green;");
-    }
+    // TODO: Sinh viên gán message vào statusLabel và đổi màu chữ đỏ/xanh
+    throw new UnsupportedOperationException("TODO: Cài đặt setStatus()");
   }
 
   /**
@@ -72,6 +54,7 @@ public class AuctionListController {
    * Triển khai: Xóa danh sách cũ và nạp lại các chuỗi/đối tượng phiên vào auctionListView.
    */
   public void refreshAuctions() {
-    // TODO: Gửi Request GET_AUCTIONS lên Server và cập nhật vào auctionListView
+    // TODO: Sinh viên xóa sạch auctionListView và cập nhật lại danh sách phiên mới
+    throw new UnsupportedOperationException("TODO: Cài đặt refreshAuctions()");
   }
 }

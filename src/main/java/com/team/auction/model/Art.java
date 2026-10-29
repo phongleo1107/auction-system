@@ -8,8 +8,12 @@ package com.team.auction.model;
 public class Art extends Item {
   private static final long serialVersionUID = 1L;
 
-  private String artist;
-  private int creationYear;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính đặc thù của Art theo thiết kế PRD
+  // Gợi ý:
+  // - artist: String (Tên tác giả, họa sĩ hoặc nhà điêu khắc)
+  // - creationYear: int (Năm sáng tác tác phẩm)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo tác phẩm nghệ thuật mặc định.
@@ -27,9 +31,7 @@ public class Art extends Item {
    */
   public Art(String id, String name, String description, double startingPrice,
              String artist, int creationYear) {
-    super(id, name, description, startingPrice);
-    this.artist = artist;
-    this.creationYear = creationYear;
+    // TODO: Sinh viên gọi super(id, name, description, startingPrice) và gán artist, creationYear
   }
 
   /**
@@ -39,7 +41,8 @@ public class Art extends Item {
    */
   @Override
   public String getItemType() {
-    return "ART";
+    // TODO: Sinh viên trả về chuỗi "ART"
+    throw new UnsupportedOperationException("TODO: Cài đặt getItemType()");
   }
 
   /**
@@ -48,7 +51,8 @@ public class Art extends Item {
    * Triển khai: Trả về trường artist.
    */
   public String getArtist() {
-    return artist;
+    // TODO: Sinh viên trả về trường artist sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getArtist()");
   }
 
   /**
@@ -57,7 +61,8 @@ public class Art extends Item {
    * Triển khai: Gán giá trị vào trường artist.
    */
   public void setArtist(String artist) {
-    this.artist = artist;
+    // TODO: Sinh viên gán giá trị cho trường artist sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setArtist()");
   }
 
   /**
@@ -66,7 +71,8 @@ public class Art extends Item {
    * Triển khai: Trả về trường creationYear.
    */
   public int getCreationYear() {
-    return creationYear;
+    // TODO: Sinh viên trả về trường creationYear sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getCreationYear()");
   }
 
   /**
@@ -75,6 +81,7 @@ public class Art extends Item {
    * Triển khai: Gán giá trị vào trường creationYear.
    */
   public void setCreationYear(int creationYear) {
-    this.creationYear = creationYear;
+    // TODO: Sinh viên gán giá trị cho trường creationYear sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setCreationYear()");
   }
 }

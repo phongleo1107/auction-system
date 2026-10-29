@@ -3,9 +3,6 @@ package com.team.auction.network.client;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.net.Socket;
 
 /**
  * Mục đích: Quản lý kết nối Socket từ Client đến Server.
@@ -13,9 +10,13 @@ import java.net.Socket;
  * Triển khai: Thiết lập Socket kết nối đến Server, khởi tạo ObjectOutputStream và ObjectInputStream.
  */
 public class ServerConnection {
-  private Socket socket;
-  private ObjectOutputStream out;
-  private ObjectInputStream in;
+
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính kết nối Socket phía Client:
+  // - socket: Socket (Kết nối TCP tới Server)
+  // - out: ObjectOutputStream (Luồng gửi Request)
+  // - in: ObjectInputStream (Luồng nhận Response)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo đối tượng kết nối chưa mở socket.
@@ -30,10 +31,11 @@ public class ServerConnection {
    * Triển khai: Khởi tạo Socket, tạo ObjectOutputStream trước rồi flush, sau đó tạo ObjectInputStream.
    */
   public void connect(String host, int port) throws IOException {
-    this.socket = new Socket(host, port);
-    this.out = new ObjectOutputStream(socket.getOutputStream());
-    this.out.flush();
-    this.in = new ObjectInputStream(socket.getInputStream());
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Khởi tạo socket = new Socket(host, port)
+    // 2. Mở out = new ObjectOutputStream(socket.getOutputStream()), gọi out.flush()
+    // 3. Mở in = new ObjectInputStream(socket.getInputStream())
+    throw new UnsupportedOperationException("TODO: Cài đặt connect()");
   }
 
   /**
@@ -42,16 +44,11 @@ public class ServerConnection {
    * Triển khai: Ghi request vào ObjectOutputStream, flush và gọi in.readObject() trả về Response.
    */
   public synchronized Response sendRequest(Request request) throws IOException, ClassNotFoundException {
-    if (socket == null || socket.isClosed() || out == null || in == null) {
-      throw new IOException("Chưa kết nối đến Server");
-    }
-    out.writeObject(request);
-    out.flush();
-    Object response = in.readObject();
-    if (response instanceof Response res) {
-      return res;
-    }
-    throw new IOException("Định dạng phản hồi không hợp lệ từ Server");
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Kiểm tra socket và các luồng đã mở hay chưa
+    // 2. Ghi request vào out và flush()
+    // 3. Đọc đối tượng phản hồi từ in, ép kiểu sang Response và trả về
+    throw new UnsupportedOperationException("TODO: Cài đặt sendRequest()");
   }
 
   /**
@@ -60,7 +57,8 @@ public class ServerConnection {
    * Triển khai: Kiểm tra socket != null và socket.isConnected() && !socket.isClosed().
    */
   public boolean isConnected() {
-    return socket != null && socket.isConnected() && !socket.isClosed();
+    // TODO: Sinh viên kiểm tra socket != null && socket.isConnected() && !socket.isClosed()
+    throw new UnsupportedOperationException("TODO: Cài đặt isConnected()");
   }
 
   /**
@@ -69,11 +67,7 @@ public class ServerConnection {
    * Triển khai: Đóng các luồng in, out và socket nếu đang mở.
    */
   public void disconnect() {
-    try {
-      if (in != null) in.close();
-      if (out != null) out.close();
-      if (socket != null && !socket.isClosed()) socket.close();
-    } catch (IOException ignored) {
-    }
+    // TODO: Sinh viên đóng các luồng in, out và socket an toàn
+    throw new UnsupportedOperationException("TODO: Cài đặt disconnect()");
   }
 }

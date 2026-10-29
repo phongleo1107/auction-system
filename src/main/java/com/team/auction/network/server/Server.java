@@ -1,10 +1,6 @@
 package com.team.auction.network.server;
 
 import java.io.IOException;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Mục đích: Điểm khởi chạy và quản lý Server Socket lắng nghe kết nối từ các Client.
@@ -12,10 +8,14 @@ import java.util.List;
  * Triển khai: Mở ServerSocket, lặp lắng nghe accept() và tạo Thread chạy ClientHandler cho từng kết nối.
  */
 public class Server {
-  private int port;
-  private volatile boolean running;
-  private ServerSocket serverSocket;
-  private final List<ClientHandler> clients = new ArrayList<>();
+
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính của Server Socket:
+  // - port: int (Cổng lắng nghe của server)
+  // - running: volatile boolean (Cờ kiểm soát vòng lặp lắng nghe)
+  // - serverSocket: ServerSocket (Socket máy chủ TCP)
+  // - clients: List<ClientHandler> (Danh sách các client đang kết nối)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo đối tượng Server mặc định.
@@ -30,7 +30,7 @@ public class Server {
    * Triển khai: Gán giá trị vào thuộc tính port.
    */
   public Server(int port) {
-    this.port = port;
+    // TODO: Sinh viên tự gán port
   }
 
   /**
@@ -39,26 +39,14 @@ public class Server {
    * Triển khai: Mở ServerSocket, chạy vòng lặp while(running) gọi accept() và khởi động ClientHandler.
    */
   public void start(int port) throws IOException {
-    this.port = port;
-    this.running = true;
-    this.serverSocket = new ServerSocket(port);
-    System.out.println("Auction Server đang chạy trên cổng: " + port);
-
-    while (running) {
-      try {
-        Socket clientSocket = serverSocket.accept();
-        ClientHandler handler = new ClientHandler(clientSocket, this);
-        synchronized (clients) {
-          clients.add(handler);
-        }
-        new Thread(handler).start();
-      } catch (IOException e) {
-        if (!running) {
-          break;
-        }
-        throw e;
-      }
-    }
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Gán port, set running = true, mở ServerSocket(port)
+    // 2. Lặp while(running):
+    //    - clientSocket = serverSocket.accept()
+    //    - tạo ClientHandler(clientSocket, this)
+    //    - thêm vào clients (lưu ý thread-safe với synchronized)
+    //    - khởi chạy luồng mới: new Thread(handler).start()
+    throw new UnsupportedOperationException("TODO: Cài đặt start()");
   }
 
   /**
@@ -67,14 +55,8 @@ public class Server {
    * Triển khai: Gán running = false và đóng serverSocket.
    */
   public void stop() {
-    this.running = false;
-    try {
-      if (serverSocket != null && !serverSocket.isClosed()) {
-        serverSocket.close();
-      }
-    } catch (IOException e) {
-      System.err.println("Lỗi khi đóng ServerSocket: " + e.getMessage());
-    }
+    // TODO: Sinh viên gán running = false và đóng serverSocket
+    throw new UnsupportedOperationException("TODO: Cài đặt stop()");
   }
 
   /**
@@ -83,9 +65,8 @@ public class Server {
    * Triển khai: Xóa ClientHandler khỏi danh sách clients.
    */
   public void removeClient(ClientHandler handler) {
-    synchronized (clients) {
-      clients.remove(handler);
-    }
+    // TODO: Sinh viên xóa handler khỏi danh sách clients (synchronized)
+    throw new UnsupportedOperationException("TODO: Cài đặt removeClient()");
   }
 
   /**
@@ -94,6 +75,7 @@ public class Server {
    * Triển khai: Trả về cờ running.
    */
   public boolean isRunning() {
-    return running;
+    // TODO: Sinh viên trả về cờ running sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt isRunning()");
   }
 }
