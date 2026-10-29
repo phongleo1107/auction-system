@@ -1,124 +1,92 @@
-# auction-system
+# Online Auction System (Hệ thống Đấu giá Trực tuyến)
 
-Bài tập lớn Lập trình nâng cao, HK II 2025–2026. Nhóm 4 người.
+Dự án BTL môn Lập trình nâng cao - Mô hình Client-Server sử dụng **Java 17**, **JavaFX** và **Java Socket**.
 
-## Mục tiêu
-- Hoàn thành đầy đủ các yêu cầu bắt buộc (10 điểm)
-- Làm thêm tối đa 1–2 chức năng nâng cao (+1 điểm): Auto-Bidding, Anti-sniping, Bid History Chart
-- Code sạch, có test, chạy được end-to-end: 1 Server + nhiều Client
+---
 
-## Chức năng chính
-- **Người dùng:** Bidder, Seller, Admin; đăng ký và đăng nhập
-- **Sản phẩm:** thêm, sửa, xóa (Electronics, Art, Vehicle)
-- **Đặt giá:** kiểm tra hợp lệ, cập nhật realtime cho mọi client
-- **Phiên đấu giá:** OPEN → RUNNING → FINISHED → PAID/CANCELED, tự đóng khi hết giờ
-- **Đồng thời:** không lost update, không rollback, không có hai người cùng thắng
-- **Lỗi:** custom exception, xử lý lỗi kết nối
+## Mục tiêu Dự án
+* **Mô hình:** Client - Server kết nối realtime qua Java Socket.
+* **Chức năng:** Quản lý người dùng, đăng sản phẩm, đặt giá realtime, tự động đóng phiên khi hết giờ.
+* **Yêu cầu bắt buộc:** Code sạch, có unit test (`JUnit 5`), xử lý đồng thời (Thread-safe) không bị lost update.
 
-## Công nghệ
-- Java 17+, Maven, JavaFX + FXML (SceneBuilder)
-- Java Socket, Serialization
-- Design Patterns: Singleton, Factory Method, Observer
-- JUnit 5, Checkstyle, GitHub Actions
-- Google Java Style Guide
+---
 
-## Trạng thái hiện tại
+## Phân công Trách nhiệm
+* **Nguyễn Văn Toàn (Domain / OOP):**
+  * Thiết kế sơ đồ lớp và mô hình đối tượng (`model/`, `factory/`).
+  * Đảm bảo tính đóng gói, kế thừa, đa hình và invariant dữ liệu.
+* **Lê Hải Phong (Logic & Data Quality):**
+  * Quản lý nghiệp vụ chính (`service/AuctionManager`).
+  * Xử lý ngoại lệ (`exception/`) và lưu trữ tệp (`dao/FileDAO`).
+* **Vũ Hoàng Anh (Server & Network):**
+  * Thiết kế giao thức truyền tải (`network/protocol/`).
+  * Xây dựng Server đa luồng, ClientHandler và cơ chế Broadcast (Observer).
+* **Nguyễn Đình Tú (Client GUI):**
+  * Thiết kế giao diện JavaFX bằng SceneBuilder (`resources/fxml/`).
+  * Xây dựng Controller (`gui/controller/`) và xử lý sự kiện phía Client.
 
-Repo skeleton đã được tạo đầy đủ và nhóm đang làm việc trong **tuần 5**.
-Các package, class khung, Maven, JUnit, JavaFX entry point, FXML mẫu và CI đã
-có sẵn để mọi thành viên bắt đầu phát triển ngay.
+---
 
-Các method chưa triển khai nghiệp vụ vẫn ném
-`UnsupportedOperationException("TODO")`; đây là điểm bắt đầu để bổ sung logic
-theo nhiệm vụ tuần 5, không phải lỗi cần xử lý đồng loạt ngay lúc này.
+## Kiến trúc Tổng quan
+```mermaid
+graph TD
+    subgraph Client ["Client (JavaFX)"]
+        GUI["gui.controller"]
+        NetClient["network.client"]
+    end
 
-## Bắt đầu nhanh
+    subgraph Protocol ["Network Protocol"]
+        Proto["network.protocol (Request/Response)"]
+    end
 
-Yêu cầu JDK 17+ và Maven 3.9+.
+    subgraph Server ["Server Backend"]
+        NetServer["network.server"]
+        Service["service.AuctionManager"]
+        Model["model & factory"]
+        DAO["dao.FileDAO"]
+    end
 
+    GUI --> NetClient
+    NetClient <==>|Socket ObjectStream| NetServer
+    NetClient --> Proto
+    NetServer --> Proto
+    NetServer --> Service
+    Service --> Model
+    Service --> DAO
+```
+
+---
+
+## Hướng dẫn Chạy Nhanh
+* **Yêu cầu:** JDK 17+ và Maven 3.9+
+* **Kiểm thử tự động:**
 ```bash
 mvn -B test
 ```
-
-Lệnh trên biên dịch project và chạy test mẫu. Để chạy màn hình JavaFX tối thiểu:
-
+* **Chạy ứng dụng JavaFX:**
 ```bash
 mvn javafx:run
 ```
 
-Nhánh `dev` là nhánh tích hợp hằng ngày; `main` chỉ chứa phiên bản ổn định.
-Mỗi thành viên tạo `feature/<ten-nhiem-vu>`, mở Pull Request vào `dev`, chờ
-ít nhất một người review và CI xanh trước khi merge.
+---
 
-## Cấu trúc mã nguồn
+## Quy tắc Làm việc Nhóm
+* **Branching:**
+  * `main`: nhánh ổn định, chỉ nhận code đã qua kiểm thử.
+  * `dev`: nhánh tích hợp, nơi gộp code của tất cả thành viên.
+  * `feature/<tên-thành-viên>`: nhánh cá nhân (VD `feature/phong`, `feature/tom`, `feature/tu`, `feature/toan`).
+* **Commit:** Tuân thủ Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`).
+* **Pull Request:** Mọi PR vào `dev` cần ít nhất 1 thành viên review và CI xanh.
+* **Bảo vệ mã nguồn:** Tất cả thành viên phải hiểu và giải thích được toàn bộ code của nhóm.
 
-Các package đã được tạo theo PRD trong `src/main/java/com/team/auction`:
+---
 
-- `model`, `factory`: entity, role, trạng thái và Factory Method.
-- `service`, `exception`, `dao`: điểm nối cho nghiệp vụ, lỗi và Serialization.
-- `observer`, `network`: Observer và protocol/socket client-server.
-- `gui`: JavaFX entry point, controller và FXML.
+## Quy trình Làm việc Nhóm
 
-Skeleton đã hoàn tất ở mức cấu trúc. Tuần 5 tập trung triển khai collection,
-exception, file I/O và API nghiệp vụ cơ bản trên nền cấu trúc này. Logic đấu
-giá đầy đủ, socket, đa luồng và giao diện hoàn chỉnh sẽ được phát triển theo
-các tuần tiếp theo.
-
-## Quy tắc làm việc
-- Nhánh: `main` (ổn định), `dev` (tích hợp), `feature/<tên>` (mỗi người một nhánh)
-- Commit theo Conventional Commits, commit thường xuyên mỗi ngày
-- Mọi thay đổi vào `dev` đi qua Pull Request, cần ít nhất 1 người review
-- **Mỗi thành viên phải hiểu và giải thích được toàn bộ code.** Nếu không, cả nhóm bị 0 điểm.
-
-## Kiến thức hiện tại và phân công tuần 5
-
-Hiện tại nhóm đang ở **tuần 5**. Kiến thức đã học gồm hệ sinh thái Java, OOP,
-Java nâng cao, kế thừa/đa hình, lớp trừu tượng, interface, generic, cấu trúc dữ
-liệu, xử lý ngoại lệ và luồng vào/ra. Design pattern học ở tuần 6, đa luồng ở
-tuần 7, tái cấu trúc và kiểm thử ở tuần 8, tích hợp/triển khai ở tuần 9. Lập
-trình mạng và serialization là phần tự học.
-
-| Thành viên | Việc cần làm ngay trong tuần 5 |
-|---|---|
-| Nguyễn Văn Toàn | Hoàn thiện model `Entity`, `User`, `Item`, `Auction`, `BidTransaction`; kiểm tra kế thừa, đa hình, collection và invariant dữ liệu |
-| Vũ Hoàng Anh | Chốt `Request`/`Response`, xử lý exception ở biên, thử I/O cấu hình/cổng; chỉ làm socket spike nhỏ |
-| Nguyễn Đình Tú | Dựng login/danh sách auction bằng FXML/controller và validation dữ liệu nhập |
-| Lê Hải Phong | Hoàn thiện `AuctionManager` ở mức API, DAO file I/O/serialization tối thiểu, test exception và collection |
-
-Phân công và tiến độ chi tiết được duy trì trong [AGENT.md](AGENT.md) và
-[TIEN_DO.md](TIEN_DO.md).
-
-## Phân công tổng quát
-
-| Thành viên | Mảng phụ trách | Ghi chú |
-|---|---|---|
-| Nguyễn Văn Toàn | Domain / OOP | Entity, User, Item, Auction, BidTransaction |
-| Vũ Hoàng Anh | Server foundation | Protocol, I/O và exception ở biên; socket spike tự học |
-| Nguyễn Đình Tú | Client GUI | FXML, controller, validation và view model |
-| Lê Hải Phong | Logic, Data & Quality | AuctionManager, DAO I/O, exception và test cơ bản |
-
-Mọi người đều review PR của các mảng khác.
-
-## Lộ trình
-
-| Tuần | Mục tiêu |
-|---|---|
-| 5 **(hiện tại)** | Hoàn thiện chức năng trên skeleton: cấu trúc dữ liệu, exception, I/O và API nghiệp vụ |
-| 6 | Mẫu thiết kế: Factory Method, Observer, Singleton; hoàn thiện class diagram |
-| 7 | Đa luồng, xử lý đồng thời và bảo vệ dữ liệu đấu giá |
-| 8 | Tái cấu trúc mã nguồn, JUnit, kiểm thử hồi quy và MVC |
-| 9 | Tích hợp, triển khai, Checkstyle, CI, Socket và Serialization |
-| 10 | Server đa luồng, realtime qua socket, GUI chính, coverage ≥ 60% |
-| 11–12 | Tích hợp end-to-end, sửa lỗi |
-| 13–14 | Hoàn thiện UI, chức năng nâng cao, README, slide |
-| 15 | Demo và trình bày |
-
-**Tự học song song:** lập trình mạng và Java Serialization; chỉ tích hợp vào
-luồng chính sau khi protocol và API đã được review.
-
-## Tài liệu
-- OpenJFX: https://openjfx.io/openjfx-docs/
-- Baeldung Sockets: https://www.baeldung.com/a-guide-to-java-sockets
-- Refactoring Guru: https://refactoring.guru/design-patterns
-- JUnit 5: https://docs.junit.org/current/user-guide/
-- Conventional Commits: https://www.conventionalcommits.org/
+```bash
+git switch dev/<tên-thành-viên>   # VD: dev/phong, dev/tom, dev/tu, dev/toan
+git status                         # xem trạng thái, kiểm tra có bị chậm commit không
+git add .                          # chọn thay đổi sẽ được commit
+git commit -m "Nội dung commit"    # lưu thay đổi
+git push                           # đẩy lên nhánh của mình
+```
