@@ -11,8 +11,13 @@ import java.time.LocalDateTime;
 public abstract class Entity implements Serializable {
   private static final long serialVersionUID = 1L;
 
-  protected String id;
-  protected LocalDateTime createdAt;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính (attributes) theo thiết kế PRD
+  // Gợi ý:
+  // - id: String (Mã định danh duy nhất của thực thể)
+  // - createdAt: LocalDateTime (Thời điểm thực thể được khởi tạo)
+  // Sử dụng phạm vi truy cập protected để các lớp con có thể kế thừa trực tiếp.
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo thực thể mới với thời gian tạo mặc định là hiện tại.
@@ -20,7 +25,7 @@ public abstract class Entity implements Serializable {
    * Triển khai: Gán createdAt = LocalDateTime.now().
    */
   protected Entity() {
-    this.createdAt = LocalDateTime.now();
+    // TODO: Sinh viên tự khởi tạo createdAt là thời điểm hiện tại
   }
 
   /**
@@ -29,8 +34,7 @@ public abstract class Entity implements Serializable {
    * Triển khai: Gán trực tiếp giá trị cho id và createdAt.
    */
   protected Entity(String id, LocalDateTime createdAt) {
-    this.id = id;
-    this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
+    // TODO: Sinh viên tự gán id và createdAt (xử lý null nếu cần)
   }
 
   /**
@@ -39,7 +43,8 @@ public abstract class Entity implements Serializable {
    * Triển khai: Trả về trường id.
    */
   public String getId() {
-    return id;
+    // TODO: Sinh viên trả về trường id sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getId()");
   }
 
   /**
@@ -48,7 +53,8 @@ public abstract class Entity implements Serializable {
    * Triển khai: Gán giá trị vào trường id.
    */
   public void setId(String id) {
-    this.id = id;
+    // TODO: Sinh viên gán giá trị cho trường id sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setId()");
   }
 
   /**
@@ -57,7 +63,8 @@ public abstract class Entity implements Serializable {
    * Triển khai: Trả về trường createdAt.
    */
   public LocalDateTime getCreatedAt() {
-    return createdAt;
+    // TODO: Sinh viên trả về trường createdAt sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getCreatedAt()");
   }
 
   /**
@@ -66,6 +73,7 @@ public abstract class Entity implements Serializable {
    * Triển khai: Gán giá trị vào trường createdAt.
    */
   public void setCreatedAt(LocalDateTime createdAt) {
-    this.createdAt = createdAt;
+    // TODO: Sinh viên gán giá trị cho trường createdAt sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setCreatedAt()");
   }
 }

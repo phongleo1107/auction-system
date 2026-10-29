@@ -8,8 +8,12 @@ package com.team.auction.model;
 public class Vehicle extends Item {
   private static final long serialVersionUID = 1L;
 
-  private String brand;
-  private int manufactureYear;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính đặc thù của Vehicle theo PRD
+  // Gợi ý:
+  // - brand: String (Hãng xe hoặc thương hiệu xe)
+  // - manufactureYear: int (Năm sản xuất xe)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo phương tiện mặc định.
@@ -27,9 +31,7 @@ public class Vehicle extends Item {
    */
   public Vehicle(String id, String name, String description, double startingPrice,
                  String brand, int manufactureYear) {
-    super(id, name, description, startingPrice);
-    this.brand = brand;
-    this.manufactureYear = manufactureYear;
+    // TODO: Sinh viên gọi super(id, name, description, startingPrice) và gán brand, manufactureYear
   }
 
   /**
@@ -39,7 +41,8 @@ public class Vehicle extends Item {
    */
   @Override
   public String getItemType() {
-    return "VEHICLE";
+    // TODO: Sinh viên trả về chuỗi "VEHICLE"
+    throw new UnsupportedOperationException("TODO: Cài đặt getItemType()");
   }
 
   /**
@@ -48,7 +51,8 @@ public class Vehicle extends Item {
    * Triển khai: Trả về trường brand.
    */
   public String getBrand() {
-    return brand;
+    // TODO: Sinh viên trả về trường brand sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getBrand()");
   }
 
   /**
@@ -57,7 +61,8 @@ public class Vehicle extends Item {
    * Triển khai: Gán giá trị vào trường brand.
    */
   public void setBrand(String brand) {
-    this.brand = brand;
+    // TODO: Sinh viên gán giá trị cho trường brand sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setBrand()");
   }
 
   /**
@@ -66,7 +71,8 @@ public class Vehicle extends Item {
    * Triển khai: Trả về trường manufactureYear.
    */
   public int getManufactureYear() {
-    return manufactureYear;
+    // TODO: Sinh viên trả về trường manufactureYear sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getManufactureYear()");
   }
 
   /**
@@ -75,6 +81,7 @@ public class Vehicle extends Item {
    * Triển khai: Gán giá trị vào trường manufactureYear.
    */
   public void setManufactureYear(int manufactureYear) {
-    this.manufactureYear = manufactureYear;
+    // TODO: Sinh viên gán giá trị cho trường manufactureYear sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setManufactureYear()");
   }
 }

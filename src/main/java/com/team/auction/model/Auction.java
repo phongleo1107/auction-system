@@ -3,7 +3,6 @@ package com.team.auction.model;
 import com.team.auction.exception.AuctionClosedException;
 import com.team.auction.exception.InvalidBidException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -14,13 +13,17 @@ import java.util.List;
 public class Auction extends Entity {
   private static final long serialVersionUID = 1L;
 
-  private Item item;
-  private Seller seller;
-  private double currentPrice;
-  private Bidder currentWinner;
-  private LocalDateTime endTime;
-  private AuctionStatus status = AuctionStatus.OPEN;
-  private List<BidTransaction> bidHistory = new ArrayList<>();
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính (attributes) theo thiết kế PRD
+  // Gợi ý:
+  // - item: Item (Món hàng đem ra đấu giá)
+  // - seller: Seller (Người bán sở hữu món hàng)
+  // - currentPrice: double (Mức giá hiện tại cao nhất)
+  // - currentWinner: Bidder (Người đang trả giá cao nhất)
+  // - endTime: LocalDateTime (Thời hạn kết thúc phiên đấu giá)
+  // - status: AuctionStatus (Trạng thái phiên, khởi tạo mặc định là AuctionStatus.OPEN)
+  // - bidHistory: List<BidTransaction> (Lịch sử các lượt đặt giá, khởi tạo rỗng)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo phiên đấu giá rỗng.
@@ -37,32 +40,23 @@ public class Auction extends Entity {
    * Triển khai: Gọi super(id, now), gán item, seller, endTime, gán currentPrice = startingPrice.
    */
   public Auction(String id, Item item, Seller seller, LocalDateTime endTime) {
-    super(id, LocalDateTime.now());
-    this.item = item;
-    this.seller = seller;
-    this.endTime = endTime;
-    this.currentPrice = item != null ? item.getStartingPrice() : 0.0;
-    this.status = AuctionStatus.OPEN;
+    // TODO: Sinh viên gọi super(id, createdAt), gán item, seller, endTime,
+    //       gán currentPrice = startingPrice của item, và status = AuctionStatus.OPEN
   }
 
   /**
-   * Mục đích: Thực hiện đặt giá vào phiên đấu giá.
+   * Mục đích: Thực hiện đặt giá vào phiên đấu giá (an toàn đồng thời).
    * Lý do: Kiểm tra tính hợp lệ về trạng thái phiên, mức giá và ghi nhận người dẫn đầu mới.
-   * Triển khai: Ném ngoại lệ nếu phiên không RUNNING hoặc giá &lt;= currentPrice; ngược lại cập nhật giá và lịch sử.
+   * Triển khai: Ném ngoại lệ nếu phiên không RUNNING hoặc giá <= currentPrice; ngược lại cập nhật giá và lịch sử.
    */
   public synchronized void placeBid(Bidder bidder, double amount)
       throws InvalidBidException, AuctionClosedException {
-    if (this.status != AuctionStatus.RUNNING) {
-      throw new AuctionClosedException("Phiên đấu giá hiện không mở để đặt giá: " + this.status);
-    }
-    if (amount <= this.currentPrice) {
-      throw new InvalidBidException("Giá đặt (" + amount + ") phải lớn hơn giá hiện tại (" + this.currentPrice + ")");
-    }
-    this.currentPrice = amount;
-    this.currentWinner = bidder;
-    String txId = "tx-" + System.currentTimeMillis();
-    BidTransaction tx = new BidTransaction(txId, this.id, bidder.getId(), amount, LocalDateTime.now());
-    this.bidHistory.add(tx);
+    // TODO: Sinh viên tự cài đặt kiểm tra:
+    // 1. Kiểm tra status: nếu khác RUNNING -> throw new AuctionClosedException(...)
+    // 2. Kiểm tra amount: nếu <= currentPrice -> throw new InvalidBidException(...)
+    // 3. Cập nhật currentPrice = amount, currentWinner = bidder
+    // 4. Tạo đối tượng BidTransaction mới và thêm vào danh sách bidHistory
+    throw new UnsupportedOperationException("TODO: Cài đặt logic placeBid()");
   }
 
   /**
@@ -71,7 +65,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường item.
    */
   public Item getItem() {
-    return item;
+    // TODO: Sinh viên trả về trường item sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getItem()");
   }
 
   /**
@@ -80,7 +75,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường item.
    */
   public void setItem(Item item) {
-    this.item = item;
+    // TODO: Sinh viên gán giá trị cho trường item sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setItem()");
   }
 
   /**
@@ -89,7 +85,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường seller.
    */
   public Seller getSeller() {
-    return seller;
+    // TODO: Sinh viên trả về trường seller sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getSeller()");
   }
 
   /**
@@ -98,7 +95,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường seller.
    */
   public void setSeller(Seller seller) {
-    this.seller = seller;
+    // TODO: Sinh viên gán giá trị cho trường seller sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setSeller()");
   }
 
   /**
@@ -107,7 +105,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường currentPrice.
    */
   public double getCurrentPrice() {
-    return currentPrice;
+    // TODO: Sinh viên trả về trường currentPrice sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getCurrentPrice()");
   }
 
   /**
@@ -116,7 +115,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường currentPrice.
    */
   public void setCurrentPrice(double currentPrice) {
-    this.currentPrice = currentPrice;
+    // TODO: Sinh viên gán giá trị cho trường currentPrice sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setCurrentPrice()");
   }
 
   /**
@@ -125,7 +125,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường currentWinner.
    */
   public Bidder getCurrentWinner() {
-    return currentWinner;
+    // TODO: Sinh viên trả về trường currentWinner sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getCurrentWinner()");
   }
 
   /**
@@ -134,7 +135,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường currentWinner.
    */
   public void setCurrentWinner(Bidder currentWinner) {
-    this.currentWinner = currentWinner;
+    // TODO: Sinh viên gán giá trị cho trường currentWinner sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setCurrentWinner()");
   }
 
   /**
@@ -143,7 +145,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường endTime.
    */
   public LocalDateTime getEndTime() {
-    return endTime;
+    // TODO: Sinh viên trả về trường endTime sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getEndTime()");
   }
 
   /**
@@ -152,7 +155,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường endTime.
    */
   public void setEndTime(LocalDateTime endTime) {
-    this.endTime = endTime;
+    // TODO: Sinh viên gán giá trị cho trường endTime sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setEndTime()");
   }
 
   /**
@@ -161,7 +165,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường status.
    */
   public AuctionStatus getStatus() {
-    return status;
+    // TODO: Sinh viên trả về trường status sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getStatus()");
   }
 
   /**
@@ -170,7 +175,8 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường status.
    */
   public void setStatus(AuctionStatus status) {
-    this.status = status;
+    // TODO: Sinh viên gán giá trị cho trường status sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setStatus()");
   }
 
   /**
@@ -179,7 +185,8 @@ public class Auction extends Entity {
    * Triển khai: Trả về trường bidHistory.
    */
   public List<BidTransaction> getBidHistory() {
-    return bidHistory;
+    // TODO: Sinh viên trả về trường bidHistory sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getBidHistory()");
   }
 
   /**
@@ -188,6 +195,7 @@ public class Auction extends Entity {
    * Triển khai: Gán giá trị vào trường bidHistory.
    */
   public void setBidHistory(List<BidTransaction> bidHistory) {
-    this.bidHistory = bidHistory;
+    // TODO: Sinh viên gán giá trị cho trường bidHistory sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setBidHistory()");
   }
 }

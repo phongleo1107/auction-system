@@ -23,7 +23,7 @@ public class Bidder extends User {
    * Triển khai: Gọi super(id, username, password, fullName).
    */
   public Bidder(String id, String username, String password, String fullName) {
-    super(id, username, password, fullName);
+    // TODO: Sinh viên gọi super(...) truyền đúng các tham số
   }
 
   /**
@@ -33,6 +33,7 @@ public class Bidder extends User {
    */
   @Override
   public String getRoleName() {
-    return "BIDDER";
+    // TODO: Sinh viên trả về chuỗi đại diện vai trò BIDDER
+    throw new UnsupportedOperationException("TODO: Cài đặt getRoleName()");
   }
 }

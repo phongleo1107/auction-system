@@ -1,9 +1,6 @@
 package com.team.auction.gui.controller;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
-import javafx.scene.control.TextField;
 
 /**
  * Mục đích: Điều khiển tương tác và xử lý dữ liệu cho màn hình Đăng nhập (login.fxml).
@@ -12,14 +9,12 @@ import javafx.scene.control.TextField;
  */
 public class LoginController {
 
-  @FXML
-  private TextField usernameField;
-
-  @FXML
-  private PasswordField passwordField;
-
-  @FXML
-  private Label messageLabel;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thành phần @FXML tương ứng với login.fxml:
+  // - @FXML private TextField usernameField;
+  // - @FXML private PasswordField passwordField;
+  // - @FXML private Label messageLabel;
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo controller.
@@ -35,16 +30,11 @@ public class LoginController {
    */
   @FXML
   public void handleLogin() {
-    String username = usernameField != null ? usernameField.getText().trim() : "";
-    String password = passwordField != null ? passwordField.getText().trim() : "";
-
-    if (username.isEmpty() || password.isEmpty()) {
-      setMessage("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!", true);
-      return;
-    }
-
-    setMessage("Đang đăng nhập tài khoản: " + username, false);
-    // TODO: Gửi yêu cầu Request đăng nhập lên Server thông qua ServerConnection
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Lấy dữ liệu từ usernameField và passwordField (nhớ trim())
+    // 2. Nếu một trong hai trường để trống -> gọi setMessage thông báo lỗi màu đỏ
+    // 3. Nếu hợp lệ -> hiển thị thông báo sẵn sàng đăng nhập màu xanh
+    throw new UnsupportedOperationException("TODO: Cài đặt handleLogin()");
   }
 
   /**
@@ -53,10 +43,8 @@ public class LoginController {
    * Triển khai: Đặt text cho messageLabel và đổi màu chữ đỏ/xanh tương ứng.
    */
   public void setMessage(String message, boolean isError) {
-    if (messageLabel != null) {
-      messageLabel.setText(message);
-      messageLabel.setStyle(isError ? "-fx-text-fill: red;" : "-fx-text-fill: green;");
-    }
+    // TODO: Sinh viên tự cài đặt gán message vào messageLabel và đổi style CSS màu chữ
+    throw new UnsupportedOperationException("TODO: Cài đặt setMessage()");
   }
 
   /**
@@ -65,8 +53,7 @@ public class LoginController {
    * Triển khai: Gọi clear() trên các trường text.
    */
   public void clearFields() {
-    if (usernameField != null) usernameField.clear();
-    if (passwordField != null) passwordField.clear();
-    if (messageLabel != null) messageLabel.setText("");
+    // TODO: Sinh viên gọi clear() trên các ô nhập liệu
+    throw new UnsupportedOperationException("TODO: Cài đặt clearFields()");
   }
 }

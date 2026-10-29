@@ -1,11 +1,6 @@
 package com.team.auction.dao;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 
 /**
  * Mục đích: Lưu trữ và khôi phục đối tượng dữ liệu thông qua tệp tin nhị phân bằng Java Serialization.
@@ -20,17 +15,11 @@ public class FileDAO {
    * Triển khai: Mở FileOutputStream bọc bởi ObjectOutputStream và gọi writeObject(data).
    */
   public void save(String filePath, Object data) throws IOException {
-    if (filePath == null || data == null) {
-      throw new IllegalArgumentException("Đường dẫn tệp và dữ liệu không được rỗng");
-    }
-    File file = new File(filePath);
-    File parent = file.getParentFile();
-    if (parent != null && !parent.exists()) {
-      parent.mkdirs();
-    }
-    try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(file))) {
-      oos.writeObject(data);
-    }
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Kiểm tra filePath và data không được null
+    // 2. Tạo thư mục cha nếu chưa tồn tại
+    // 3. Mở FileOutputStream và ObjectOutputStream ghi data xuống tệp (sử dụng try-with-resources)
+    throw new UnsupportedOperationException("TODO: Cài đặt save()");
   }
 
   /**
@@ -39,15 +28,10 @@ public class FileDAO {
    * Triển khai: Mở FileInputStream bọc bởi ObjectInputStream và gọi readObject().
    */
   public Object load(String filePath) throws IOException, ClassNotFoundException {
-    if (filePath == null) {
-      throw new IllegalArgumentException("Đường dẫn tệp không được rỗng");
-    }
-    File file = new File(filePath);
-    if (!file.exists()) {
-      throw new IOException("Tệp dữ liệu không tồn tại: " + filePath);
-    }
-    try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(file))) {
-      return ois.readObject();
-    }
+    // TODO: Sinh viên tự cài đặt:
+    // 1. Kiểm tra filePath không null và file có tồn tại
+    // 2. Mở FileInputStream và ObjectInputStream đọc object lên (sử dụng try-with-resources)
+    // 3. Trả về đối tượng vừa đọc
+    throw new UnsupportedOperationException("TODO: Cài đặt load()");
   }
 }

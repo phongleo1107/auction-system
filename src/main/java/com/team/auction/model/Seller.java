@@ -23,7 +23,7 @@ public class Seller extends User {
    * Triển khai: Gọi super(id, username, password, fullName).
    */
   public Seller(String id, String username, String password, String fullName) {
-    super(id, username, password, fullName);
+    // TODO: Sinh viên gọi super(...) truyền đúng các tham số
   }
 
   /**
@@ -33,6 +33,7 @@ public class Seller extends User {
    */
   @Override
   public String getRoleName() {
-    return "SELLER";
+    // TODO: Sinh viên trả về chuỗi đại diện vai trò SELLER
+    throw new UnsupportedOperationException("TODO: Cài đặt getRoleName()");
   }
 }

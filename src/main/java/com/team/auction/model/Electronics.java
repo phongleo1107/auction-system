@@ -8,8 +8,12 @@ package com.team.auction.model;
 public class Electronics extends Item {
   private static final long serialVersionUID = 1L;
 
-  private String brand;
-  private int warrantyMonths;
+  // =========================================================================
+  // TODO: Sinh viên tự khai báo các thuộc tính đặc thù của Electronics theo PRD
+  // Gợi ý:
+  // - brand: String (Thương hiệu/Hãng sản xuất)
+  // - warrantyMonths: int (Thời gian bảo hành tính bằng tháng)
+  // =========================================================================
 
   /**
    * Mục đích: Khởi tạo đồ điện tử mặc định.
@@ -27,9 +31,7 @@ public class Electronics extends Item {
    */
   public Electronics(String id, String name, String description, double startingPrice,
                      String brand, int warrantyMonths) {
-    super(id, name, description, startingPrice);
-    this.brand = brand;
-    this.warrantyMonths = warrantyMonths;
+    // TODO: Sinh viên gọi super(id, name, description, startingPrice) và gán brand, warrantyMonths
   }
 
   /**
@@ -39,7 +41,8 @@ public class Electronics extends Item {
    */
   @Override
   public String getItemType() {
-    return "ELECTRONICS";
+    // TODO: Sinh viên trả về chuỗi "ELECTRONICS"
+    throw new UnsupportedOperationException("TODO: Cài đặt getItemType()");
   }
 
   /**
@@ -48,7 +51,8 @@ public class Electronics extends Item {
    * Triển khai: Trả về trường brand.
    */
   public String getBrand() {
-    return brand;
+    // TODO: Sinh viên trả về trường brand sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getBrand()");
   }
 
   /**
@@ -57,7 +61,8 @@ public class Electronics extends Item {
    * Triển khai: Gán giá trị vào trường brand.
    */
   public void setBrand(String brand) {
-    this.brand = brand;
+    // TODO: Sinh viên gán giá trị cho trường brand sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setBrand()");
   }
 
   /**
@@ -66,7 +71,8 @@ public class Electronics extends Item {
    * Triển khai: Trả về trường warrantyMonths.
    */
   public int getWarrantyMonths() {
-    return warrantyMonths;
+    // TODO: Sinh viên trả về trường warrantyMonths sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt getWarrantyMonths()");
   }
 
   /**
@@ -75,6 +81,7 @@ public class Electronics extends Item {
    * Triển khai: Gán giá trị vào trường warrantyMonths.
    */
   public void setWarrantyMonths(int warrantyMonths) {
-    this.warrantyMonths = warrantyMonths;
+    // TODO: Sinh viên gán giá trị cho trường warrantyMonths sau khi đã khai báo
+    throw new UnsupportedOperationException("TODO: Cài đặt setWarrantyMonths()");
   }
 }
