@@ -81,41 +81,12 @@ mvn javafx:run
 
 ---
 
-## Workflow Làm việc Nhóm
+## Quy trình Làm việc Nhóm
 
-1. **Chuyển sang nhánh cá nhân** (làm một lần, sau đó chỉ cần chuyển lại):
 ```bash
-git switch feature/<tên-thành-viên>
+git switch dev/<tên-thành-viên>   # VD: dev/phong, dev/tom, dev/tu, dev/toan
+git status                         # xem trạng thái, kiểm tra có bị chậm commit không
+git add .                          # chọn thay đổi sẽ được commit
+git commit -m "Nội dung commit"    # lưu thay đổi
+git push                           # đẩy lên nhánh của mình
 ```
-
-2. **Cập nhật code mới nhất từ `dev`** trước khi bắt đầu làm việc:
-```bash
-git switch dev
-git pull
-git switch feature/<tên-thành-viên>
-git merge dev
-```
-
-3. **Làm việc và kiểm tra trạng thái** để xem file đã thay đổi, có bị commit chậm hoặc quá nhiều thay đổi trong một lần hay không:
-```bash
-git status
-```
-
-4. **Chọn các thay đổi cần commit.** Nên thêm từng file hoặc thư mục cụ thể thay vì `git add .` để tránh commit nhầm file tạm hoặc file cấu hình cá nhân:
-```bash
-git add <đường-dẫn-file>
-```
-
-5. **Lưu thay đổi vào lịch sử Git** theo Conventional Commits:
-```bash
-git commit -m "feat: thêm chức năng đặt giá"
-```
-
-6. **Đẩy nhánh lên remote:**
-```bash
-git push
-```
-
-7. **Tạo Pull Request từ `feature/<tên-thành-viên>` vào `dev`** trên GitHub. Chờ ít nhất 1 thành viên review và CI xanh rồi mới merge.
-
-**Lưu ý:** Không push trực tiếp lên `dev` hoặc `main`. Nếu `git push` báo lỗi vì remote có thay đổi mới, chạy `git pull` rồi xử lý conflict (nếu có) trước khi push lại.
