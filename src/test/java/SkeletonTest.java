@@ -1,4 +1,4 @@
-package com.team.auction;
+
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
