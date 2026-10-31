@@ -15,7 +15,8 @@ public class Request implements Serializable {
   // - action: String (Tên lệnh hoặc hành động: LOGIN, GET_AUCTIONS, PLACE_BID...)
   // - payload: Object (Dữ liệu đính kèm yêu cầu)
   // =========================================================================
-
+  private String action;
+  private Object payload;
   /**
    * Mục đích: Khởi tạo gói tin yêu cầu rỗng.
    * Lý do: Hỗ trợ serialization.
@@ -29,6 +30,8 @@ public class Request implements Serializable {
    * Triển khai: Gán giá trị vào thuộc tính action và payload.
    */
   public Request(String action, Object payload) {
+    this.action = action;
+    this.payload = payload;
     // TODO: Sinh viên tự gán action và payload
   }
 
@@ -39,7 +42,7 @@ public class Request implements Serializable {
    */
   public String getAction() {
     // TODO: Sinh viên trả về trường action sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt getAction()");
+    return action;
   }
 
   /**
@@ -48,8 +51,7 @@ public class Request implements Serializable {
    * Triển khai: Gán giá trị vào trường action.
    */
   public void setAction(String action) {
-    // TODO: Sinh viên gán giá trị cho trường action sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt setAction()");
+    this.action = action;
   }
 
   /**
@@ -59,7 +61,7 @@ public class Request implements Serializable {
    */
   public Object getPayload() {
     // TODO: Sinh viên trả về trường payload sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt getPayload()");
+    return payload;
   }
 
   /**
@@ -69,7 +71,7 @@ public class Request implements Serializable {
    */
   public void setPayload(Object payload) {
     // TODO: Sinh viên gán giá trị cho trường payload sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt setPayload()");
+    this.payload = payload;
   }
 
   @Override 
