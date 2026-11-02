@@ -6,11 +6,14 @@
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER"  fx:controller="com.team.auction.gui.controller.LoginController" fillWidth="false" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" spacing="12.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+<VBox alignment="CENTER" fx:controller="com.team.auction.gui.controller.LoginController"
+      fillWidth="false" prefHeight="400.0" prefWidth="600.0" spacing="12.0"
+      xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
    <children>
-      <TextField fx:id = "usernameField" />
-      <PasswordField fx:id ="passworldField"  />
-      <Button mnemonicParsing="false" text="Đăng nhập" onAction="#handleLogin" />
-      <Label fx:id = "messageLabel" text="Label" />
+      <Label text="Đăng nhập hệ thống đấu giá" style="-fx-font-size: 20px; -fx-font-weight: bold;" />
+      <TextField fx:id="usernameField" promptText="Tên đăng nhập" />
+      <PasswordField fx:id="passwordField" promptText="Mật khẩu" />
+      <Button mnemonicParsing="false" text="Đăng nhập" onAction="#login" />
+      <Label fx:id="messageLabel" text="" style="-fx-text-fill: red;" />
    </children>
 </VBox>
