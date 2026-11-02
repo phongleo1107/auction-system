@@ -1,6 +1,5 @@
 package com.team.auction.gui.controller;
 
-import com.team.auction.exception.AuthenticationException;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -13,31 +12,31 @@ public class LoginController {
   @FXML private PasswordField passwordField;
   @FXML private Label messageLabel;
 
-  /** Xử lý thao tác đăng nhập khi bấm nút. */
+  /** Xử lý thao tác đăng nhập khi người dùng nhấn nút. */
   @FXML
-  public void login() {
+  public void handleLogin() {
     String username = usernameField.getText().trim();
     String password = passwordField.getText().trim();
-
-    try {
-      // Kiểm tra không được để trống
-      if (username.isEmpty()) {
-        throw new AuthenticationException("Vui lòng nhập tên đăng nhập");
-      }
-      if (password.isEmpty()) {
-        throw new AuthenticationException("Vui lòng nhập mật khẩu");
-      }
-      if (password.length() < 6) {
-        throw new AuthenticationException("Mật khẩu phải có ít nhất 6 ký tự");
-      }
-
-      // Validation OK - hiện thông báo thành công (tạm thời, chưa nối server)
-      messageLabel.setStyle("-fx-text-fill: green;");
-      messageLabel.setText("Đăng nhập thành công! (username: " + username + ")");
-
-    } catch (AuthenticationException e) {
-      messageLabel.setStyle("-fx-text-fill: red;");
-      messageLabel.setText(e.getMessage());
+    
+    if (username.isEmpty() || password.isEmpty()) {
+      setMessage("Vui lòng điền đủ thông tin!", true);
+    } else {
+      setMessage("Sẵn sàng đăng nhập! (Tài khoản: " + username + ")", false);
     }
+  }
+
+  /**
+   * Đổi style màu chữ thông báo: đỏ nếu lỗi, xanh nếu thành công.
+   *
+   * @param msg nội dung thông báo
+   * @param isError true nếu là lỗi, false nếu thành công
+   */
+  private void setMessage(String msg, boolean isError) {
+    if (isError) {
+      messageLabel.setStyle("-fx-text-fill: red;");
+    } else {
+      messageLabel.setStyle("-fx-text-fill: green;");
+    }
+    messageLabel.setText(msg);
   }
 }

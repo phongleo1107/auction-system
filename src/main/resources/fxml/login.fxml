@@ -13,7 +13,7 @@
       <Label text="Đăng nhập hệ thống đấu giá" style="-fx-font-size: 20px; -fx-font-weight: bold;" />
       <TextField fx:id="usernameField" promptText="Tên đăng nhập" />
       <PasswordField fx:id="passwordField" promptText="Mật khẩu" />
-      <Button mnemonicParsing="false" text="Đăng nhập" onAction="#login" />
-      <Label fx:id="messageLabel" text="" style="-fx-text-fill: red;" />
+      <Button mnemonicParsing="false" text="Đăng nhập" onAction="#handleLogin" />
+      <Label fx:id="messageLabel" text="" />
    </children>
-</VBox>
+</VBox>  
