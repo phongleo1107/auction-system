@@ -6,14 +6,13 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<HBox prefHeight="550.0" prefWidth="900.0" style="-fx-background-color: #F8FAF9;"
-      xmlns="http://javafx.com/javafx"
-      xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.team.auction.gui.controller.LoginController">
+<HBox prefHeight="550.0" prefWidth="900.0" style="-fx-background-color: #F8FAF9;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.team.auction.gui.controller.LoginController">
 
    <!-- CỘT BÊN TRÁI: BANNER THÔNG TIN & THƯƠNG HIỆU -->
    <VBox prefWidth="420.0" spacing="12.0" style="-fx-background-color: #F0FDF4;" HBox.hgrow="ALWAYS">
@@ -22,7 +21,7 @@
       </padding>
       <children>
          <!-- Logo & Thương hiệu -->
-         <HBox alignment="CENTER_LEFT" spacing="8.0">
+         <HBox alignment="CENTER_LEFT" prefHeight="0.0" prefWidth="340.0" spacing="8.0">
             <children>
                <Label text="VNA" textFill="#16a34a">
                   <font>
@@ -36,6 +35,11 @@
                </Label>
             </children>
          </HBox>
+         <Label text="Nền tảng đấu giá trực tuyến" textFill="#15803d">
+            <font>
+               <Font name="System Bold" size="22.0" />
+            </font>
+         </Label>
 
          <ImageView fitHeight="330.0" fitWidth="330.0" pickOnBounds="true" preserveRatio="true">
             <image>
@@ -52,8 +56,7 @@
       </padding>
       <children>
          <!-- Khung Card trắng bo góc chứa form -->
-         <VBox maxWidth="380.0" spacing="16.0"
-               style="-fx-background-color: #FFFFFF; -fx-background-radius: 16; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.06), 15, 0, 0, 4);">
+         <VBox maxWidth="380.0" spacing="16.0" style="-fx-background-color: #FFFFFF; -fx-background-radius: 16; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.06), 15, 0, 0, 4);">
             <padding>
                <Insets bottom="32.0" left="28.0" right="28.0" top="32.0" />
             </padding>
@@ -73,8 +76,7 @@
                            <Font size="13.0" />
                         </font>
                      </Label>
-                     <TextField fx:id="usernameField" promptText="chutaisan40@gmail.com"
-                                style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
+                     <TextField fx:id="usernameField" promptText="chutaisan40@gmail.com" style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
                   </children>
                </VBox>
 
@@ -86,30 +88,28 @@
                            <Font size="13.0" />
                         </font>
                      </Label>
-                     <PasswordField fx:id="passwordField" promptText="••••••••"
-                                    style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
+                     <PasswordField fx:id="passwordField" promptText="••••••••" style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
                   </children>
                </VBox>
 
                <!-- Nút Đăng nhập -->
-               <Button mnemonicParsing="false" onAction="#handleLogin" prefHeight="42.0" prefWidth="Infinity" text="Đăng nhập" textFill="WHITE"
-                       style="-fx-background-color: #65C466; -fx-background-radius: 20; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;" />
+               <Button mnemonicParsing="false" onAction="#handleLogin" prefHeight="42.0" prefWidth="Infinity" style="-fx-background-color: #65C466; -fx-background-radius: 20; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;" text="Đăng nhập" textFill="WHITE" />
 
                <!-- Hàng liên kết Quên mật khẩu & Đăng ký -->
                <HBox alignment="CENTER_LEFT">
                   <children>
-                     <Hyperlink text="Quên mật khẩu" textFill="#6b7280" style="-fx-border-color: transparent;" />
+                     <Hyperlink style="-fx-border-color: transparent;" text="Quên mật khẩu" textFill="#6b7280" />
                      <HBox alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS">
                         <children>
                            <Label text="Chưa có tài khoản? " textFill="#6b7280" />
-                           <Hyperlink text="Đăng ký" textFill="#22c55e" style="-fx-border-color: transparent; -fx-font-weight: bold;" />
+                           <Hyperlink style="-fx-border-color: transparent; -fx-font-weight: bold;" text="Đăng ký" textFill="#22c55e" />
                         </children>
                      </HBox>
                   </children>
                </HBox>
 
                <!-- Nhãn thông báo kết quả (bắt buộc cho Bài 1) -->
-               <Label fx:id="messageLabel" text="" alignment="CENTER" prefWidth="Infinity" textFill="#dc2626">
+               <Label fx:id="messageLabel" alignment="CENTER" prefWidth="Infinity" text="" textFill="#dc2626">
                   <font>
                      <Font size="13.0" />
                   </font>

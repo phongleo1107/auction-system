@@ -9,30 +9,65 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<VBox prefHeight="500.0" prefWidth="700.0" spacing="12.0"
-      xmlns="http://javafx.com/javafx"
-      xmlns:fx="http://javafx.com/fxml"
+<VBox prefHeight="500.0" prefWidth="650.0" spacing="12.0"
+      style="-fx-background-color: #F8F9FA;"
+      xmlns="http://javafx.com/javafx/17"
+      xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.team.auction.gui.controller.AuctionListController">
+
+    <!-- Lề cho toàn bộ giao diện -->
     <padding>
-        <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
+        <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
     </padding>
 
     <children>
-        <ListView fx:id="auctionListView" VBox.vgrow="ALWAYS" />
+        <!-- Tiêu đề trang -->
+        <Label text="BẢNG ĐẤU GIÁ TRỰC TIẾP" style="-fx-font-weight: bold; -fx-text-fill: #1A2530;">
+            <font>
+                <Font size="18.0" />
+            </font>
+        </Label>
 
-        <HBox alignment="CENTER_LEFT" spacing="10.0">
-            <children>
-                <Label text="Giá đặt:" />
-                <TextField fx:id="bidAmountField" promptText="Nhập số tiền..." HBox.hgrow="ALWAYS" />
-                <Button mnemonicParsing="false" onAction="#handlePlaceBid" text="Đặt giá" />
-                <Button mnemonicParsing="false" onAction="#refreshAuctions" text="Làm mới" />
-            </children>
+        <!-- 1. ListView hiển thị danh sách các phiên đấu giá (Chỉ chữ/String) -->
+        <ListView fx:id="auctionListView" VBox.vgrow="ALWAYS"
+                  style="-fx-background-color: #FFFFFF; -fx-border-color: #DEE2E6; -fx-border-radius: 4;" />
+
+        <!-- 2. Thanh công cụ HBox bên dưới -->
+        <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #E9ECEF; -fx-background-radius: 6; -fx-padding: 10;">
+
+            <Label text="Giá đặt:" style="-fx-font-weight: bold; -fx-text-fill: #343A40;">
+                <font>
+                    <Font size="14.0" />
+                </font>
+            </Label>
+
+            <!-- Ô nhập số tiền đặt giá -->
+            <TextField fx:id="bidAmountField" promptText="Nhập số tiền (VNĐ)..." HBox.hgrow="ALWAYS"
+                       style="-fx-background-radius: 4; -fx-border-color: #CED4DA; -fx-border-radius: 4;" />
+
+            <!-- Nút Đặt giá -->
+            <Button onAction="#handlePlaceBid" text="Đặt giá"
+                    style="-fx-background-color: #0D6EFD; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;">
+                <padding>
+                    <Insets bottom="6.0" left="14.0" right="14.0" top="6.0" />
+                </padding>
+            </Button>
+
+            <!-- Nút Làm mới -->
+            <Button onAction="#refreshAuctions" text="Làm mới"
+                    style="-fx-background-color: #6C757D; -fx-text-fill: white; -fx-background-radius: 4; -fx-cursor: hand;">
+                <padding>
+                    <Insets bottom="6.0" left="14.0" right="14.0" top="6.0" />
+                </padding>
+            </Button>
         </HBox>
 
-        <Label fx:id="statusLabel" text="Trạng thái: Sẵn sàng">
+        <!-- 3. Label phản hồi trạng thái giao dịch -->
+        <Label fx:id="statusLabel" text="Trạng thái: Sẵn sàng." style="-fx-text-fill: #495057;">
             <font>
-                <Font name="System Italic" size="13.0" />
+                <Font size="13.0" />
             </font>
         </Label>
     </children>
+
 </VBox>
