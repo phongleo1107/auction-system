@@ -2,36 +2,121 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.team.auction.gui.controller.LoginController"
-      alignment="CENTER" spacing="12.0" prefWidth="400.0" prefHeight="320.0">
-  <padding>
-    <Insets top="20" right="30" bottom="20" left="30"/>
-  </padding>
+<HBox prefHeight="550.0" prefWidth="900.0" style="-fx-background-color: #F8FAF9;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.team.auction.gui.controller.LoginController">
 
-  <Label text="Đăng Nhập Hệ Thống Đấu Giá">
-    <font>
-      <Font name="System Bold" size="18.0"/>
-    </font>
-  </Label>
+   <!-- CỘT BÊN TRÁI: BANNER THÔNG TIN & THƯƠNG HIỆU -->
+   <VBox prefWidth="420.0" spacing="12.0" style="-fx-background-color: #F0FDF4;" HBox.hgrow="ALWAYS">
+      <padding>
+         <Insets bottom="40.0" left="40.0" right="40.0" top="40.0" />
+      </padding>
+      <children>
+         <!-- Logo & Thương hiệu -->
+         <HBox alignment="CENTER_LEFT" prefHeight="0.0" prefWidth="340.0" spacing="8.0">
+            <children>
+               <Label text="VNA" textFill="#16a34a">
+                  <font>
+                     <Font name="System Bold" size="26.0" />
+                  </font>
+               </Label>
+               <Label text="ONLINE AUCTION" textFill="#15803d">
+                  <font>
+                     <Font name="System Bold" size="10.0" />
+                  </font>
+               </Label>
+            </children>
+         </HBox>
+         <Label text="Nền tảng đấu giá trực tuyến" textFill="#15803d">
+            <font>
+               <Font name="System Bold" size="22.0" />
+            </font>
+         </Label>
 
-  <VBox alignment="CENTER_LEFT" spacing="5.0">
-    <Label text="Tên đăng nhập:"/>
-    <TextField fx:id="usernameField" promptText="Nhập username..."/>
-  </VBox>
+         <ImageView fitHeight="330.0" fitWidth="330.0" pickOnBounds="true" preserveRatio="true">
+            <image>
+               <Image url="@../images/gavel.png" />
+            </image>
+         </ImageView>
+      </children>
+   </VBox>
 
-  <VBox alignment="CENTER_LEFT" spacing="5.0">
-    <Label text="Mật khẩu:"/>
-    <PasswordField fx:id="passwordField" promptText="Nhập mật khẩu..."/>
-  </VBox>
+   <!-- CỘT BÊN PHẢI: FORM ĐĂNG NHẬP -->
+   <VBox alignment="CENTER" prefWidth="480.0" HBox.hgrow="ALWAYS">
+      <padding>
+         <Insets bottom="30.0" left="40.0" right="40.0" top="30.0" />
+      </padding>
+      <children>
+         <!-- Khung Card trắng bo góc chứa form -->
+         <VBox maxWidth="380.0" spacing="16.0" style="-fx-background-color: #FFFFFF; -fx-background-radius: 16; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.06), 15, 0, 0, 4);">
+            <padding>
+               <Insets bottom="32.0" left="28.0" right="28.0" top="32.0" />
+            </padding>
+            <children>
+               <!-- Tiêu đề Form -->
+               <Label text="Đăng nhập" textFill="#1f2937">
+                  <font>
+                     <Font name="System Bold" size="22.0" />
+                  </font>
+               </Label>
 
-  <Label fx:id="messageLabel" text="" wrapText="true"/>
+               <!-- Trường nhập Username/Email -->
+               <VBox spacing="6.0">
+                  <children>
+                     <Label text="Số điện thoại / Email" textFill="#4b5563">
+                        <font>
+                           <Font size="13.0" />
+                        </font>
+                     </Label>
+                     <TextField fx:id="usernameField" promptText="chutaisan40@gmail.com" style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
+                  </children>
+               </VBox>
 
-  <Button text="Đăng nhập" onAction="#handleLogin" prefWidth="120.0"/>
-</VBox>
+               <!-- Trường nhập Password -->
+               <VBox spacing="6.0">
+                  <children>
+                     <Label text="Mật khẩu" textFill="#4b5563">
+                        <font>
+                           <Font size="13.0" />
+                        </font>
+                     </Label>
+                     <PasswordField fx:id="passwordField" promptText="••••••••" style="-fx-background-color: #F0F5FF; -fx-background-radius: 20; -fx-padding: 10 14; -fx-border-color: #D6E4FF; -fx-border-radius: 20;" />
+                  </children>
+               </VBox>
+
+               <!-- Nút Đăng nhập -->
+               <Button mnemonicParsing="false" onAction="#handleLogin" prefHeight="42.0" prefWidth="Infinity" style="-fx-background-color: #65C466; -fx-background-radius: 20; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;" text="Đăng nhập" textFill="WHITE" />
+
+               <!-- Hàng liên kết Quên mật khẩu & Đăng ký -->
+               <HBox alignment="CENTER_LEFT">
+                  <children>
+                     <Hyperlink style="-fx-border-color: transparent;" text="Quên mật khẩu" textFill="#6b7280" />
+                     <HBox alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS">
+                        <children>
+                           <Label text="Chưa có tài khoản? " textFill="#6b7280" />
+                           <Hyperlink style="-fx-border-color: transparent; -fx-font-weight: bold;" text="Đăng ký" textFill="#22c55e" />
+                        </children>
+                     </HBox>
+                  </children>
+               </HBox>
+
+               <!-- Nhãn thông báo kết quả (bắt buộc cho Bài 1) -->
+               <Label fx:id="messageLabel" alignment="CENTER" prefWidth="Infinity" text="" textFill="#dc2626">
+                  <font>
+                     <Font size="13.0" />
+                  </font>
+               </Label>
+            </children>
+         </VBox>
+      </children>
+   </VBox>
+
+</HBox>
