@@ -8,7 +8,7 @@
 | **Nguyễn Văn Toàn** | Domain / OOP | Cấu trúc Model, Kế thừa, Đa hình & `ItemFactory` | 🟡 Đang làm |
 | **Lê Hải Phong** | Logic & Data | Nghiệp vụ `AuctionManager`, Exception Custom & `FileDAO` | 🟡 Đang làm |
 | **Vũ Hoàng Anh** | Server & Network | Giao thức Socket, Server đa luồng & Broadcast `Observer` | 🟡 Đang làm |
-| **Nguyễn Đình Tú** | Client GUI | Giao diện FXML (Login, Auction List) & Controller JavaFX | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Giao diện FXML (Login, Auction List) & Controller JavaFX | 🟢 Hoàn thành |
 
 *Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
@@ -55,10 +55,10 @@
 ### 4. Nguyễn Đình Tú (Client GUI)
 * **Phạm vi mã nguồn:** Package `com.team.auction.gui`, `resources/fxml/`.
 * **Công việc cụ thể:**
-  - [ ] Hoàn thiện giao diện bằng SceneBuilder: `login.fxml` (đăng nhập) và `auction_list.fxml` (danh sách phiên).
-  - [ ] Viết `LoginController`: bắt sự kiện click nút Đăng nhập, kiểm tra không để trống username/password.
-  - [ ] Viết `AuctionListController`: bắt sự kiện Đặt giá, kiểm tra số tiền nhập vào phải là số thực dương (> 0).
-  - [ ] Kết nối điều hướng từ `MainApp` để khởi chạy và nạp đúng file FXML.
+  - [x] Hoàn thiện giao diện bằng SceneBuilder: `login.fxml` (đăng nhập) và `auction_list.fxml` (danh sách phiên).
+  - [x] Viết `LoginController`: bắt sự kiện click nút Đăng nhập, kiểm tra không để trống username/password.
+  - [x] Viết `AuctionListController`: bắt sự kiện Đặt giá, kiểm tra số tiền nhập vào phải là số thực dương (> 0).
+  - [x] Kết nối điều hướng từ `MainApp` để khởi chạy và nạp đúng file FXML.
 * **Trọng tâm khi vấn đáp:** Giải thích mô hình MVC trong JavaFX, cách kết nối FXML với Controller qua `@FXML`, và quy trình validate dữ liệu người dùng.
 
 ---
