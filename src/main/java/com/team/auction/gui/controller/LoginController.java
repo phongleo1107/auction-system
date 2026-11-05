@@ -1,6 +1,13 @@
 package com.team.auction.gui.controller;
 
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
 
 /**
  * Mục đích: Điều khiển tương tác và xử lý dữ liệu cho màn hình Đăng nhập (login.fxml).
@@ -9,18 +16,10 @@ import javafx.fxml.FXML;
  */
 public class LoginController {
 
-  // =========================================================================
-  // TODO: Sinh viên tự khai báo các thành phần @FXML tương ứng với login.fxml:
-  // - @FXML private TextField usernameField;
-  // - @FXML private PasswordField passwordField;
-  // - @FXML private Label messageLabel;
-  // =========================================================================
+  @FXML private TextField usernameField;
+  @FXML private PasswordField passwordField;
+  @FXML private Label messageLabel;
 
-  /**
-   * Mục đích: Khởi tạo controller.
-   * Lý do: JavaFX tự động gọi sau khi load xong file FXML.
-   * Triển khai: Constructor mặc định.
-   */
   public LoginController() {}
 
   /**
@@ -30,11 +29,30 @@ public class LoginController {
    */
   @FXML
   public void handleLogin() {
-    // TODO: Sinh viên tự cài đặt:
-    // 1. Lấy dữ liệu từ usernameField và passwordField (nhớ trim())
-    // 2. Nếu một trong hai trường để trống -> gọi setMessage thông báo lỗi màu đỏ
-    // 3. Nếu hợp lệ -> hiển thị thông báo sẵn sàng đăng nhập màu xanh
-    throw new UnsupportedOperationException("TODO: Cài đặt handleLogin()");
+    String username = usernameField.getText().trim();
+    String password = passwordField.getText().trim();
+
+    if (username.isEmpty() || password.isEmpty()) {
+      setMessage("Vui lòng điền đủ thông tin!", true);
+    } else {
+      // Dữ liệu hợp lệ -> Chuyển cảnh sang màn hình sàn đấu giá (auction_list.fxml)
+      try {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/auction_list.fxml"));
+        Parent root = loader.load();
+
+        // Lấy Stage (cửa sổ chính) hiện tại từ ô nhập liệu
+        Stage stage = (Stage) usernameField.getScene().getWindow();
+
+        // Gắn Scene mới và cập nhật tiêu đề, kích thước
+        stage.setScene(new Scene(root));
+        stage.setTitle("VNA Online Auction - Sàn đấu giá trực tuyến");
+        stage.setResizable(true);
+        stage.centerOnScreen();
+
+      } catch (Exception e) {
+        setMessage("Lỗi chuyển màn hình: " + e.getMessage(), true);
+      }
+    }
   }
 
   /**
@@ -42,9 +60,13 @@ public class LoginController {
    * Lý do: Phản hồi trực quan kết quả thao tác cho người dùng.
    * Triển khai: Đặt text cho messageLabel và đổi màu chữ đỏ/xanh tương ứng.
    */
-  public void setMessage(String message, boolean isError) {
-    // TODO: Sinh viên tự cài đặt gán message vào messageLabel và đổi style CSS màu chữ
-    throw new UnsupportedOperationException("TODO: Cài đặt setMessage()");
+  public void setMessage(String msg, boolean isError) {
+    if (isError) {
+      messageLabel.setStyle("-fx-text-fill: red;");
+    } else {
+      messageLabel.setStyle("-fx-text-fill: green;");
+    }
+    messageLabel.setText(msg);
   }
 
   /**
@@ -53,7 +75,14 @@ public class LoginController {
    * Triển khai: Gọi clear() trên các trường text.
    */
   public void clearFields() {
-    // TODO: Sinh viên gọi clear() trên các ô nhập liệu
-    throw new UnsupportedOperationException("TODO: Cài đặt clearFields()");
+    if (usernameField != null) {
+      usernameField.clear();
+    }
+    if (passwordField != null) {
+      passwordField.clear();
+    }
+    if (messageLabel != null) {
+      messageLabel.setText("");
+    }
   }
 }
