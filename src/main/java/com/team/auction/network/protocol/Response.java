@@ -101,4 +101,13 @@ public class Response implements Serializable {
     // TODO: Sinh viên gán giá trị cho trường data sau khi đã khai báo
     throw new UnsupportedOperationException("TODO: Cài đặt setData()");
   }
+
+  @Override 
+  public String toString() {
+    return "Response{" +
+            "success=" + success +
+            ", message='" + message + '\'' +
+            ", data=" + data +
+            '}';
+  }
 }

@@ -71,4 +71,12 @@ public class Request implements Serializable {
     // TODO: Sinh viên gán giá trị cho trường payload sau khi đã khai báo
     throw new UnsupportedOperationException("TODO: Cài đặt setPayload()");
   }
+
+  @Override 
+  public String toString(){
+    return "Request{" +
+            "action='" + action + '\'' +
+            ", payload=" + payload +
+            '}';
+  }
 }
