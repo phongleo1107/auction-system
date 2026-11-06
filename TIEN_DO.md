@@ -31,9 +31,9 @@
 ### 2. Lê Hải Phong (Logic & Data)
 * **Phạm vi mã nguồn:** Package `com.team.auction.service`, `com.team.auction.dao`, `com.team.auction.exception`.
 * **Công việc cụ thể:**
-  - [ ] Hoàn thiện 3 ngoại lệ: `InvalidBidException`, `AuctionClosedException`, `AuthenticationException`.
-  - [ ] Triển khai `AuctionManager` theo mẫu **Singleton**, lưu trữ `users` và `auctions` trong `ConcurrentHashMap`.
-  - [ ] Cài đặt logic nghiệp vụ: `registerUser()`, `createAuction()`, `placeBid()` (kiểm tra trạng thái phiên và chặn giá thấp hơn).
+  - [x] Hoàn thiện 3 ngoại lệ: `InvalidBidException`, `AuctionClosedException`, `AuthenticationException`.
+  - [x] Triển khai `AuctionManager` theo mẫu **Singleton**, lưu trữ `users` và `auctions` trong `ConcurrentHashMap`.
+  - [x] Cài đặt logic nghiệp vụ: `registerUser()`, `createAuction()`, `placeBid()` (kiểm tra trạng thái phiên và chặn giá thấp hơn).
   - [ ] Hoàn thiện `FileDAO` ghi/đọc dữ liệu nhị phân với `ObjectOutputStream` và `ObjectInputStream`.
   - [ ] Viết unit test cho logic đặt giá và lưu/đọc file.
 * **Trọng tâm khi vấn đáp:** Giải thích được tác dụng của Singleton, lý do dùng Map in-memory, thread-safety cơ bản và ý nghĩa của `serialVersionUID`.
