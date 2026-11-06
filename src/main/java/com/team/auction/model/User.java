@@ -1,7 +1,5 @@
 package com.team.auction.model;
 
-import java.time.LocalDateTime;
-
 /**
  * Mục đích: Lớp trừu tượng đại diện cho người dùng hệ thống.
  * Lý do: Đóng gói thông tin chung tài khoản (username, password, fullName) và định nghĩa hàm getRoleName().
