@@ -18,7 +18,6 @@ public class Response implements Serializable {
   // - message: String (Thông báo kết quả hoặc mô tả lỗi)
   // - data: Object (Dữ liệu trả về nếu có)
   // =========================================================================
-
   /**
    * Mục đích: Khởi tạo gói tin phản hồi rỗng.
    * Lý do: Hỗ trợ serialization.
@@ -72,7 +71,6 @@ public class Response implements Serializable {
    * Triển khai: Trả về trường message.
    */
   public String getMessage() {
-    // 
     return message;
   }
 
@@ -85,6 +83,7 @@ public class Response implements Serializable {
     this.message = message;
   }
 
+
   /**
    * Mục đích: Lấy đối tượng dữ liệu trả về từ Server.
    * Lý do: Client trích xuất dữ liệu (danh sách phiên, thông tin phiên mới...).
@@ -93,7 +92,6 @@ public class Response implements Serializable {
   public Object getData() {
     return data;
   }
-
   /**
    * Mục đích: Cập nhật đối tượng dữ liệu trả về.
    * Lý do: Cho phép Server đính kèm dữ liệu vào phản hồi.

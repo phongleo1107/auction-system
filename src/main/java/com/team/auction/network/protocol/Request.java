@@ -16,7 +16,6 @@ public class Request implements Serializable {
   // - action: String (Tên lệnh hoặc hành động: LOGIN, GET_AUCTIONS, PLACE_BID...)
   // - payload: Object (Dữ liệu đính kèm yêu cầu)
   // =========================================================================
-
   /**
    * Mục đích: Khởi tạo gói tin yêu cầu rỗng.
    * Lý do: Hỗ trợ serialization.
@@ -32,6 +31,7 @@ public class Request implements Serializable {
   public Request(String action, Object payload) {
     this.action = action;
     this.payload = payload;
+
   }
 
   /**
