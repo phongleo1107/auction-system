@@ -1,7 +1,5 @@
 package com.team.auction.model;
 
-import java.time.LocalDateTime;
-
 /**
  * Mục đích: Lớp trừu tượng đại diện cho sản phẩm được đem ra đấu giá.
  * Lý do: Gom chung thuộc tính name, description, startingPrice và định nghĩa đa hình getItemType().
