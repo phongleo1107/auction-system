@@ -21,7 +21,7 @@ import com.team.auction.model.User;
  */
 public final class AuctionManager {
 
-    private static final AuctionManager instance = null; // every AuctionManager should have only 1 instance 
+    private static AuctionManager instance;
     private final Map<String, User> users = new ConcurrentHashMap<>(); // username: full_name
     private final Map<String, Auction> auctions = new ConcurrentHashMap<>(); // auction_id: auction
 
@@ -40,7 +40,7 @@ public final class AuctionManager {
 
   public static synchronized AuctionManager getInstance() {
     if (instance == null){
-      AuctionManager instance = new AuctionManager();
+      instance = new AuctionManager();
     }
     return instance;
   }
@@ -51,22 +51,24 @@ public final class AuctionManager {
    * Triển khai: Kiểm tra trùng lặp và lưu User vào map users với key là username.
    */
 
-  public synchronized void registerUser(User user) throws UserExisted{
-    if (findUserByUsername(user.getUsername()).isPresent()){
-      users.put(user.getId(), user);
-    }else{
+  public synchronized void registerUser(User user) throws UserExisted {
+    if (findUserByUsername(user.getUsername()).isPresent()) {
       throw new UserExisted("Tên đã được sử dụng trước đó. Vui lòng tạo tên khác.");
     }
+    users.put(user.getUsername(), user);
   }
 
   /**
    * Mục đích: Tìm kiếm người dùng theo tên đăng nhập mà không trả về ngoại lệ.
    * Lý do: Phục vụ xác thực đăng nhập hoặc kiểm tra thông tin tài khoản.
-   * Triển khai: Lấy đối tượng User từ map users bằng key username.
+   * Triển khai: Trả về đúng đối tượng User đang được lưu trong map users.
    */
   
   public Optional<User> findUserByUsername(String username){
-    return Optional.ofNullable(users.get(username)); // return null if doesn't exist, else return User
+    if (username == null) {
+      return Optional.empty();
+    }
+    return Optional.ofNullable(users.get(username));
   }
 
   /**
@@ -87,9 +89,12 @@ public final class AuctionManager {
   /**
    * Mục đích: Lấy phiên đấu giá theo mã phiên.
    * Lý do: Truy xuất chi tiết phiên để xem thông tin hoặc đặt giá.
-   * Triển khai: Lấy đối tượng Auction từ map auctions bằng key auctionId.
+   * Triển khai: Trả về đúng đối tượng Auction đang được lưu trong map auctions.
    */
   public Optional<Auction> getAuction(String auctionId) {
+    if (auctionId == null) {
+        return Optional.empty();
+    }
     return Optional.ofNullable(auctions.get(auctionId));
   }
 
@@ -114,42 +119,18 @@ public final class AuctionManager {
    */
 
   public synchronized void placeBid(String auctionId, String bidderId, double amount)
-      throws InvalidBidException, AuctionClosedException, AuthenticationException {
-    
-    // TODO: Sinh viên tự cài đặt điều phối đặt giá:
-    // 1. Tìm Auction theo auctionId, ném IllegalArgumentException nếu không tìm thấy
-    // 2. Tìm User theo bidderId, kiểm tra nếu không phải instance của Bidder -> ném AuthenticationException
-    // 3. Gọi auction.placeBid(bidder, amount) để ghi nhận đặt giá
-    
-    boolean auction_exists = false;
-    boolean amount_valid = false;
+    throws InvalidBidException, AuctionClosedException, AuthenticationException {
 
-    if (getAuction(auctionId).isPresent()){
-      auction_exists = true;
-    }else{
-      throw new IllegalArgumentException("Phiên đấu giá không tồn tại.");
-    }
+  Auction auction = getAuction(auctionId)
+      .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
 
-    Auction auction = auctions.get(auctionId);
-
-    if (amount > auction.getCurrentPrice()){
-      amount_valid = true;
-    }else{
-      throw new InvalidBidException("Số tiền đấu giá phải cao hơn mức hiện tại.");
-    }
-
-    if (findUserByUsername(bidderId).isPresent()){
-      User user = users.get(bidderId);
-      if (user instanceof Bidder){
-        Bidder bidder = (Bidder) user;
-        if (auction_exists && amount_valid){
-          auction.placeBid(bidder, amount);
-        }
-      }
-    }else{
-      throw new AuthenticationException("Người đấu giá không tồn tại.");
-    }
+  User user = users.get(bidderId); // bidderId = username
+  if (!(user instanceof Bidder)) {
+    throw new AuthenticationException("Người đấu giá không tồn tại hoặc không có quyền đặt giá.");
   }
+
+  auction.placeBid((Bidder) user, amount);
+}
 
   /**
    * Mục đích: Xóa sạch dữ liệu in-memory (chủ yếu dùng cho unit test).
