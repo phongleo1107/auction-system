@@ -14,12 +14,10 @@ public class Response implements Serializable {
   private Object data;
 
   // =========================================================================
-  // TODO: Sinh viên tự khai báo các thuộc tính của gói tin Response:
   // - success: boolean (Trạng thái thành công hay thất bại của yêu cầu)
   // - message: String (Thông báo kết quả hoặc mô tả lỗi)
   // - data: Object (Dữ liệu trả về nếu có)
   // =========================================================================
-
   /**
    * Mục đích: Khởi tạo gói tin phản hồi rỗng.
    * Lý do: Hỗ trợ serialization.
@@ -33,7 +31,9 @@ public class Response implements Serializable {
    * Triển khai: Gán success và message, data để null.
    */
   public Response(boolean success, String message) {
-    // TODO: Sinh viên tự gán success, message (data = null)
+    this.success = success;
+    this.message = message;
+    this.data = null;
   }
 
   /**
@@ -42,7 +42,9 @@ public class Response implements Serializable {
    * Triển khai: Gán các trường success, message và data.
    */
   public Response(boolean success, String message, Object data) {
-    // TODO: Sinh viên tự gán success, message, data
+    this.success = success;
+    this.message = message;
+    this.data = data;
   }
 
   /**
@@ -51,8 +53,7 @@ public class Response implements Serializable {
    * Triển khai: Trả về trường success.
    */
   public boolean isSuccess() {
-    // TODO: Sinh viên trả về trường success sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt isSuccess()");
+    return success;
   }
 
   /**
@@ -61,8 +62,7 @@ public class Response implements Serializable {
    * Triển khai: Gán giá trị vào trường success.
    */
   public void setSuccess(boolean success) {
-    // TODO: Sinh viên gán giá trị cho trường success sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt setSuccess()");
+    this.success = success;
   }
 
   /**
@@ -71,8 +71,7 @@ public class Response implements Serializable {
    * Triển khai: Trả về trường message.
    */
   public String getMessage() {
-    // TODO: Sinh viên trả về trường message sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt getMessage()");
+    return message;
   }
 
   /**
@@ -81,9 +80,9 @@ public class Response implements Serializable {
    * Triển khai: Gán giá trị vào trường message.
    */
   public void setMessage(String message) {
-    // TODO: Sinh viên gán giá trị cho trường message sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt setMessage()");
+    this.message = message;
   }
+
 
   /**
    * Mục đích: Lấy đối tượng dữ liệu trả về từ Server.
@@ -91,18 +90,15 @@ public class Response implements Serializable {
    * Triển khai: Trả về trường data.
    */
   public Object getData() {
-    // TODO: Sinh viên trả về trường data sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt getData()");
+    return data;
   }
-
   /**
    * Mục đích: Cập nhật đối tượng dữ liệu trả về.
    * Lý do: Cho phép Server đính kèm dữ liệu vào phản hồi.
    * Triển khai: Gán giá trị vào trường data.
    */
   public void setData(Object data) {
-    // TODO: Sinh viên gán giá trị cho trường data sau khi đã khai báo
-    throw new UnsupportedOperationException("TODO: Cài đặt setData()");
+    this.data = data;
   }
 
   @Override 
