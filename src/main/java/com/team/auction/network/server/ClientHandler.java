@@ -89,7 +89,7 @@ public class ClientHandler implements Runnable, Observer {
           String username = (String) creds[0];
           String password = (String) creds[1];
           var user = manager.findUserByUsername(username);
-          if (user != null && user.getPassword().equals(password)) {
+          if (user != null && user.get().getPassword().equals(password)) {
             return new Response(true, "Đăng nhập thành công ", user);
           } else {
             return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
