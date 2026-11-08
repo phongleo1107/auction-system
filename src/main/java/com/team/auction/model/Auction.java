@@ -48,7 +48,8 @@ public class Auction extends Entity {
     /**
      * Logic đặt giá đồng bộ đa luồng.
      */
-    public synchronized void placeBid(Bidder bidder, double amount) {
+    public synchronized void placeBid(Bidder bidder, double amount)
+            throws AuctionClosedException, InvalidBidException {
         // 1. Kiểm tra trạng thái phiên đấu giá
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
