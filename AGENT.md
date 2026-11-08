@@ -10,6 +10,9 @@
    ```
 3. **Tiếng Việt trong Comment:** Viết Javadoc và comment bằng tiếng Việt rõ ràng, ngắn gọn.
 4. **Bảo vệ API:** Không tự ý thay đổi tên class, package hoặc public method đã thống nhất.
+5. **Ưu tiên hướng dẫn:** Trước khi sửa mã nguồn, phải đọc kỹ phạm vi công việc trong `TIEN_DO.md`, giải thích cách implement và đưa đoạn code gợi ý trong hội thoại. Chỉ được sửa file sau khi thành viên yêu cầu rõ ràng.
+6. **Giới hạn phạm vi:** Chỉ thay đổi package/file thuộc phần thành viên đang phụ trách theo `TIEN_DO.md`. Nếu cần thay đổi ngoài phạm vi, phải nêu rõ lý do và chờ xác nhận.
+7. **Hỗ trợ vấn đáp:** Ưu tiên giải thích thiết kế, luồng xử lý, invariant và các trường hợp kiểm thử để thành viên tự implement và hiểu code trước khi thi vấn đáp.
 
 ---
 
