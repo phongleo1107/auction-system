@@ -124,9 +124,9 @@ public final class AuctionManager {
   Auction auction = getAuction(auctionId)
       .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
 
-  User user = users.get(bidderId); // bidderId = username
+  User user = users.get(bidderId).orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại."));
   if (!(user instanceof Bidder)) {
-    throw new AuthenticationException("Người đấu giá không tồn tại hoặc không có quyền đặt giá.");
+    throw new AuthenticationException("Người đấu giá không có quyền đặt giá.");
   }
 
   auction.placeBid((Bidder) user, amount);
