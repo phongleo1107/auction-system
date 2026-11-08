@@ -8,7 +8,7 @@
 | **Nguyễn Văn Toàn** | Domain / OOP | Cấu trúc Model, Kế thừa, Đa hình & `ItemFactory` | 🟡 Đang làm |
 | **Lê Hải Phong** | Logic & Data | Nghiệp vụ `AuctionManager`, Exception Custom & `FileDAO` | 🟡 Đang làm |
 | **Vũ Hoàng Anh** | Server & Network | Giao thức Socket, Server đa luồng & Broadcast `Observer` | 🟡 Đang làm |
-| **Nguyễn Đình Tú** | Client GUI | Giao diện FXML (Login, Auction List) & Controller JavaFX | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Giao diện FXML (Login, Auction List) & Controller JavaFX | 🟢 Hoàn thành |
 
 *Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
@@ -31,11 +31,11 @@
 ### 2. Lê Hải Phong (Logic & Data)
 * **Phạm vi mã nguồn:** Package `com.team.auction.service`, `com.team.auction.dao`, `com.team.auction.exception`.
 * **Công việc cụ thể:**
-  - [ ] Hoàn thiện 3 ngoại lệ: `InvalidBidException`, `AuctionClosedException`, `AuthenticationException`.
-  - [ ] Triển khai `AuctionManager` theo mẫu **Singleton**, lưu trữ `users` và `auctions` trong `ConcurrentHashMap`.
-  - [ ] Cài đặt logic nghiệp vụ: `registerUser()`, `createAuction()`, `placeBid()` (kiểm tra trạng thái phiên và chặn giá thấp hơn).
-  - [ ] Hoàn thiện `FileDAO` ghi/đọc dữ liệu nhị phân với `ObjectOutputStream` và `ObjectInputStream`.
-  - [ ] Viết unit test cho logic đặt giá và lưu/đọc file.
+  - [x] Hoàn thiện 3 ngoại lệ: `InvalidBidException`, `AuctionClosedException`, `AuthenticationException`.
+  - [x] Triển khai `AuctionManager` theo mẫu **Singleton**, lưu trữ `users` và `auctions` trong `ConcurrentHashMap`.
+  - [x] Cài đặt logic nghiệp vụ: `registerUser()`, `createAuction()`, `placeBid()` (kiểm tra trạng thái phiên và chặn giá thấp hơn).
+  - [x] Hoàn thiện `FileDAO` ghi/đọc dữ liệu nhị phân với `ObjectOutputStream` và `ObjectInputStream`.
+  - [x] Viết unit test cho logic đặt giá và lưu/đọc file.
 * **Trọng tâm khi vấn đáp:** Giải thích được tác dụng của Singleton, lý do dùng Map in-memory, thread-safety cơ bản và ý nghĩa của `serialVersionUID`.
 
 ---
@@ -55,10 +55,10 @@
 ### 4. Nguyễn Đình Tú (Client GUI)
 * **Phạm vi mã nguồn:** Package `com.team.auction.gui`, `resources/fxml/`.
 * **Công việc cụ thể:**
-  - [ ] Hoàn thiện giao diện bằng SceneBuilder: `login.fxml` (đăng nhập) và `auction_list.fxml` (danh sách phiên).
-  - [ ] Viết `LoginController`: bắt sự kiện click nút Đăng nhập, kiểm tra không để trống username/password.
-  - [ ] Viết `AuctionListController`: bắt sự kiện Đặt giá, kiểm tra số tiền nhập vào phải là số thực dương (> 0).
-  - [ ] Kết nối điều hướng từ `MainApp` để khởi chạy và nạp đúng file FXML.
+  - [x] Hoàn thiện giao diện bằng SceneBuilder: `login.fxml` (đăng nhập) và `auction_list.fxml` (danh sách phiên).
+  - [x] Viết `LoginController`: bắt sự kiện click nút Đăng nhập, kiểm tra không để trống username/password.
+  - [x] Viết `AuctionListController`: bắt sự kiện Đặt giá, kiểm tra số tiền nhập vào phải là số thực dương (> 0).
+  - [x] Kết nối điều hướng từ `MainApp` để khởi chạy và nạp đúng file FXML.
 * **Trọng tâm khi vấn đáp:** Giải thích mô hình MVC trong JavaFX, cách kết nối FXML với Controller qua `@FXML`, và quy trình validate dữ liệu người dùng.
 
 ---
