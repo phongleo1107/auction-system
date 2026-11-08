@@ -43,11 +43,11 @@
 ### 3. Vũ Hoàng Anh (Server & Network)
 * **Phạm vi mã nguồn:** Package `com.team.auction.network`, `com.team.auction.observer`.
 * **Công việc cụ thể:**
-  - [ ] Chuẩn hóa 2 gói tin giao thức: `Request` và `Response` (implements `Serializable`).
-  - [ ] Xây dựng `Server` lắng nghe kết nối qua `ServerSocket`, mở luồng `ClientHandler` cho mỗi client kết nối.
-  - [ ] Xây dựng `ServerConnection` phía client để kết nối socket, gửi `Request` và nhận `Response`.
-  - [ ] Định nghĩa interface `Observer` và `Subject` để chuẩn bị cho cơ chế broadcast cập nhật giá realtime.
-  - [ ] Viết test kiểm tra gửi nhận dữ liệu đơn giản qua giao thức `Request`/`Response`.
+  - [x] Chuẩn hóa 2 gói tin giao thức: `Request` và `Response` (implements `Serializable`).
+  - [x] Xây dựng `Server` lắng nghe kết nối qua `ServerSocket`, mở luồng `ClientHandler` cho mỗi client kết nối.
+  - [x] Xây dựng `ServerConnection` phía client để kết nối socket, gửi `Request` và nhận `Response`.
+  - [x] Định nghĩa interface `Observer` và `Subject` để chuẩn bị cho cơ chế broadcast cập nhật giá realtime.
+  - [x] Viết test kiểm tra gửi nhận dữ liệu đơn giản qua giao thức `Request`/`Response`.
 * **Trọng tâm khi vấn đáp:** Giải thích cách Socket TCP trao đổi ObjectStream, mô hình Server đa luồng và nguyên lý Observer Pattern.
 
 ---
