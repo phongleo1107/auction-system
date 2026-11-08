@@ -38,10 +38,6 @@ The planned integration order is socket request/response, observer broadcast, Ja
 
 ## Repository-specific conventions
 
-- Before editing, read the relevant ownership section in `/home/leon/GitHub/auction-system/TIEN_DO.md`. Respect the assigned boundaries: domain/OOP work stays in `model` and `factory`; logic/data work stays in `service`, `dao`, and `exception`; networking work stays in `network` and `observer`; GUI work stays in `gui` and FXML resources.
-- Default to guidance rather than direct edits. First explain the implementation approach, invariants, edge cases, and focused tests in the conversation, and include representative code snippets when useful. Only modify repository files after the user explicitly asks for implementation or editing.
-- Keep changes inside the responsible member's package/file scope from `TIEN_DO.md`. If a cross-package change is unavoidable, identify the dependency and ask for confirmation before editing outside the assigned scope.
-- Optimize for team learning and oral-exam readiness: explain why the implementation works, how it maps to the project's design patterns, and how the member can implement and defend it themselves.
 - Preserve the established package names, class names, and public method signatures under `com.team.auction`; `AGENT.md` explicitly treats these as a stable API.
 - Many classes are instructional scaffolds. An unimplemented method is expected to throw `UnsupportedOperationException("TODO: ...")` until its feature is implemented; do not replace missing behavior with a silent default or success-shaped fallback.
 - Domain objects implement `Serializable` and declare `serialVersionUID`; preserve that convention when adding serializable model or protocol types.
