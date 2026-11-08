@@ -1,19 +1,26 @@
 package com.team.auction.network.server;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
+
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.observer.Observer;
-import java.net.Socket;
-
+import com.team.auction.service.AuctionManager;
 /**
  * Mục đích: Quản lý và xử lý giao tiếp 2 chiều với một Client cụ thể trên một luồng riêng.
  * Lý do: Đảm bảo đa luồng phục vụ đồng thời nhiều Client mà không gây nghẽn Server.
  * Triển khai: Implements Runnable và Observer, đọc Request từ stream, gửi lại Response và nhận broadcast qua update().
  */
 public class ClientHandler implements Runnable, Observer {
-
+  private Socket socket;
+  private Server server;
+  private ObjectOutputStream out;
+  private ObjectInputStream in;
+  private volatile boolean running;
   // =========================================================================
-  // TODO: Sinh viên tự khai báo các thuộc tính của ClientHandler:
   // - socket: Socket (Kết nối TCP tới Client)
   // - server: Server (Tham chiếu tới Server cha)
   // - out: ObjectOutputStream (Luồng gửi đối tượng tới Client)
@@ -27,7 +34,8 @@ public class ClientHandler implements Runnable, Observer {
    * Triển khai: Gán socket và server vào thuộc tính thành viên.
    */
   public ClientHandler(Socket socket, Server server) {
-    // TODO: Sinh viên tự gán socket và server
+    this.socket = socket;
+    this.server = server;
   }
 
   /**
@@ -37,11 +45,28 @@ public class ClientHandler implements Runnable, Observer {
    */
   @Override
   public void run() {
-    // TODO: Sinh viên tự cài đặt:
     // 1. Mở ObjectOutputStream (nhớ flush()) và ObjectInputStream từ socket
     // 2. Vòng lặp while(running): đọc object, nếu là Request -> handleRequest() -> sendResponse()
     // 3. Trong khối finally: gọi close() để giải phóng tài nguyên
-    throw new UnsupportedOperationException("TODO: Cài đặt run()");
+    running = true;
+    try {
+      out = new ObjectOutputStream(socket.getOutputStream());
+      out.flush();
+      in = new ObjectInputStream(socket.getInputStream());
+
+      while (running) {
+        Object obj = in.readObject();
+        if (obj instanceof Request) {
+          Response response = handleRequest((Request) obj);
+          sendResponse(response);
+        }
+      }
+    } catch (IOException | ClassNotFoundException e) {
+      // Client ngắt kết nối
+    } finally {
+      close();
+    }
+
   }
 
   /**
@@ -52,7 +77,41 @@ public class ClientHandler implements Runnable, Observer {
   protected Response handleRequest(Request request) {
     // TODO: Sinh viên tự cài đặt điều phối xử lý:
     // Dựa vào request.getAction() để xử lý (ví dụ "PING", "LOGIN", "PLACE_BID"...)
-    throw new UnsupportedOperationException("TODO: Cài đặt handleRequest()");
+    AuctionManager manager = AuctionManager.getInstance();
+    String action = request.getAction();
+    try {
+      switch (action) {
+        case "PING":
+          return new Response(true, "PONG");
+        
+        case "LOGIN":
+          Object[] creds = (Object[]) request.getPayload();
+          String username = (String) creds[0];
+          String password = (String) creds[1];
+          var user = manager.findUserByUsername(username);
+          if (user != null && user.getPassword().equals(password)) {
+            return new Response(true, "Đăng nhập thành công ", user);
+          } else {
+            return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
+          }
+
+        case "GET_AUCTIONS":
+          return new Response(true, "OK", manager.getAllAuctions());
+
+        case "PLACE_BID":
+          Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
+          String auctionId = (String) args[0];
+          String bidderId = (String) args[1];
+          double bidAmount = (double) args[2];
+          manager.placeBid(auctionId, bidderId, bidAmount);
+          return new Response(true, "Đặt giá thành công");
+
+        default: 
+          return new Response(false, "Hành động không hợp lệ: " + action);
+      }
+    } catch (Exception e) {
+      return new Response(false, e.getMessage());
+    }
   }
 
   /**
@@ -61,8 +120,12 @@ public class ClientHandler implements Runnable, Observer {
    * Triển khai: Đồng bộ hóa ghi đối tượng response vào ObjectOutputStream và gọi flush().
    */
   public synchronized void sendResponse(Response response) {
-    // TODO: Sinh viên tự cài đặt ghi response vào ObjectOutputStream và flush
-    throw new UnsupportedOperationException("TODO: Cài đặt sendResponse()");
+    try {
+      out.writeObject(response);
+      out.flush();
+    } catch (IOException e) {
+      e.printStackTrace();
+    }
   }
 
   /**
@@ -72,8 +135,7 @@ public class ClientHandler implements Runnable, Observer {
    */
   @Override
   public void update(Object event) {
-    // TODO: Sinh viên đóng gói event vào Response và gọi sendResponse(...)
-    throw new UnsupportedOperationException("TODO: Cài đặt update()");
+    sendResponse(new Response(true, "BID_UPDATE" , event));
   }
 
   /**
@@ -82,7 +144,10 @@ public class ClientHandler implements Runnable, Observer {
    * Triển khai: Gán running = false, đóng in/out/socket và gọi server.removeClient(this).
    */
   public void close() {
-    // TODO: Sinh viên gán running = false, đóng in, out, socket và gọi server.removeClient(this)
-    throw new UnsupportedOperationException("TODO: Cài đặt close()");
-  }
+    running = false;
+    try { if (in     != null) in.close();     } catch (IOException e) {}
+    try { if (out    != null) out.close();    } catch (IOException e) {}
+    try { if (socket != null) socket.close(); } catch (IOException e) {}
+    server.removeClient(this);
+}
 }
