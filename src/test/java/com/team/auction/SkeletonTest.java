@@ -19,6 +19,7 @@ import com.team.auction.dao.FileDAO;
 import com.team.auction.exception.AuctionClosedException;
 import com.team.auction.exception.AuthenticationException;
 import com.team.auction.exception.InvalidBidException;
+import com.team.auction.exception.UserNotFoundException;
 import com.team.auction.factory.ItemFactory;
 import com.team.auction.model.Admin;
 import com.team.auction.model.Art;
@@ -176,6 +177,9 @@ class SkeletonTest {
 
     // Seller không được phép đặt giá -> AuthenticationException
     assertThrows(AuthenticationException.class, () -> manager.placeBid("auc-10", "seller1", 2000000.0));
+
+    // Người dùng không tồn tại không được phép đặt giá
+    assertThrows(UserNotFoundException.class, () -> manager.placeBid("auc-10", "unknown-user", 2000000.0));
   }
 
   /**
