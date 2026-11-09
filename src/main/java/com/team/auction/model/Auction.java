@@ -45,29 +45,30 @@ public class Auction extends Entity {
         this.bidHistory = new ArrayList<>();
     }
 
+<<<<<<< HEAD
+    public synchronized void placeBid(Bidder bidder, double amount)
+        throws InvalidBidException, AuctionClosedException {
+=======
     /**
      * Logic đặt giá đồng bộ đa luồng.
      */
     public synchronized void placeBid(Bidder bidder, double amount)
             throws AuctionClosedException, InvalidBidException {
         // 1. Kiểm tra trạng thái phiên đấu giá
+>>>>>>> main
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
         }
-
-        // 2. Kiểm tra giá đặt mới so với giá hiện tại
         if (amount <= this.currentPrice) {
             throw new InvalidBidException("Giá đặt (" + amount + ") phải lớn hơn giá hiện tại (" + this.currentPrice + ")");
         }
-
-        // 3. Cập nhật thông tin dẫn đầu và lưu vết giao dịch
         this.currentPrice = amount;
         this.currentWinner = bidder;
 
         String transactionId = UUID.randomUUID().toString();
         String bidderId = bidder != null ? bidder.getId() : null;
         BidTransaction transaction = new BidTransaction(transactionId, this.id, bidderId, amount, LocalDateTime.now());
-        
+
         this.bidHistory.add(transaction);
     }
 
