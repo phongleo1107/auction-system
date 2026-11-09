@@ -36,6 +36,14 @@ public class ClientHandler implements Runnable, Observer {
   public ClientHandler(Socket socket, Server server) {
     this.socket = socket;
     this.server = server;
+    //update CLientHandler de dong goi su kien thanh Response(true, "BROADCAST_UPDATE", event) va gui ve client qua sendResponse()
+    try {
+      this.out = new ObjectOutputStream(socket.getOutputStream());
+      this.out.flush();
+      this.in = new ObjectInputStream(socket.getInputStream());
+    } catch (IOException e) {
+      System.err.println("Lỗi khởi tạo luồng I/O trong ClientHandler: " + e.getMessage());
+    }
   }
 
   /**
@@ -89,8 +97,13 @@ public class ClientHandler implements Runnable, Observer {
           String username = (String) creds[0];
           String password = (String) creds[1];
           var user = manager.findUserByUsername(username);
+<<<<<<< HEAD
           if (user != null && user.get().getPassword().equals(password)) {
             return new Response(true, "Đăng nhập thành công ", user);
+=======
+          if (user.isPresent() && user.get().getPassword().equals(password)) {
+            return new Response(true, "Đăng nhập thành công ", user.get());
+>>>>>>> main
           } else {
             return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
           }
@@ -120,11 +133,14 @@ public class ClientHandler implements Runnable, Observer {
    * Triển khai: Đồng bộ hóa ghi đối tượng response vào ObjectOutputStream và gọi flush().
    */
   public synchronized void sendResponse(Response response) {
+    // update Gửi Response an toàn về cho Client qua ObjectOutputStream
     try {
-      out.writeObject(response);
-      out.flush();
+      if (out != null) {
+        out.writeObject(response);
+        out.flush();
+      }
     } catch (IOException e) {
-      e.printStackTrace();
+      System.err.println("Lỗi khi gửi Response về cho Client: " + e.getMessage());
     }
   }
 
@@ -135,7 +151,9 @@ public class ClientHandler implements Runnable, Observer {
    */
   @Override
   public void update(Object event) {
-    sendResponse(new Response(true, "BID_UPDATE" , event));
+    // update Nhận sự kiện từ Subject và gửiResponse về cho Client
+    Response broadcastResponse = new Response(true, "BROADCAST_UPDATE", event);
+    sendResponse(broadcastResponse);
   }
 
   /**

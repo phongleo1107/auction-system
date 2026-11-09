@@ -45,8 +45,17 @@ public class Auction extends Entity {
         this.bidHistory = new ArrayList<>();
     }
 
+<<<<<<< HEAD
     public synchronized void placeBid(Bidder bidder, double amount)
         throws InvalidBidException, AuctionClosedException {
+=======
+    /**
+     * Logic đặt giá đồng bộ đa luồng.
+     */
+    public synchronized void placeBid(Bidder bidder, double amount)
+            throws AuctionClosedException, InvalidBidException {
+        // 1. Kiểm tra trạng thái phiên đấu giá
+>>>>>>> main
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
         }
