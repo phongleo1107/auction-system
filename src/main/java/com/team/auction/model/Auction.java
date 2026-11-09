@@ -1,12 +1,12 @@
 package com.team.auction.model;
 
-import com.team.auction.exception.AuctionClosedException;
-import com.team.auction.exception.InvalidBidException;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import com.team.auction.exception.AuctionClosedException;
+import com.team.auction.exception.InvalidBidException;
 
 public class Auction extends Entity {
     private static final long serialVersionUID = 1L;
@@ -45,17 +45,12 @@ public class Auction extends Entity {
         this.bidHistory = new ArrayList<>();
     }
 
-<<<<<<< HEAD
-    public synchronized void placeBid(Bidder bidder, double amount)
-        throws InvalidBidException, AuctionClosedException {
-=======
     /**
      * Logic đặt giá đồng bộ đa luồng.
      */
     public synchronized void placeBid(Bidder bidder, double amount)
             throws AuctionClosedException, InvalidBidException {
         // 1. Kiểm tra trạng thái phiên đấu giá
->>>>>>> main
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
         }

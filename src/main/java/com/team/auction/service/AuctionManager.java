@@ -10,6 +10,7 @@ import com.team.auction.exception.AuctionExisted;
 import com.team.auction.exception.AuthenticationException;
 import com.team.auction.exception.InvalidBidException;
 import com.team.auction.exception.UserExisted;
+import com.team.auction.exception.UserNotFoundException;
 import com.team.auction.model.Auction;
 import com.team.auction.model.Bidder;
 import com.team.auction.model.User;
@@ -119,12 +120,17 @@ public final class AuctionManager {
    */
 
   public synchronized void placeBid(String auctionId, String bidderId, double amount)
-    throws InvalidBidException, AuctionClosedException, AuthenticationException {
+    throws InvalidBidException, AuctionClosedException, AuthenticationException, UserNotFoundException {
 
   Auction auction = getAuction(auctionId)
       .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
 
-  User user = users.get(bidderId).orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại."));
+  User user = users.get(bidderId);
+  if (user == null){
+    throw new UserNotFoundException(
+      "Không tìm thấy người dùng: " + bidderId);
+  }
+
   if (!(user instanceof Bidder)) {
     throw new AuthenticationException("Người đấu giá không có quyền đặt giá.");
   }
