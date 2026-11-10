@@ -1,5 +1,10 @@
 package com.team.auction.model;
 
+/**
+ * Mục đích: Đại diện cho người dùng có quyền đặt giá.
+ * Lý do: Phân biệt bidder với seller và admin khi xử lý nghiệp vụ.
+ * Triển khai: Kế thừa User và ghi đè getRoleName() trả về BIDDER.
+ */
 public class Bidder extends User {
     private static final long serialVersionUID = 1L;
 

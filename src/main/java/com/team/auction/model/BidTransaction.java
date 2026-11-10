@@ -3,6 +3,11 @@ package com.team.auction.model;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * Mục đích: Lưu thông tin một lần đặt giá trong phiên đấu giá.
+ * Lý do: Tạo lịch sử giao dịch và bảo toàn dữ liệu khi serialize Auction.
+ * Triển khai: Implements Serializable và lưu auctionId, bidderId, amount, timestamp.
+ */
 public class BidTransaction implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -12,10 +17,12 @@ public class BidTransaction implements Serializable {
     private double amount;
     private LocalDateTime timestamp;
 
+    /** Mục đích: Khởi tạo giao dịch rỗng; Lý do: Hỗ trợ deserialize; Triển khai: Gán timestamp hiện tại. */
     public BidTransaction() {
         this.timestamp = LocalDateTime.now();
     }
 
+    /** Mục đích: Khởi tạo giao dịch mới; Lý do: Ghi nhận bid vừa được chấp nhận; Triển khai: Gán phiên, bidder, amount và thời gian hiện tại. */
     public BidTransaction(String auctionId, String bidderId, double amount) {
         this.auctionId = auctionId;
         this.bidderId = bidderId;
@@ -23,6 +30,7 @@ public class BidTransaction implements Serializable {
         this.timestamp = LocalDateTime.now();
     }
 
+    /** Mục đích: Khôi phục giao dịch đầy đủ; Lý do: Đọc dữ liệu đã lưu; Triển khai: Dùng timestamp truyền vào hoặc thời gian hiện tại nếu null. */
     public BidTransaction(String id, String auctionId, String bidderId, double amount, LocalDateTime timestamp) {
         this.id = id;
         this.auctionId = auctionId;
