@@ -2,6 +2,11 @@ package com.team.auction.model;
 
 import java.time.LocalDateTime;
 
+/**
+ * Mục đích: Đại diện cho sản phẩm điện tử.
+ * Lý do: Mô hình hóa subtype Electronics trong hệ thống đấu giá.
+ * Triển khai: Kế thừa Item và bổ sung brand, warrantyMonths.
+ */
 public class Electronics extends Item {
     private static final long serialVersionUID = 1L;
 

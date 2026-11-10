@@ -2,6 +2,11 @@ package com.team.auction.model;
 
 import java.time.LocalDateTime;
 
+/**
+ * Mục đích: Đại diện cho phương tiện.
+ * Lý do: Mô hình hóa subtype Vehicle trong hệ thống đấu giá.
+ * Triển khai: Kế thừa Item và bổ sung brand, manufactureYear.
+ */
 public class Vehicle extends Item {
     private static final long serialVersionUID = 1L;
 
