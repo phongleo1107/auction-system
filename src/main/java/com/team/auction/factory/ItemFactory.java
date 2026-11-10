@@ -1,6 +1,9 @@
 package com.team.auction.factory;
 
+import com.team.auction.model.Art;
+import com.team.auction.model.Electronics;
 import com.team.auction.model.Item;
+import com.team.auction.model.Vehicle;
 
 /**
  * Mục đích: Khởi tạo các đối tượng Item cụ thể (Electronics, Art, Vehicle).
@@ -15,11 +18,23 @@ public class ItemFactory {
    * Triển khai: Kiểm tra chuỗi type (không phân biệt hoa thường) và new đối tượng tương ứng.
    */
   public Item createItem(String type) {
-    // TODO: Sinh viên kiểm tra tính hợp lệ của type:
-    // 1. Nếu type == null -> ném IllegalArgumentException
-    // 2. Dùng switch-case (không phân biệt hoa/thường) để tạo Electronics, Art hoặc Vehicle
-    // 3. Nếu không thuộc 3 loại trên -> ném IllegalArgumentException
-    throw new UnsupportedOperationException("TODO: Cài đặt createItem(type)");
+    // 1. Kiểm tra nếu type bị rỗng
+    if (type == null || type.trim().isEmpty()) {
+      throw new IllegalArgumentException("Loại sản phẩm (type) không được để trống.");
+    }
+
+    // 2. Dùng switch-case (chuyển type về chữ thường để không phân biệt hoa/thường)
+    switch (type.trim().toLowerCase()) {
+      case "electronics":
+        return new Electronics();
+      case "art":
+        return new Art();
+      case "vehicle":
+        return new Vehicle();
+      // 3. Nếu không khớp 3 loại trên thì báo lỗi
+      default:
+        throw new IllegalArgumentException("Loại sản phẩm không hợp lệ: " + type);
+    }
   }
 
   /**
@@ -28,7 +43,15 @@ public class ItemFactory {
    * Triển khai: Dựa vào type để khởi tạo lớp con và gán thông số id, name, description, startingPrice.
    */
   public Item createItem(String type, String id, String name, String description, double startingPrice) {
-    // TODO: Sinh viên gọi createItem(type) rồi gán id, name, description, startingPrice
-    throw new UnsupportedOperationException("TODO: Cài đặt createItem(type, id, name, desc, price)");
+    // Gọi hàm createItem(type) ở phía trên để lấy ra đối tượng (Electronics, Art, hoặc Vehicle)
+    Item item = createItem(type);
+
+    // Tiến hành gán các thông số chung của lớp cha Item
+    item.setId(id);
+    item.setName(name);
+    item.setDescription(description);
+    item.setStartingPrice(startingPrice);
+
+    return item;
   }
 }
