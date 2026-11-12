@@ -1,12 +1,12 @@
 package com.team.auction.model;
 
-import com.team.auction.exception.AuctionClosedException;
-import com.team.auction.exception.InvalidBidException;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import com.team.auction.exception.AuctionClosedException;
+import com.team.auction.exception.InvalidBidException;
 
 public class Auction extends Entity {
     private static final long serialVersionUID = 1L;
@@ -54,20 +54,16 @@ public class Auction extends Entity {
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
         }
-
-        // 2. Kiểm tra giá đặt mới so với giá hiện tại
         if (amount <= this.currentPrice) {
             throw new InvalidBidException("Giá đặt (" + amount + ") phải lớn hơn giá hiện tại (" + this.currentPrice + ")");
         }
-
-        // 3. Cập nhật thông tin dẫn đầu và lưu vết giao dịch
         this.currentPrice = amount;
         this.currentWinner = bidder;
 
         String transactionId = UUID.randomUUID().toString();
         String bidderId = bidder != null ? bidder.getId() : null;
         BidTransaction transaction = new BidTransaction(transactionId, this.id, bidderId, amount, LocalDateTime.now());
-        
+
         this.bidHistory.add(transaction);
     }
 
