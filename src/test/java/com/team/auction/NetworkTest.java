@@ -1,11 +1,19 @@
 package com.team.auction;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.team.auction.model.Bidder;
 import com.team.auction.network.client.ServerConnection;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
@@ -45,7 +53,7 @@ public class NetworkTest {
         });
         serverThread.setDaemon(true); // Đặt luồng server là daemon để tự động dừng khi JVM kết thúc
         serverThread.start(); // Chờ một khoảng thời gian ngắn để server kịp khởi động và lắng nghe trên port
-        Thread.sleep(360); //
+        Thread.sleep(670); // Chờ 670ms để server khởi động xong (có thể điều chỉnh nếu cần)
     }
 
     /**
@@ -77,5 +85,123 @@ public class NetworkTest {
         assertTrue(response.isSuccess());                                                       // Kiểm tra phản hồi thành công
         assertEquals("PONG", response.getMessage());                                            // Kiểm tra thông điệp phản hồi là PONG
         connection.disconnect();                                                                // Ngắt kết nối
+    }
+
+    // ==========================================================================
+    // 2. Kiểm thử action nghiệp vụ: LOGIN và GET_AUCTIONS qua Socket thật
+    // ==========================================================================
+    /**
+    * Mục đích: Xác nhận LOGIN thành công trả về User và LOGIN sai trả về failure.
+    * Lý do: Kiểm tra luồng xử lý nghiệp vụ đăng nhập qua kênh socket thật.
+    * Triển khai: Đăng ký user trong AuctionManager, gửi Request LOGIN đúng/sai.
+    */
+
+    @Test 
+    void testLoginActionViaTcpSocket() throws Exception {
+        // Chuẩn bị dữ liệu
+        Bidder bidder = new Bidder("b1", "abc123", "pass123", "Do Mixi");
+        AuctionManager.getInstance().registerUser(bidder); // Đăng ký user để test login thành công
+
+        ServerConnection connection = new ServerConnection(); // Tạo kết nối TCP tới server
+        connection.connect("localhost", TEST_PORT); // Kết nối tới server đang lắng nghe trên TEST_PORT
+
+        // Login thành công (đúng thông tin)
+        Object[] correctCredentials = new Object[]{"abc123", "pass123"};
+        Response successResponse = connection.sendRequest(new Request("LOGIN", correctCredentials));
+        assertTrue(successResponse.isSuccess(), "Login đúng thông tin - thành công");  // Kiểm tra phản hồi thành công
+        assertNotNull(successResponse.getData(), "Login thành công - trả về đối tượng User"); 
+
+        // Login thất bại (sai thông tin)
+        Object[] wrongCredentials = new Object[]{"abc123", "wrongpass"};
+        Response failureResponse = connection.sendRequest(new Request("LOGIN", wrongCredentials));
+        assertFalse(failureResponse.isSuccess(), "Login sai thông tin - thất bại");  // Kiểm tra phản hồi thất bại
+
+        connection.disconnect(); // Ngắt kết nối
+    }
+
+    // ==========================================================================
+    // 3. Kiểm tra payload sai và đóng socket đúng cách
+    // ==========================================================================
+    /**
+    * Mục đích: Xác nhận server trả về failure khi nhận action không hợp lệ.
+    * Lý do: Server phải xử lý gracefully với action không tồn tại thay vì crash.
+    * Triển khai: Gửi action "UNKNOWN_ACTION" và kiểm tra response.isSuccess() == false.
+    */
+
+    @Test
+    void testUnknownActionReturnsFailure() throws Exception {
+        ServerConnection connection = new ServerConnection();
+        connection.connect("localhost", TEST_PORT); // Kết nối tới server đang lắng nghe trên TEST_PORT
+
+        Response response = connection.sendRequest(new Request("UNKNOWN_ACTION", null));
+        
+        assertNotNull(response, "Server phải luôn trả về Response dù action không hợp lệ");
+        assertFalse(response.isSuccess(), "Action không hợp lệ phải trả về failure");
+
+        connection.disconnect();
+    }
+
+    /**
+    * Mục đích: Xác nhận server không crash khi client gửi payload sai kiểu cho LOGIN.
+    * Lý do: Payload không phải Object[] phải được bắt lỗi và trả về response lỗi.
+    * Triển khai: Gửi LOGIN với payload là String thay vì Object[], kiểm tra response failure.
+    */
+
+    @Test
+    void testLoginWithMalformedPayloadReturnsFailure() throws Exception {
+        ServerConnection connection = new ServerConnection();
+        connection.connect("localhost", TEST_PORT);
+        // Payload sai kiểu: String thay vì Object[]
+
+        Response response = connection.sendRequest(new Request("LOGIN", "malformed-payload"));
+
+        assertNotNull(response, "Server phải trả về Response ngay cả khi payload sai");
+        assertFalse(response.isSuccess(), "Payload sai phải trả về failure");
+
+        connection.disconnect();
+    }
+
+    /**
+    * Mục đích: Xác nhận socket được đóng đúng cách — isConnected() trả về false sau disconnect.
+    * Lý do: Giải phóng tài nguyên mạng là bắt buộc khi thoát ứng dụng.
+    * Triển khai: Kết nối, gửi PING thành công, disconnect rồi kiểm tra trạng thái.
+    */
+
+    @Test
+    void testSocketClosedProperlyAfterDisconnect() throws Exception {
+        ServerConnection conn = new ServerConnection();
+        conn.connect("localhost", TEST_PORT);
+        assertTrue(conn.isConnected(), "Phải kết nối được");
+
+        conn.sendRequest(new Request("PING", null));
+        conn.disconnect();
+
+        assertFalse(conn.isConnected(), "isConnected() phải là false sau khi disconnect");
+    }
+
+    // ==========================================================================
+    // 4. Observer broadcast realtime sau khi request-response cơ bản ổn định
+    // ==========================================================================
+    /**
+    * Mục đích: Xác nhận Server broadcast sự kiện đến tất cả Observer đã đăng ký.
+    * Lý do: Cơ chế realtime cho phép client nhận giá mới ngay khi có người đặt giá.
+    * Triển khai: Đăng ký Observer thủ công, gọi server.notifyObservers() và kiểm tra update().
+    */
+
+    @Test
+    void testBroadcastReachesAllObservers() throws InterruptedException {
+        List<Object> received = new ArrayList<>();          // Danh sách nhận sự kiện từ Observer
+        CountDownLatch latch = new CountDownLatch(2);       // Chờ 2 Observer nhận sự kiện
+        server.addObserver(e -> {
+            received.add(e); latch.countDown(); 
+        });
+        server.addObserver(e -> {
+            received.add(e); latch.countDown(); 
+        });                                                 // Thêm 2 Observer để nhận broadcast
+
+        server.notifyObservers("BID_UPDATE:auc-01:5000000");   // Gửi sự kiện broadcast đến tất cả Observer
+
+        assertTrue(latch.await(2, TimeUnit.SECONDS));                 // Chờ tối đa 2 giây để tất cả Observer nhận sự kiện
+        assertEquals(2, received.size());                             // Kiểm tra cả 2 Observer đều nhận được sự kiện
     }
 }
