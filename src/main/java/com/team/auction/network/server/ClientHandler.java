@@ -37,13 +37,7 @@ public class ClientHandler implements Runnable, Observer {
     this.socket = socket;
     this.server = server;
     //update CLientHandler de dong goi su kien thanh Response(true, "BROADCAST_UPDATE", event) va gui ve client qua sendResponse()
-    try {
-      this.out = new ObjectOutputStream(socket.getOutputStream());
-      this.out.flush();
-      this.in = new ObjectInputStream(socket.getInputStream());
-    } catch (IOException e) {
-      System.err.println("Lỗi khởi tạo luồng I/O trong ClientHandler: " + e.getMessage());
-    }
+    //bỏ khởi tạo in/out ở đây, sẽ khởi tạo trong run() để tránh lỗi khi socket chưa sẵn sàng
   }
 
   /**
