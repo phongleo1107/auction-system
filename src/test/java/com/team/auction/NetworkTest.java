@@ -1,5 +1,6 @@
 package com.team.auction;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -13,12 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.team.auction.factory.ItemFactory;
+import com.team.auction.model.Auction;
+import com.team.auction.model.AuctionStatus;
 import com.team.auction.model.Bidder;
+import com.team.auction.model.Item;
+import com.team.auction.model.Seller;
 import com.team.auction.network.client.ServerConnection;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.network.server.Server;
 import com.team.auction.service.AuctionManager;
+
 
 
 /**
@@ -90,6 +97,7 @@ public class NetworkTest {
     // ==========================================================================
     // 2. Kiểm thử action nghiệp vụ: LOGIN và GET_AUCTIONS qua Socket thật
     // ==========================================================================
+
     /**
     * Mục đích: Xác nhận LOGIN thành công trả về User và LOGIN sai trả về failure.
     * Lý do: Kiểm tra luồng xử lý nghiệp vụ đăng nhập qua kênh socket thật.
@@ -118,6 +126,37 @@ public class NetworkTest {
 
         connection.disconnect(); // Ngắt kết nối
     }
+
+    /**
+ * Mục đích: Xác nhận GET_AUCTIONS trả về danh sách phiên đấu giá hiện có.
+ * Lý do: Kiểm tra luồng lấy dữ liệu từ AuctionManager qua kênh socket thật.
+ * Triển khai: Tạo auction trong manager, gửi GET_AUCTIONS và kiểm tra list trả về.
+ */
+@Test
+void testGetAuctionsActionViaTcpSocket() throws Exception {
+    // Chuẩn bị dữ liệu
+    Seller seller = new Seller("s1", "seller1", "pass", "Nguoi Ban");
+    AuctionManager.getInstance().registerUser(seller); // Đăng ký seller để tạo auction
+    Item item = new ItemFactory().createItem("ELECTRONICS", "i1", "Laptop", "Core i5", 10000000.0); // Tạo item để đấu giá
+    Auction auction = new Auction("auc-net-01", item, seller, LocalDateTime.now().plusDays(1)); // Tạo auction với thời gian kết thúc 1 ngày sau
+    auction.setStatus(AuctionStatus.RUNNING); // Đặt trạng thái auction là RUNNING để có thể tham gia đấu giá
+    AuctionManager.getInstance().createAuction(auction); // Thêm auction vào AuctionManager
+
+    ServerConnection connection = new ServerConnection();
+    connection.connect("localhost", TEST_PORT); // Kết nối tới server đang lắng nghe trên TEST_PORT
+
+    Response response = connection.sendRequest(new Request("GET_AUCTIONS", null)); // Gửi GET_AUCTIONS request
+
+    assertTrue(response.isSuccess(), "GET_AUCTIONS phải thành công");
+    assertNotNull(response.getData(), "Phải trả về dữ liệu");
+
+    @SuppressWarnings("unchecked") 
+    List<Auction> auctions = (List<Auction>) response.getData();
+    assertFalse(auctions.isEmpty(), "Danh sách không được rỗng");
+    assertEquals("auc-net-01", auctions.get(0).getId());
+
+    connection.disconnect();
+}
 
     // ==========================================================================
     // 3. Kiểm tra payload sai và đóng socket đúng cách
@@ -202,6 +241,6 @@ public class NetworkTest {
         server.notifyObservers("BID_UPDATE:auc-01:5000000");   // Gửi sự kiện broadcast đến tất cả Observer
 
         assertTrue(latch.await(2, TimeUnit.SECONDS));                 // Chờ tối đa 2 giây để tất cả Observer nhận sự kiện
-        assertEquals(2, received.size());                             // Kiểm tra cả 2 Observer đều nhận được sự kiện
+        assertEquals(2, received.size());                   // Kiểm tra cả 2 Observer đều nhận được sự kiện
     }
 }
