@@ -49,10 +49,10 @@
   - [x] Hoàn thiện xử lý client — `src/main/java/com/team/auction/network/server/ClientHandler.java`.
   - [x] Hoàn thiện client socket — `src/main/java/com/team/auction/network/client/ServerConnection.java`.
   - [x] Hoàn thiện gói tin — `src/main/java/com/team/auction/network/protocol/Request.java`, `Response.java`.
-  - [ ] Kiểm thử `PING` qua Socket thật — tạo test trong `src/test/java/com/team/auction/` hoặc class test network riêng.
-  - [ ] Kiểm thử một action nghiệp vụ: `LOGIN` hoặc `GET_AUCTIONS` — `ClientHandler.java`, `ServerConnection.java`.
-  - [ ] Kiểm tra payload sai và đóng socket đúng cách — `ClientHandler.java`, `Server.java`, `ServerConnection.java`.
-  - [ ] Để Observer broadcast realtime sau khi request-response cơ bản ổn định — `Observer.java`, `Subject.java`, `ClientHandler.java`.
+  - [x] Kiểm thử `PING` qua Socket thật — tạo test trong `src/test/java/com/team/auction/` hoặc class test network riêng.
+  - [x] Kiểm thử một action nghiệp vụ: `LOGIN` hoặc `GET_AUCTIONS` — `ClientHandler.java`, `ServerConnection.java`.
+  - [x] Kiểm tra payload sai và đóng socket đúng cách — `ClientHandler.java`, `Server.java`, `ServerConnection.java`.
+  - [x] Để Observer broadcast realtime sau khi request-response cơ bản ổn định — `Observer.java`, `Subject.java`, `ClientHandler.java`.
 * **Trọng tâm khi vấn đáp:** TCP Socket, ObjectStream và server đa luồng.
 
 ### 4. Nguyễn Đình Tú (Client GUI)
