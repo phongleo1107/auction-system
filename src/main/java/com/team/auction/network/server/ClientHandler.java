@@ -37,13 +37,7 @@ public class ClientHandler implements Runnable, Observer {
     this.socket = socket;
     this.server = server;
     //update CLientHandler de dong goi su kien thanh Response(true, "BROADCAST_UPDATE", event) va gui ve client qua sendResponse()
-    try {
-      this.out = new ObjectOutputStream(socket.getOutputStream());
-      this.out.flush();
-      this.in = new ObjectInputStream(socket.getInputStream());
-    } catch (IOException e) {
-      System.err.println("Lỗi khởi tạo luồng I/O trong ClientHandler: " + e.getMessage());
-    }
+    //bỏ khởi tạo in/out ở đây, sẽ khởi tạo trong run() để tránh lỗi khi socket chưa sẵn sàng
   }
 
   /**
@@ -83,44 +77,42 @@ public class ClientHandler implements Runnable, Observer {
    * Triển khai: Dùng switch-case trên request.getAction() và gọi sang AuctionManager.
    */
   protected Response handleRequest(Request request) {
-    // TODO: Sinh viên tự cài đặt điều phối xử lý:
     // Dựa vào request.getAction() để xử lý (ví dụ "PING", "LOGIN", "PLACE_BID"...)
     AuctionManager manager = AuctionManager.getInstance();
     String action = request.getAction();
     try {
       switch (action) {
-        case "PING":
-          return new Response(true, "PONG");
+        case "PING" -> {
+            return new Response(true, "PONG");
+            }
         
-        case "LOGIN":
-          Object[] creds = (Object[]) request.getPayload();
-          String username = (String) creds[0];
-          String password = (String) creds[1];
-          var user = manager.findUserByUsername(username);
-<<<<<<< HEAD
-          if (user != null && user.get().getPassword().equals(password)) {
-            return new Response(true, "Đăng nhập thành công ", user);
-=======
-          if (user.isPresent() && user.get().getPassword().equals(password)) {
-            return new Response(true, "Đăng nhập thành công ", user.get());
->>>>>>> main
-          } else {
-            return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
-          }
+        case "LOGIN" -> {
+            Object[] creds = (Object[]) request.getPayload();
+            String username = (String) creds[0];
+            String password = (String) creds[1];
+            var user = manager.findUserByUsername(username);
+            if (user.isPresent() && user.get().getPassword().equals(password)) {
+                return new Response(true, "Đăng nhập thành công ", user.get());
+            } else {
+                return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
+            } }
 
-        case "GET_AUCTIONS":
-          return new Response(true, "OK", manager.getAllAuctions());
+        case "GET_AUCTIONS" -> {
+            return new Response(true, "OK", manager.getAllAuctions());
+            }
 
-        case "PLACE_BID":
-          Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
-          String auctionId = (String) args[0];
-          String bidderId = (String) args[1];
-          double bidAmount = (double) args[2];
-          manager.placeBid(auctionId, bidderId, bidAmount);
-          return new Response(true, "Đặt giá thành công");
+        case "PLACE_BID" -> {
+            Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
+            String auctionId = (String) args[0];
+            String bidderId = (String) args[1];
+            double bidAmount = (double) args[2];
+            manager.placeBid(auctionId, bidderId, bidAmount);
+            return new Response(true, "Đặt giá thành công");
+            }
 
-        default: 
-          return new Response(false, "Hành động không hợp lệ: " + action);
+        default -> {
+            return new Response(false, "Hành động không hợp lệ: " + action);
+            }
       }
     } catch (Exception e) {
       return new Response(false, e.getMessage());
