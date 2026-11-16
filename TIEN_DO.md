@@ -9,7 +9,7 @@
 | **Nguyễn Văn Toàn** | Domain / OOP | Ổn định Model và `ItemFactory` | 🟢 Hoàn thành |
 | **Lê Hải Phong** | Logic & Data | Ổn định Service, Exception, DAO và Unit Test | 🟢 Hoàn thành phần nền |
 | **Vũ Hoàng Anh** | Server & Network | Kiểm thử Socket và xử lý Request/Response | 🟡 Đang làm |
-| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với `ServerConnection` | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với `ServerConnection` | 🟢 Hoàn thành |
 
 *Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
@@ -62,9 +62,9 @@
   - [x] Hoàn thiện giao diện — `src/main/resources/fxml/login.fxml`, `auction_list.fxml`.
   - [x] Hoàn thiện login, điều hướng và validation — `MainApp.java`, `LoginController.java`.
   - [x] Hoàn thiện validation đặt giá — `AuctionListController.java`.
-  - [ ] Kết nối Login hoặc `GET_AUCTIONS` với `ServerConnection.java` — `LoginController.java` hoặc `AuctionListController.java`.
-  - [ ] Hiển thị kết quả dựa trên `Response` thật — `LoginController.java`, `AuctionListController.java`.
-  - [ ] Giữ GUI khởi động ổn định sau khi tích hợp network — `MainApp.java`, các controller và FXML tương ứng.
+  - [x] Kết nối Login hoặc `GET_AUCTIONS` với `ServerConnection.java` — `LoginController.java` hoặc `AuctionListController.java`.
+  - [x] Hiển thị kết quả dựa trên `Response` thật — `LoginController.java`, `AuctionListController.java`.
+  - [x] Giữ GUI khởi động ổn định sau khi tích hợp network — `MainApp.java`, các controller và FXML tương ứng.
   - [ ] Để realtime và biểu đồ sau khi hoàn thành luồng cơ bản — `AuctionListController.java`, `auction_list.fxml`.
 * **Trọng tâm khi vấn đáp:** MVC JavaFX, FXML, `@FXML` và validation dữ liệu.
 
@@ -74,9 +74,9 @@
 
 - [x] `mvn -B test` chạy xanh: 11 test, 0 failure, 0 error.
 - [x] `ItemFactory` hoạt động đúng package và đúng loại sản phẩm.
-- [ ] Có ít nhất một luồng Request/Response chạy qua Socket thật.
+- [x] Có ít nhất một luồng Request/Response chạy qua Socket thật.
 - [ ] Payload sai không làm `ClientHandler` dừng bất thường.
-- [ ] GUI vẫn khởi động và validation không bị phá vỡ.
+- [x] GUI vẫn khởi động và validation không bị phá vỡ.
 
 ## Trọng Tâm Vấn Đáp Chung
 

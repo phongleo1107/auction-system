@@ -1,5 +1,10 @@
 package com.team.auction.gui.controller;
 
+import com.team.auction.gui.ClientSession;
+import com.team.auction.model.User;
+import com.team.auction.network.protocol.Request;
+import com.team.auction.network.protocol.Response;
+import java.io.IOException;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -34,24 +39,45 @@ public class LoginController {
 
     if (username.isEmpty() || password.isEmpty()) {
       setMessage("Vui lòng điền đủ thông tin!", true);
-    } else {
-      // Dữ liệu hợp lệ -> Chuyển cảnh sang màn hình sàn đấu giá (auction_list.fxml)
-      try {
+      return;
+    }
+
+    try {
+      // 1. Đảm bảo Socket đã kết nối tới Server
+      ClientSession.ensureConnected("localhost", 8888);
+
+      // 2. Đóng gói gói tin Request("LOGIN", [username, password])
+      Request loginRequest = new Request("LOGIN", new Object[] { username, password });
+
+      // 3. Gửi Request và nhận phản hồi Response
+      Response response = ClientSession.getConnection().sendRequest(loginRequest);
+
+      // 4. Kiểm tra kết quả phản hồi từ Server
+      if (response != null && response.isSuccess()) {
+        // Lưu thông tin người dùng vào phiên
+        if (response.getData() instanceof User) {
+          ClientSession.setCurrentUser((User) response.getData());
+        }
+
+        // Chuyển cảnh sang màn hình sàn đấu giá (auction_list.fxml)
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/auction_list.fxml"));
         Parent root = loader.load();
 
-        // Lấy Stage (cửa sổ chính) hiện tại từ ô nhập liệu
         Stage stage = (Stage) usernameField.getScene().getWindow();
-
-        // Gắn Scene mới và cập nhật tiêu đề, kích thước
         stage.setScene(new Scene(root));
         stage.setTitle("VNA Online Auction - Sàn đấu giá trực tuyến");
         stage.setResizable(true);
         stage.centerOnScreen();
 
-      } catch (Exception e) {
-        setMessage("Lỗi chuyển màn hình: " + e.getMessage(), true);
+      } else {
+        String errorMsg = (response != null) ? response.getMessage() : "Đăng nhập không thành công!";
+        setMessage(errorMsg, true);
       }
+
+    } catch (IOException e) {
+      setMessage("Không thể kết nối đến máy chủ! (Vui lòng kiểm tra Server đã bật chưa)", true);
+    } catch (Exception e) {
+      setMessage("Lỗi: " + e.getMessage(), true);
     }
   }
 
