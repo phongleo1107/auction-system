@@ -17,7 +17,7 @@ public abstract class Item extends Entity {
     /** Mục đích: Khởi tạo Item rỗng; Lý do: Hỗ trợ deserialize; Triển khai: Gọi constructor Entity. */
     public Item() {
         super();
-    }
+    }//cần giải thích thêm
 
     /** Mục đích: Khởi tạo Item cơ bản; Lý do: Tạo sản phẩm mới; Triển khai: Gán id và thông tin sản phẩm. */
     public Item(String id, String name, String description, double startingPrice) {

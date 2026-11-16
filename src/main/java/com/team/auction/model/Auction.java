@@ -45,7 +45,7 @@ public class Auction extends Entity {
         this.bidHistory = new ArrayList<>();
     }
 
-    /**
+/**
      * Logic đặt giá đồng bộ đa luồng.
      */
     public synchronized void placeBid(Bidder bidder, double amount)
