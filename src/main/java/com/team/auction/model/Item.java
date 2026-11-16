@@ -11,7 +11,7 @@ public abstract class Item extends Entity {
 
     public Item() {
         super();
-    }
+    }//cần giải thích thêm
 
     public Item(String id, String name, String description, double startingPrice) {
         super(id);

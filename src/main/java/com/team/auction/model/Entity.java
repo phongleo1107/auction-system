@@ -1,6 +1,6 @@
 package com.team.auction.model;
 
-import java.io.Serializable;
+import java.io.Serializable; //Tuần tự hóa (Serialization): Quá trình chuyển đổi toàn bộ trạng thái của một đối tượng (các giá trị thuộc tính bên trong nó) thành một chuỗi byte
 import java.time.LocalDateTime;
 
 public class Entity implements Serializable {
@@ -9,8 +9,8 @@ public class Entity implements Serializable {
     protected String id;
     protected LocalDateTime createdAt;
 
-    public Entity() {
-        this.createdAt = LocalDateTime.now();
+    public Entity() { //tạo mới một thực thể hoàn toàn mới mà chưa có mã định danh sẵn
+        this.createdAt = LocalDateTime.now(); //tự động gán thời gian
     }
 
     public Entity(String id) {

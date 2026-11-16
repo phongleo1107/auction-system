@@ -10,6 +10,7 @@ public class Seller extends User {
     public Seller(String id, String username, String password, String fullName) {
         super(id, username, password, fullName);
     }
+    //tại sao chỉ có 1 lần public mà không cần 3 cái như mấy cái trc?
 
     @Override
     public String getRoleName() {

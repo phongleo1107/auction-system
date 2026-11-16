@@ -9,7 +9,7 @@ public abstract class User extends Entity {
     protected String password;
     protected String fullName;
 
-    public User() {
+    public User() { //các trường hợp dùng khi nào, dùng như nào?
         super();
     }
 
