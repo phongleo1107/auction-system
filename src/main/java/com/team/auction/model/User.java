@@ -14,8 +14,7 @@ public abstract class User extends Entity {
     protected String password;
     protected String fullName;
 
-    /** Mục đích: Khởi tạo User rỗng; Lý do: Hỗ trợ deserialize; Triển khai: Gọi constructor Entity. */
-    public User() {
+    public User() { //các trường hợp dùng khi nào, dùng như nào?
         super();
     }
 
