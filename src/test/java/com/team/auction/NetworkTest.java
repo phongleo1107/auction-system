@@ -243,4 +243,64 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
         assertTrue(latch.await(2, TimeUnit.SECONDS));                 // Chờ tối đa 2 giây để tất cả Observer nhận sự kiện
         assertEquals(2, received.size());                   // Kiểm tra cả 2 Observer đều nhận được sự kiện
     }
+
+    // ==========================================================================
+    // 5. Kiểm thử nhiều Client cùng đặt giá đồng thời
+    // ==========================================================================
+    /**
+     * Mục đích: Xác nhận nhiều Client đặt giá gần như đồng thời không làm hỏng dữ liệu.
+     * Lý do: Kiểm tra tính thread-safe của AuctionManager.placeBid() và Server đa luồng.
+     * Triển khai: 3 Bidder kết nối riêng, dùng CountDownLatch xuất phát đồng thời.
+     */
+
+    
+    @Test
+    void testMultipleClientsBidConcurrently() throws Exception {
+        // --- Chuẩn bị dữ liệu ---
+        Seller seller = new Seller("s-con", "seller_con", "pass", "Nguoi Ban");
+        AuctionManager.getInstance().registerUser(seller);
+        Item item = new ItemFactory().createItem("ELECTRONICS", "i-con", "Laptop", "Core i7", 1_000_000.0);
+        Auction auction = new Auction("auc-con-01", item, seller, LocalDateTime.now().plusDays(1));
+        auction.setStatus(AuctionStatus.RUNNING);
+        AuctionManager.getInstance().createAuction(auction);
+
+        // Đăng ký 3 Bidder
+        double[] amounts = {3_000_000.0, 5_000_000.0, 4_000_000.0};
+        for (int i = 1; i <= 3; i++) {
+            AuctionManager.getInstance().registerUser(
+                new Bidder("bid-c" + i, "bidder_c" + i, "pass", "Bidder " + i));
+        }
+
+        // --- Chạy 3 luồng đặt giá đồng thời ---
+        int N = 3;
+        CountDownLatch startGun  = new CountDownLatch(1);  // hiệu lệnh xuất phát
+        CountDownLatch doneLatch  = new CountDownLatch(N);  // chờ tất cả xong
+        List<Response> responses  = java.util.Collections.synchronizedList(new ArrayList<>());
+        for (int i = 0; i < N; i++) {
+            final int idx = i;
+            new Thread(() -> {
+                try {
+                    ServerConnection conn = new ServerConnection();
+                    conn.connect("localhost", TEST_PORT);
+                    startGun.await(); // chờ hiệu lệnh xuất phát đồng thời
+                    Response r = conn.sendRequest(new Request("PLACE_BID",
+                        new Object[]{"auc-con-01", "bidder_c" + (idx + 1), amounts[idx]}));
+                    responses.add(r);
+                    conn.disconnect();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    doneLatch.countDown();
+                }
+            }).start();
+        }
+        startGun.countDown();                           // xuất phát!
+        assertTrue(doneLatch.await(10, TimeUnit.SECONDS), "Các luồng phải hoàn thành trong 10s");
+        // --- Kiểm tra kết quả ---
+        Auction result = AuctionManager.getInstance().getAuction("auc-con-01").orElseThrow();
+        // Giá cao nhất phải thắng
+        assertEquals(5_000_000.0, result.getCurrentPrice(), "Giá cao nhất phải là 5 triệu");
+        assertNotNull(result.getCurrentWinner(), "Phải có người thắng");
+        assertEquals("bidder_c2", result.getCurrentWinner().getUsername(), "Bidder 2 phải thắng");
+    }
 }

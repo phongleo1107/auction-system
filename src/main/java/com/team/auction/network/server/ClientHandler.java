@@ -5,6 +5,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
+import com.team.auction.model.Auction;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.observer.Observer;
@@ -107,6 +108,11 @@ public class ClientHandler implements Runnable, Observer {
             String bidderId = (String) args[1];
             double bidAmount = (double) args[2];
             manager.placeBid(auctionId, bidderId, bidAmount);
+
+            // lấy auction vừa cập nhật để broadcast giá mới đến tất cả client
+            Auction updatedAuction = manager.getAuction(auctionId).orElseThrow();
+            server.notifyObservers(updatedAuction); // broadcast giá mới đến tất cả client
+            
             return new Response(true, "Đặt giá thành công");
             }
 

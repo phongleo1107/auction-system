@@ -46,13 +46,13 @@
 
 * **Phạm vi mã nguồn:** `src/main/java/com/team/auction/network/` và `src/main/java/com/team/auction/observer/`.
 * **Công việc cụ thể:**
-  - [ ] Hoàn thiện request `PLACE_BID` từ Client đến `AuctionManager`.
-  - [ ] Gọi `notifyObservers()` sau khi đặt giá thành công để gửi giá mới đến các Client đang kết nối.
-  - [ ] Bổ sung cơ chế Client nhận broadcast ở luồng riêng, không làm chặn request-response thông thường.
-  - [ ] Đảm bảo nhiều luồng ghi vào cùng `ObjectOutputStream` không làm hỏng dữ liệu truyền đi.
-  - [ ] Kiểm thử nhiều Client cùng kết nối và cùng đặt giá gần như đồng thời.
-  - [ ] Kiểm thử action không hợp lệ, payload sai và Client ngắt kết nối đột ngột.
-  - [ ] Đóng `Socket`, `ObjectInputStream` và `ObjectOutputStream` đúng cách sau khi Client kết thúc.
+  - [x] Hoàn thiện request `PLACE_BID` từ Client đến `AuctionManager`.
+  - [x] Gọi `notifyObservers()` sau khi đặt giá thành công để gửi giá mới đến các Client đang kết nối.
+  - [x] Bổ sung cơ chế Client nhận broadcast ở luồng riêng, không làm chặn request-response thông thường.
+  - [x] Đảm bảo nhiều luồng ghi vào cùng `ObjectOutputStream` không làm hỏng dữ liệu truyền đi.
+  - [x] Kiểm thử nhiều Client cùng kết nối và cùng đặt giá gần như đồng thời.
+  - [x] Kiểm thử action không hợp lệ, payload sai và Client ngắt kết nối đột ngột.
+  - [x] Đóng `Socket`, `ObjectInputStream` và `ObjectOutputStream` đúng cách sau khi Client kết thúc.
 
 * **Trọng tâm khi vấn đáp:** TCP Socket, ObjectStream, server đa luồng và Observer Pattern.
 
