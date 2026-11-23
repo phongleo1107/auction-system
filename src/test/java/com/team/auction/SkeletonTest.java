@@ -5,7 +5,14 @@ import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,14 +24,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.team.auction.dao.FileDAO;
 import com.team.auction.exception.AuctionClosedException;
+import com.team.auction.exception.AuctionExisted;
 import com.team.auction.exception.AuthenticationException;
 import com.team.auction.exception.InvalidBidException;
+import com.team.auction.exception.UserExisted;
 import com.team.auction.exception.UserNotFoundException;
 import com.team.auction.factory.ItemFactory;
 import com.team.auction.model.Admin;
 import com.team.auction.model.Art;
 import com.team.auction.model.Auction;
 import com.team.auction.model.AuctionStatus;
+import com.team.auction.model.BidTransaction;
 import com.team.auction.model.Bidder;
 import com.team.auction.model.Electronics;
 import com.team.auction.model.Item;
@@ -351,6 +361,7 @@ class SkeletonTest {
    * Triển khai: Lưu List<Auction>, đọc lại, kiểm tra kích thước danh sách,
    * kiểu phần tử và mã phiên đấu giá.
    */
+
   @Test
   void testFileDAOSerializesAuctionList() throws Exception {
     FileDAO dao = new FileDAO();
@@ -373,6 +384,7 @@ class SkeletonTest {
         seller,
         LocalDateTime.now().plusDays(1)
     );
+    
     List<Auction> auctions = List.of(auction);
     Path auctionListFile = tempDir.resolve("auction-list.dat");
 
@@ -388,5 +400,181 @@ class SkeletonTest {
     Auction loadedAuction = (Auction) loadedList.get(0);
     assertEquals("auction02", loadedAuction.getId());
     assertEquals("art02", loadedAuction.getItem().getId());
+}
+
+
+/**
+ * Mục đích: Kiểm tra xem đăng ký User hoặc Auction có bị trùng không.
+ * Lý do: Tránh việc dữ liệu bị trùng lặp khi được khởi tạo.
+ * Triển khai: Khởi tạo Seller (User) và Auction (Item, User) để thêm vào database 
+ * xong khởi tạo lần 2 sử dụng assertThrows để trả về AuctionExisted và UserExisted.
+ */
+
+@Test
+void duplicatedUserorAuction() throws Exception {
+    // Khởi tạo AuctionManager
+    AuctionManager manager = AuctionManager.getInstance();
+    
+    // Khởi tạo User
+    Seller seller = new Seller("u1", "phong", "456", "Lê Hải Phong");
+    manager.registerUser(seller);
+
+    // Khởi tạo Item
+    Item item = new ItemFactory().createItem(
+        "ART",
+        "art01",
+        "Tác phẩm thứ nhất",
+        "Mô tả tác phẩm",
+        2_000_000.0
+    );
+
+    // Khởi tạo Auction
+    Auction auction = new Auction(
+      "auction01", 
+      item, 
+      seller,
+      LocalDateTime.now().plusDays(1)
+    );
+    manager.createAuction(auction);
+
+    
+    // Đăng ký User bị trùng
+    // AuctionExisted.class để kiểm tra exception xảy ra có đúng kiểu/subtype tương thích.
+    assertThrows(AuctionExisted.class, () -> manager.registerUser(seller));
+
+    // Đăng ký Auction bị trùng
+    assertThrows(UserExisted.class, () ->  manager.createAuction(auction));
+  }
+
+
+/**
+ * Mục đích: Bổ sung test nhiều luồng cùng đặt giá
+ * Lý do: Kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất
+ * Triển khai: 
+ */
+
+@Test
+void ConcurrentBidding() throws Exception {
+    AuctionManager manager = AuctionManager.getInstance();
+
+    // Tạo phiên đấu giá ở trạng thái RUNNING, giá khởi điểm thấp, danh sách Bidder đã được đăng ký
+  
+    Seller seller = new Seller("s1", "anh", "456", "Vũ Hoàng Anh");
+    manager.registerUser(seller);
+
+    List<Bidder> bidders = new ArrayList<>();
+    
+    for (int i = 0; i < 32; i++){
+      Bidder bidder = new Bidder(
+        "u" + (i+1),
+        "bidder" + (i+1),
+        "123",
+        "fullName"
+      );
+      manager.registerUser(bidder);
+      bidders.add(bidder);
+    }
+
+    Item item = new ItemFactory().createItem(
+        "ART",
+        "art01",
+        "Tác phẩm thứ nhất",
+        "Mô tả tác phẩm",
+        100
+    );
+
+    Auction auction = new Auction(
+      "auction01", 
+      item, 
+      seller,
+      LocalDateTime.now().plusDays(1)
+    );
+
+    manager.createAuction(auction);
+    auction.setStatus(AuctionStatus.RUNNING);
+    
+    // Tạo nhiều Thread cùng gọi AuctionManager.placeBid()
+    // 32 luồng cho 32 Bidder
+    int threadCount = 32;
+    AtomicInteger successfulBids = new AtomicInteger(0);
+    ConcurrentLinkedQueue<InvalidBidException> invalidBids =
+        new ConcurrentLinkedQueue<>();
+    ConcurrentLinkedQueue<Throwable> unexpectedExceptions =
+        new ConcurrentLinkedQueue<>();
+
+    ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+    
+    // CountDownLatch: Cơ chế đồng bộ luồng, cho phép chờ đến khi bộ đếm về 0.
+    CountDownLatch readyLatch = new CountDownLatch(threadCount);
+    CountDownLatch startLatch = new CountDownLatch(1);
+    CountDownLatch doneLatch = new CountDownLatch(threadCount);
+    double startingBid = 110; 
+
+    for (int i = 0; i < threadCount; i++) {
+        // Effectively final: biến không khai báo final nhưng sau khi khởi tạo không bị thay đổi giá trị.
+        // Lambda: tất cả biến local được capture từ bên ngoài phải là final hoặc effectively final.
+        final int bidderIndex = i;
+        executor.submit(() -> {
+            try {
+                readyLatch.countDown();
+                startLatch.await();
+
+                // Thực hiện đặt giá
+                manager.placeBid("auction01", "bidder"+(bidderIndex + 1), startingBid + (bidderIndex * 10));
+                successfulBids.incrementAndGet();
+
+              } catch (InvalidBidException e) {
+                  invalidBids.add(e);
+              } catch (InterruptedException | AuctionClosedException
+                      | AuthenticationException | UserNotFoundException e) {
+                  Thread.currentThread().interrupt();
+                  unexpectedExceptions.add(e);
+              } catch (Throwable e) {
+                  unexpectedExceptions.add(e);
+              } finally {
+                  doneLatch.countDown();
+              }
+          });
+      }
+
+      // Chờ tất cả threads sẵn sàng
+      assertTrue(readyLatch.await(5, TimeUnit.SECONDS),
+          "Không phải tất cả luồng đều sẵn sàng.");
+
+      // Cho tất cả bắt đầu đồng thời
+      startLatch.countDown();
+
+      // Chờ tất cả hoàn thành
+      assertTrue(doneLatch.await(5, TimeUnit.SECONDS),
+          "Không phải tất cả luồng đều kết thúc.");
+
+      executor.shutdown();
+      assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
+          "Executor chưa kết thúc trong thời gian cho phép.");
+
+      Auction updatedAuction = manager.getAuction("auction01")
+          .orElseThrow(() -> new AssertionError("Không tìm thấy phiên đấu giá."));
+
+      assertTrue(unexpectedExceptions.isEmpty(),
+          "Có exception không mong đợi: " + unexpectedExceptions);
+
+      // Kiểm tra số bid thành công khớp với bidHistory
+      assertEquals(successfulBids.get(), updatedAuction.getBidHistory().size());
+
+      // Kiểm tra giá cao nhất
+      assertEquals(420.0, updatedAuction.getCurrentPrice());
+
+      // Kiểm tra bidder nào thắng
+      assertEquals(bidders.get(31), updatedAuction.getCurrentWinner());
+
+      // Kiểm tra lịch sử bid luôn tăng nghiêm ngặt
+      BidTransaction previous = null;
+      for (BidTransaction transaction : updatedAuction.getBidHistory()) {
+          if (previous != null) {
+              assertTrue(transaction.getAmount() > previous.getAmount(),
+                  "Lịch sử đặt giá không tăng nghiêm ngặt.");
+          }
+          previous = transaction;
+      }
   }
 }

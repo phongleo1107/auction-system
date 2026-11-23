@@ -33,8 +33,8 @@
 
 * **Phạm vi mã nguồn:** `src/main/java/com/team/auction/service/`, `dao/`, `exception/` và `src/test/java/com/team/auction/`.
 * **Công việc cụ thể:**
-  - [ ] Bổ sung test đăng ký User hoặc Auction bị trùng.
-  - [ ] Bổ sung test nhiều luồng cùng đặt giá để kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất.
+  - [x] Bổ sung test đăng ký User hoặc Auction bị trùng.
+  - [x] Bổ sung test nhiều luồng cùng đặt giá để kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất.
   - [ ] Kiểm tra `AuctionManager` xác thực đúng Auction, User và quyền `Bidder` trước khi đặt giá.
   - [ ] Kiểm tra các request có payload thiếu, `null`, sai kiểu hoặc sai số lượng phần tử.
   - [ ] Tích hợp `FileDAO` vào luồng khởi động và dừng Server nếu cần lưu dữ liệu.
