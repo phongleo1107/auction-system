@@ -403,178 +403,236 @@ class SkeletonTest {
 }
 
 
-/**
- * Mục đích: Kiểm tra xem đăng ký User hoặc Auction có bị trùng không.
- * Lý do: Tránh việc dữ liệu bị trùng lặp khi được khởi tạo.
- * Triển khai: Khởi tạo Seller (User) và Auction (Item, User) để thêm vào database 
- * xong khởi tạo lần 2 sử dụng assertThrows để trả về AuctionExisted và UserExisted.
- */
+    /**
+     * Mục đích: Kiểm tra xem đăng ký User hoặc Auction có bị trùng không.
+     * Lý do: Tránh việc dữ liệu bị trùng lặp khi được khởi tạo.
+     * Triển khai: Khởi tạo Seller (User) và Auction (Item, User) để thêm vào database 
+     * xong khởi tạo lần 2 sử dụng assertThrows để trả về AuctionExisted và UserExisted.
+     */
 
-@Test
-void duplicatedUserorAuction() throws Exception {
-    // Khởi tạo AuctionManager
-    AuctionManager manager = AuctionManager.getInstance();
-    
-    // Khởi tạo User
-    Seller seller = new Seller("u1", "phong", "456", "Lê Hải Phong");
-    manager.registerUser(seller);
+    @Test
+    void duplicatedUserOrAuction() throws Exception {
+        // Khởi tạo AuctionManager
+        AuctionManager manager = AuctionManager.getInstance();
+        
+        // Khởi tạo Seller
+        Seller seller = new Seller("u1", "phong", "456", "Lê Hải Phong");
+        manager.registerUser(seller);
 
-    // Khởi tạo Item
-    Item item = new ItemFactory().createItem(
-        "ART",
-        "art01",
-        "Tác phẩm thứ nhất",
-        "Mô tả tác phẩm",
-        2_000_000.0
-    );
+        // Khởi tạo Item
+        Item item = new ItemFactory().createItem(
+            "ART",
+            "art01",
+            "Tác phẩm thứ nhất",
+            "Mô tả tác phẩm",
+            2_000_000.0
+        );
 
-    // Khởi tạo Auction
-    Auction auction = new Auction(
-      "auction01", 
-      item, 
-      seller,
-      LocalDateTime.now().plusDays(1)
-    );
-    manager.createAuction(auction);
+        // Khởi tạo Auction
+        Auction auction = new Auction(
+        "auction01", 
+        item, 
+        seller,
+        LocalDateTime.now().plusDays(1)
+        );
+        manager.createAuction(auction);
 
-    
-    // Đăng ký User bị trùng
-    // AuctionExisted.class để kiểm tra exception xảy ra có đúng kiểu/subtype tương thích.
-    assertThrows(UserExisted.class, () -> manager.registerUser(seller));
+        
+        // Đăng ký User bị trùng
+        // AuctionExisted.class để kiểm tra exception xảy ra có đúng kiểu/subtype tương thích.
+        assertThrows(UserExisted.class, () -> manager.registerUser(seller));
 
-    // Đăng ký Auction bị trùng
-    assertThrows(AuctionExisted.class, () ->  manager.createAuction(auction));
-  }
-
-
-/**
- * Mục đích: Bổ sung test nhiều luồng cùng đặt giá
- * Lý do: Kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất
- * Triển khai: 
- */
-
-@Test
-void ConcurrentBidding() throws Exception {
-    AuctionManager manager = AuctionManager.getInstance();
-
-    // Tạo phiên đấu giá ở trạng thái RUNNING, giá khởi điểm thấp, danh sách Bidder đã được đăng ký
-  
-    Seller seller = new Seller("s1", "anh", "456", "Vũ Hoàng Anh");
-    manager.registerUser(seller);
-
-    List<Bidder> bidders = new ArrayList<>();
-    
-    for (int i = 0; i < 32; i++){
-      Bidder bidder = new Bidder(
-        "u" + (i+1),
-        "bidder" + (i+1),
-        "123",
-        "fullName"
-      );
-      manager.registerUser(bidder);
-      bidders.add(bidder);
+        // Đăng ký Auction bị trùng
+        assertThrows(AuctionExisted.class, () ->  manager.createAuction(auction));
     }
 
-    Item item = new ItemFactory().createItem(
-        "ART",
-        "art01",
-        "Tác phẩm thứ nhất",
-        "Mô tả tác phẩm",
-        100
-    );
 
-    Auction auction = new Auction(
-      "auction01", 
-      item, 
-      seller,
-      LocalDateTime.now().plusDays(1)
-    );
+    /**
+     * Mục đích: Bổ sung test nhiều luồng cùng đặt giá
+     * Lý do: Kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất
+     * Triển khai: 
+     */
 
-    manager.createAuction(auction);
-    auction.setStatus(AuctionStatus.RUNNING);
+    @Test
+    void ConcurrentBidding() throws Exception {
+        AuctionManager manager = AuctionManager.getInstance();
+
+        // Tạo phiên đấu giá ở trạng thái RUNNING, giá khởi điểm thấp, danh sách Bidder đã được đăng ký
     
-    // Tạo nhiều Thread cùng gọi AuctionManager.placeBid()
-    // 32 luồng cho 32 Bidder
-    int threadCount = 32;
-    AtomicInteger successfulBids = new AtomicInteger(0);
-    ConcurrentLinkedQueue<InvalidBidException> invalidBids =
-        new ConcurrentLinkedQueue<>();
-    ConcurrentLinkedQueue<Throwable> unexpectedExceptions =
-        new ConcurrentLinkedQueue<>();
+        Seller seller = new Seller("s1", "anh", "456", "Vũ Hoàng Anh");
+        manager.registerUser(seller);
 
-    ExecutorService executor = Executors.newFixedThreadPool(threadCount);
-    
-    // CountDownLatch: Cơ chế đồng bộ luồng, cho phép chờ đến khi bộ đếm về 0.
-    CountDownLatch readyLatch = new CountDownLatch(threadCount);
-    CountDownLatch startLatch = new CountDownLatch(1);
-    CountDownLatch doneLatch = new CountDownLatch(threadCount);
-    double startingBid = 110; 
+        List<Bidder> bidders = new ArrayList<>();
+        
+        for (int i = 0; i < 32; i++){
+        Bidder bidder = new Bidder(
+            "u" + (i+1),
+            "bidder" + (i+1),
+            "123",
+            "fullName"
+        );
+        manager.registerUser(bidder);
+        bidders.add(bidder);
+        }
 
-    for (int i = 0; i < threadCount; i++) {
-        // Effectively final: biến không khai báo final nhưng sau khi khởi tạo không bị thay đổi giá trị.
-        // Lambda: tất cả biến local được capture từ bên ngoài phải là final hoặc effectively final.
-        final int bidderIndex = i;
-        executor.submit(() -> {
-            try {
-                readyLatch.countDown();
-                startLatch.await();
+        Item item = new ItemFactory().createItem(
+            "ART",
+            "art01",
+            "Tác phẩm thứ nhất",
+            "Mô tả tác phẩm",
+            100
+        );
 
-                // Thực hiện đặt giá
-                manager.placeBid("auction01", "bidder"+(bidderIndex + 1), startingBid + (bidderIndex * 10));
-                successfulBids.incrementAndGet();
+        Auction auction = new Auction(
+        "auction01", 
+        item, 
+        seller,
+        LocalDateTime.now().plusDays(1)
+        );
 
-              } catch (InvalidBidException e) {
-                  invalidBids.add(e);
-              } catch (InterruptedException | AuctionClosedException
-                      | AuthenticationException | UserNotFoundException e) {
-                  Thread.currentThread().interrupt();
-                  unexpectedExceptions.add(e);
-              } catch (Throwable e) {
-                  unexpectedExceptions.add(e);
-              } finally {
-                  doneLatch.countDown();
-              }
-          });
-      }
+        manager.createAuction(auction);
+        auction.setStatus(AuctionStatus.RUNNING);
+        
+        // Tạo nhiều Thread cùng gọi AuctionManager.placeBid()
+        // 32 luồng cho 32 Bidder
+        int threadCount = 32;
+        AtomicInteger successfulBids = new AtomicInteger(0);
+        ConcurrentLinkedQueue<InvalidBidException> invalidBids =
+            new ConcurrentLinkedQueue<>();
+        ConcurrentLinkedQueue<Throwable> unexpectedExceptions =
+            new ConcurrentLinkedQueue<>();
 
-      // Chờ tất cả threads sẵn sàng
-      assertTrue(readyLatch.await(5, TimeUnit.SECONDS),
-          "Không phải tất cả luồng đều sẵn sàng.");
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        
+        // CountDownLatch: Cơ chế đồng bộ luồng, cho phép chờ đến khi bộ đếm về 0.
+        CountDownLatch readyLatch = new CountDownLatch(threadCount);
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(threadCount);
+        double startingBid = 110; 
 
-      // Cho tất cả bắt đầu đồng thời
-      startLatch.countDown();
+        for (int i = 0; i < threadCount; i++) {
+            // Effectively final: biến không khai báo final nhưng sau khi khởi tạo không bị thay đổi giá trị.
+            // Lambda: tất cả biến local được capture từ bên ngoài phải là final hoặc effectively final.
+            final int bidderIndex = i;
+            executor.submit(() -> {
+                try {
+                    readyLatch.countDown();
+                    startLatch.await();
 
-      // Chờ tất cả hoàn thành
-      assertTrue(doneLatch.await(5, TimeUnit.SECONDS),
-          "Không phải tất cả luồng đều kết thúc.");
+                    // Thực hiện đặt giá
+                    manager.placeBid("auction01", "bidder"+(bidderIndex + 1), startingBid + (bidderIndex * 10));
+                    successfulBids.incrementAndGet();
 
-      executor.shutdown();
-      assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
-          "Executor chưa kết thúc trong thời gian cho phép.");
+                } catch (InvalidBidException e) {
+                    invalidBids.add(e);
+                } catch (InterruptedException | AuctionClosedException
+                        | AuthenticationException | UserNotFoundException e) {
+                    Thread.currentThread().interrupt();
+                    unexpectedExceptions.add(e);
+                } catch (Throwable e) {
+                    unexpectedExceptions.add(e);
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+        }
 
-      Auction updatedAuction = manager.getAuction("auction01")
-          .orElseThrow(() -> new AssertionError("Không tìm thấy phiên đấu giá."));
+        // Chờ tất cả threads sẵn sàng
+        assertTrue(readyLatch.await(5, TimeUnit.SECONDS),
+            "Không phải tất cả luồng đều sẵn sàng.");
 
-      assertTrue(unexpectedExceptions.isEmpty(),
-          "Có exception không mong đợi: " + unexpectedExceptions);
+        // Cho tất cả bắt đầu đồng thời
+        startLatch.countDown();
 
-      // Kiểm tra số bid thành công khớp với bidHistory
-      assertEquals(successfulBids.get(), updatedAuction.getBidHistory().size());
+        // Chờ tất cả hoàn thành
+        assertTrue(doneLatch.await(5, TimeUnit.SECONDS),
+            "Không phải tất cả luồng đều kết thúc.");
 
-      // Kiểm tra giá cao nhất
-      assertEquals(420.0, updatedAuction.getCurrentPrice());
+        executor.shutdown();
+        assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
+            "Executor chưa kết thúc trong thời gian cho phép.");
 
-      // Kiểm tra bidder nào thắng
-      assertEquals(bidders.get(31), updatedAuction.getCurrentWinner());
+        Auction updatedAuction = manager.getAuction("auction01")
+            .orElseThrow(() -> new AssertionError("Không tìm thấy phiên đấu giá."));
 
-      // Kiểm tra lịch sử bid luôn tăng nghiêm ngặt
-      BidTransaction previous = null;
-      for (BidTransaction transaction : updatedAuction.getBidHistory()) {
-          if (previous != null) {
-              assertTrue(transaction.getAmount() > previous.getAmount(),
-                  "Lịch sử đặt giá không tăng nghiêm ngặt.");
-          }
-          previous = transaction;
-      }
-  }
+        assertTrue(unexpectedExceptions.isEmpty(),
+            "Có exception không mong đợi: " + unexpectedExceptions);
+
+        // Kiểm tra số bid thành công khớp với bidHistory
+        assertEquals(successfulBids.get(), updatedAuction.getBidHistory().size());
+
+        // Kiểm tra giá cao nhất
+        assertEquals(420.0, updatedAuction.getCurrentPrice());
+
+        // Kiểm tra bidder nào thắng
+        assertEquals(bidders.get(31), updatedAuction.getCurrentWinner());
+
+        // Kiểm tra lịch sử bid luôn tăng nghiêm ngặt
+        BidTransaction previous = null;
+        for (BidTransaction transaction : updatedAuction.getBidHistory()) {
+            if (previous != null) {
+                assertTrue(transaction.getAmount() > previous.getAmount(),
+                    "Lịch sử đặt giá không tăng nghiêm ngặt.");
+            }
+            previous = transaction;
+        }
+    }
+
+    /**
+     * Mục đích: Kiểm tra AuctionManager xác thực đúng Auction, User và quyền Bidder 
+     * trước khi đặt giá.
+     * Lý do: Kiểm tra tồn tại Auction, User và phải là Bidder thì mới được đặt giá. 
+     * Triển khai: assertThrows cho IllegalArgumentException, UserNotFoundException 
+     * và AuthenticationException. Kiểm tra lại luồng đặt giá hợp lệ với assertEquals.
+     */
+    @Test
+    void ManagerAuthentication() throws Exception {
+        // Khởi tạo AuctionManager
+        AuctionManager manager = AuctionManager.getInstance();
+        
+        // Khởi tạo Seller
+        Seller seller = new Seller("s1", "phong", "456", "Lê Hải Phong");
+        manager.registerUser(seller);
+
+        // Khởi tạo Bidder
+        Bidder bidder = new Bidder("b1", "toan", "123", "Nguyễn Văn Toàn");
+        manager.registerUser(bidder);
+
+        // Khởi tạo Item
+        Item item = new ItemFactory().createItem(
+            "ART",
+            "art01",
+            "Tác phẩm thứ nhất",
+            "Mô tả tác phẩm",
+            2_000_000.0
+        );
+
+        // Khởi tạo Auction
+        Auction auction = new Auction(
+        "auction01", 
+        item, 
+        seller,
+        LocalDateTime.now().plusDays(1)
+        );
+        manager.createAuction(auction);
+
+        // Test Auction với auctionId không tồn tại -> IllegalArgumentException
+        assertThrows(IllegalArgumentException.class, () -> manager.placeBid("auction02", "b1", 2_500_000.0));
+
+        // Test Bidder với bidderId/username không tồn tại -> UserNotFoundException
+        assertThrows(UserNotFoundException.class, () -> manager.placeBid("auction01", "tu", 2_500_000.0));
+
+        // Test Seller tự đặt giá -> AuthenticationException
+        assertThrows(AuthenticationException.class, () -> manager.placeBid("auction01", "phong", 2_500_000.0));
+
+        // Test Bidder đặt giá hợp lệ thành công
+        auction.setStatus(AuctionStatus.RUNNING);
+
+        manager.placeBid("auction01", "toan", 2_500_000.0);
+        Auction auction_check = manager.getAuction("auction01").orElseThrow(() -> new AssertionError("Không tìm thấy auction"));
+
+        assertEquals(2_500_000, auction_check.getCurrentPrice());
+        assertEquals("b1", auction_check.getCurrentWinner().getId());
+        assertEquals(1, auction_check.getBidHistory().size());
+    }
 }
