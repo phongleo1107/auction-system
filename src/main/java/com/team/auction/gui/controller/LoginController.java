@@ -9,6 +9,7 @@ import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import java.io.IOException;
 import java.util.Map;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -45,7 +46,7 @@ public class LoginController {
   /**
    * Mục đích: Xử lý sự kiện khi người dùng nhấn nút Đăng nhập.
    * Lý do: Xác thực người dùng trước khi chuyển sang màn hình danh sách phiên đấu giá.
-   * Triển khai: Thử kết nối Server thật trước; nếu Server chưa bật thì fallback sang tài khoản demo offline.
+   * Triển khai: Thử kết nối Server thật trước trên luồng nền; nếu Server chưa bật thì fallback sang tài khoản demo offline.
    */
   @FXML
   public void handleLogin() {
@@ -57,47 +58,59 @@ public class LoginController {
       return;
     }
 
-    // ── Thử kết nối Server thật ──────────────────────────────────────────
-    try {
-      ClientSession.ensureConnected("localhost", 8888);
-      Request loginRequest = new Request("LOGIN", new Object[] { username, password });
-      Response response = ClientSession.getConnection().sendRequest(loginRequest);
+    setMessage("Đang kết nối tới máy chủ...", false);
 
-      if (response != null && response.isSuccess()) {
-        if (response.getData() instanceof User) {
-          ClientSession.setCurrentUser((User) response.getData());
-        }
-        navigateToAuctionList();
-        return;
-      } else {
-        String errorMsg = (response != null) ? response.getMessage() : "Đăng nhập không thành công!";
-        setMessage(errorMsg, true);
-        return;
-      }
-
-    } catch (IOException e) {
-      // Server chưa bật → chuyển sang chế độ demo offline bên dưới
-    } catch (Exception e) {
-      setMessage("Lỗi: " + e.getMessage(), true);
-      return;
-    }
-
-    // ── Chế độ OFFLINE / DEMO (khi Server chưa bật) ──────────────────────
-    User demoUser = DEMO_ACCOUNTS.get(username);
-    if (demoUser != null && demoUser.getPassword().equals(password)) {
-      ClientSession.setCurrentUser(demoUser);
-      setMessage("[Demo] Đăng nhập thành công!", false);
+    new Thread(() -> {
+      // ── Thử kết nối Server thật ──────────────────────────────────────────
       try {
-        navigateToAuctionList();
-      } catch (Exception ex) {
-        setMessage("Lỗi chuyển màn hình: " + ex.getMessage(), true);
+        ClientSession.ensureConnected("localhost", 8888);
+        Request loginRequest = new Request("LOGIN", new Object[] { username, password });
+        Response response = ClientSession.getConnection().sendRequest(loginRequest);
+
+        if (response != null && response.isSuccess()) {
+          if (response.getData() instanceof User) {
+            ClientSession.setCurrentUser((User) response.getData());
+          }
+          Platform.runLater(() -> {
+            try {
+              navigateToAuctionList();
+            } catch (Exception ex) {
+              setMessage("Lỗi chuyển màn hình: " + ex.getMessage(), true);
+            }
+          });
+          return;
+        } else {
+          String errorMsg = (response != null) ? response.getMessage() : "Đăng nhập không thành công!";
+          setMessage(errorMsg, true);
+          return;
+        }
+
+      } catch (IOException e) {
+        // Server chưa bật → chuyển sang chế độ demo offline bên dưới
+      } catch (Exception e) {
+        setMessage("Lỗi: " + e.getMessage(), true);
+        return;
       }
-    } else {
-      setMessage("Sai tên đăng nhập hoặc mật khẩu! (Server offline - dùng tài khoản demo)", true);
-    }
+
+      // ── Chế độ OFFLINE / DEMO (khi Server chưa bật) ──────────────────────
+      User demoUser = DEMO_ACCOUNTS.get(username);
+      if (demoUser != null && demoUser.getPassword().equals(password)) {
+        ClientSession.setCurrentUser(demoUser);
+        Platform.runLater(() -> {
+          setMessage("[Demo] Đăng nhập thành công!", false);
+          try {
+            navigateToAuctionList();
+          } catch (Exception ex) {
+            setMessage("Lỗi chuyển màn hình: " + ex.getMessage(), true);
+          }
+        });
+      } else {
+        setMessage("Sai tên đăng nhập hoặc mật khẩu! (Server offline - dùng tài khoản demo)", true);
+      }
+    }).start();
   }
 
-  /** Chuyển màn hình sang danh sách đấu giá. */
+  /** Chuyển màn hình sang danh sách đấu giá trên JavaFX Application Thread. */
   private void navigateToAuctionList() throws Exception {
     FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/auction_list.fxml"));
     Parent root = loader.load();
@@ -109,33 +122,36 @@ public class LoginController {
   }
 
   /**
-   * Mục đích: Hiển thị thông báo trạng thái hoặc lỗi lên giao diện.
-   * Lý do: Phản hồi trực quan kết quả thao tác cho người dùng.
-   * Triển khai: Đặt text cho messageLabel và đổi màu chữ đỏ/xanh tương ứng.
+   * Mục đích: Hiển thị thông báo trạng thái hoặc lỗi lên giao diện an toàn đa luồng.
+   * Triển khai: Bọc trong Platform.runLater().
    */
   public void setMessage(String msg, boolean isError) {
-    if (isError) {
-      messageLabel.setStyle("-fx-text-fill: red;");
-    } else {
-      messageLabel.setStyle("-fx-text-fill: green;");
-    }
-    messageLabel.setText(msg);
+    Platform.runLater(() -> {
+      if (messageLabel != null) {
+        if (isError) {
+          messageLabel.setStyle("-fx-text-fill: red;");
+        } else {
+          messageLabel.setStyle("-fx-text-fill: green;");
+        }
+        messageLabel.setText(msg);
+      }
+    });
   }
 
   /**
    * Mục đích: Xóa sạch dữ liệu trong các trường nhập liệu.
-   * Lý do: Làm mới form khi người dùng muốn nhập lại.
-   * Triển khai: Gọi clear() trên các trường text.
    */
   public void clearFields() {
-    if (usernameField != null) {
-      usernameField.clear();
-    }
-    if (passwordField != null) {
-      passwordField.clear();
-    }
-    if (messageLabel != null) {
-      messageLabel.setText("");
-    }
+    Platform.runLater(() -> {
+      if (usernameField != null) {
+        usernameField.clear();
+      }
+      if (passwordField != null) {
+        passwordField.clear();
+      }
+      if (messageLabel != null) {
+        messageLabel.setText("");
+      }
+    });
   }
 }

@@ -9,7 +9,7 @@
 | **Nguyễn Văn Toàn** | Domain / OOP | Kiểm tra invariant và trạng thái của Model khi tích hợp | 🟡 Đang làm |
 | **Lê Hải Phong** | Logic & Data | Bổ sung kiểm thử nghiệp vụ, dữ liệu và đặt giá đồng thời | 🟡 Đang làm |
 | **Vũ Hoàng Anh** | Server & Network | Hoàn thiện PLACE_BID và broadcast realtime qua Socket | 🟡 Đang làm |
-| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với Server và hiển thị dữ liệu thật | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với Server và hiển thị dữ liệu thật | 🟢 Hoàn thành |
 
 *Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
