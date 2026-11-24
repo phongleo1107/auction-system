@@ -35,7 +35,7 @@
 * **Công việc cụ thể:**
   - [x] Bổ sung test đăng ký User hoặc Auction bị trùng.
   - [x] Bổ sung test nhiều luồng cùng đặt giá để kiểm tra không mất giao dịch và vẫn giữ đúng giá cao nhất.
-  - [ ] Kiểm tra `AuctionManager` xác thực đúng Auction, User và quyền `Bidder` trước khi đặt giá.
+  - [x] Kiểm tra `AuctionManager` xác thực đúng Auction, User và quyền `Bidder` trước khi đặt giá.
   - [ ] Kiểm tra các request có payload thiếu, `null`, sai kiểu hoặc sai số lượng phần tử.
   - [ ] Tích hợp `FileDAO` vào luồng khởi động và dừng Server nếu cần lưu dữ liệu.
   - [ ] Đảm bảo các chức năng Service, Exception và DAO đã hoàn thành không phát sinh lỗi hồi quy sau khi tích hợp Network và GUI.

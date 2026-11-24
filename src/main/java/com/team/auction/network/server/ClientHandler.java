@@ -102,11 +102,11 @@ public class ClientHandler implements Runnable, Observer {
             }
 
         case "PLACE_BID" -> {
-            Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
+            Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderUsername, amount]
             String auctionId = (String) args[0];
-            String bidderId = (String) args[1];
+            String bidderUsername = (String) args[1];
             double bidAmount = (double) args[2];
-            manager.placeBid(auctionId, bidderId, bidAmount);
+            manager.placeBid(auctionId, bidderUsername, bidAmount);
             return new Response(true, "Đặt giá thành công");
             }
 
