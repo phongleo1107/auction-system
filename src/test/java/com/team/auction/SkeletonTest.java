@@ -440,10 +440,10 @@ void duplicatedUserorAuction() throws Exception {
     
     // Đăng ký User bị trùng
     // AuctionExisted.class để kiểm tra exception xảy ra có đúng kiểu/subtype tương thích.
-    assertThrows(AuctionExisted.class, () -> manager.registerUser(seller));
+    assertThrows(UserExisted.class, () -> manager.registerUser(seller));
 
     // Đăng ký Auction bị trùng
-    assertThrows(UserExisted.class, () ->  manager.createAuction(auction));
+    assertThrows(AuctionExisted.class, () ->  manager.createAuction(auction));
   }
 
 
