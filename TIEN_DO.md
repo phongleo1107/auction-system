@@ -1,85 +1,81 @@
-# TIEN_DO.md – Kế Hoạch & Tiến Độ Tuần 2
+# TIEN_DO.md – Kế Hoạch & Tiến Độ Tuần 3
 
 ---
 
 ## Bảng Tổng Quan Tiến Độ
 
-| Thành viên | Mảng phụ trách | Nhiệm vụ chính Tuần 2 | Trạng thái |
+| Thành viên | Mảng phụ trách | Nhiệm vụ chính Tuần 3 | Trạng thái |
 | :--- | :--- | :--- | :---: |
-| **Nguyễn Văn Toàn** | Domain / OOP | Ổn định Model và `ItemFactory` | 🟢 Hoàn thành |
-| **Lê Hải Phong** | Logic & Data | Ổn định Service, Exception, DAO và Unit Test | 🟢 Hoàn thành phần nền |
-| **Vũ Hoàng Anh** | Server & Network | Kiểm thử Socket và xử lý Request/Response | 🟡 Đang làm |
-| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với `ServerConnection` | 🟢 Hoàn thành |
+| **Nguyễn Văn Toàn** | Domain / OOP | Kiểm tra invariant và trạng thái của Model khi tích hợp | 🟡 Đang làm |
+| **Lê Hải Phong** | Logic & Data | Bổ sung kiểm thử nghiệp vụ, dữ liệu và đặt giá đồng thời | 🟡 Đang làm |
+| **Vũ Hoàng Anh** | Server & Network | Hoàn thiện PLACE_BID và broadcast realtime qua Socket | 🟡 Đang làm |
+| **Nguyễn Đình Tú** | Client GUI | Kết nối GUI với Server và hiển thị dữ liệu thật | 🟡 Đang làm |
 
 *Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Bị tắc*
 
 ---
 
-## Nhiệm Vụ Chi Tiết Tuần 2
+## Nhiệm Vụ Chi Tiết Tuần 3
 
 ### 1. Nguyễn Văn Toàn (Domain / OOP)
 
 * **Phạm vi mã nguồn:** `src/main/java/com/team/auction/model/` và `src/main/java/com/team/auction/factory/`.
 * **Công việc cụ thể:**
-  - [x] Hoàn thiện các lớp Model, kế thừa và đa hình — `Entity.java`, `User.java`, `Item.java`, `Bidder.java`, `Seller.java`, `Admin.java`, `Electronics.java`, `Art.java`, `Vehicle.java`.
-  - [x] Hoàn thiện logic đấu giá — `Auction.java`, `BidTransaction.java`, `AuctionStatus.java`.
-  - [x] Hoàn thiện `ItemFactory` — `src/main/java/com/team/auction/factory/ItemFactory.java`.
-  - [x] Kiểm tra factory và luồng đặt giá — `src/test/java/com/team/auction/SkeletonTest.java`.
-  - [ ] Hỗ trợ xử lý lỗi regression nếu phát sinh từ thay đổi của nhóm — các file thuộc `model/` và `factory/`.
-* **Trọng tâm khi vấn đáp:** OOP, Factory Pattern và `synchronized` trong `Auction.placeBid()`.
+  - [ ] Hoàn thiện invariant `Auction`: chỉ nhận giá hợp lệ khi `RUNNING`, giá mới lớn hơn giá hiện tại và người thắng luôn là người đặt giá cao nhất.
+  - [ ] Đảm bảo trạng thái và dữ liệu phiên đấu giá được cập nhật nhất quán: `currentPrice`, `currentWinner`, `bidHistory` và vòng đời trạng thái.
+  - [ ] Viết test cho giá không hợp lệ, phiên đã đóng và bidder không hợp lệ; sửa các lỗi hồi quy do tích hợp Network hoặc GUI.
+
+* **Trọng tâm khi vấn đáp:** Invariant của phiên đấu giá, vòng đời trạng thái và lý do `Auction.placeBid()` cần `synchronized`.
 
 ### 2. Lê Hải Phong (Logic & Data)
 
-* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/service/`, `dao/`, `exception/` và `src/test/java/com/team/auction/SkeletonTest.java`.
+* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/service/`, `dao/`, `exception/` và `src/test/java/com/team/auction/`.
 * **Công việc cụ thể:**
-  - [x] Hoàn thiện Singleton và nghiệp vụ — `src/main/java/com/team/auction/service/AuctionManager.java`.
-  - [x] Hoàn thiện custom exception — các file trong `src/main/java/com/team/auction/exception/`.
-  - [x] Phân biệt user không tồn tại và user không có quyền đặt giá — `AuctionManager.java`, `UserNotFoundException.java`, `AuthenticationException.java`.
-  - [x] Hoàn thiện lưu/đọc serialization — `src/main/java/com/team/auction/dao/FileDAO.java`.
-  - [x] Hoàn thiện test service, bid và serialization — `src/test/java/com/team/auction/SkeletonTest.java`.
-  - [x] Đảm bảo `mvn -B test` đạt 11/11 — `pom.xml`, `SkeletonTest.java`.
-  - [ ] Bổ sung test duplicate hoặc concurrency nếu còn thời gian — `SkeletonTest.java`.
-* **Trọng tâm khi vấn đáp:** Singleton, `ConcurrentHashMap`, `Optional` và Java Serialization.
+  - [x] Hoàn thiện test đăng ký trùng, xác thực Auction/User/`Bidder` và đặt giá đồng thời giữ giá cao nhất.
+  - [ ] Tích hợp `FileDAO` vào khởi động/dừng Server để có luồng lưu và đọc dữ liệu thực tế.
+  - [ ] Chạy hồi quy các chức năng Service, Exception và DAO sau khi tích hợp Network và GUI.
+
+* **Trọng tâm khi vấn đáp:** Singleton, xác thực nghiệp vụ, `ConcurrentHashMap`, Java Serialization và đặt giá đồng thời.
 
 ### 3. Vũ Hoàng Anh (Server & Network)
 
 * **Phạm vi mã nguồn:** `src/main/java/com/team/auction/network/` và `src/main/java/com/team/auction/observer/`.
 * **Công việc cụ thể:**
-  - [x] Hoàn thiện khung server — `src/main/java/com/team/auction/network/server/Server.java`.
-  - [x] Hoàn thiện xử lý client — `src/main/java/com/team/auction/network/server/ClientHandler.java`.
-  - [x] Hoàn thiện client socket — `src/main/java/com/team/auction/network/client/ServerConnection.java`.
-  - [x] Hoàn thiện gói tin — `src/main/java/com/team/auction/network/protocol/Request.java`, `Response.java`.
-  - [ ] Kiểm thử `PING` qua Socket thật — tạo test trong `src/test/java/com/team/auction/` hoặc class test network riêng.
-  - [ ] Kiểm thử một action nghiệp vụ: `LOGIN` hoặc `GET_AUCTIONS` — `ClientHandler.java`, `ServerConnection.java`.
-  - [ ] Kiểm tra payload sai và đóng socket đúng cách — `ClientHandler.java`, `Server.java`, `ServerConnection.java`.
-  - [ ] Để Observer broadcast realtime sau khi request-response cơ bản ổn định — `Observer.java`, `Subject.java`, `ClientHandler.java`.
-* **Trọng tâm khi vấn đáp:** TCP Socket, ObjectStream và server đa luồng.
+  - [ ] Hoàn thiện luồng `Request`/`Response` cho `PLACE_BID`, chuyển payload hợp lệ sang `AuctionManager` và ánh xạ lỗi nghiệp vụ vào `Response`.
+  - [ ] Kiểm tra payload: action/payload thiếu, `null`, sai kiểu, sai số phần tử và Client ngắt kết nối phải được xử lý không làm Server dừng.
+  - [ ] Hoàn thiện broadcast sau đặt giá thành công qua Observer và bảo vệ ghi `ObjectOutputStream` khi nhiều luồng gửi đồng thời.
+  - [ ] Viết test kết nối nhiều Client, đặt giá gần như đồng thời và đóng tài nguyên Socket/ObjectStream đúng cách.
+
+* **Trọng tâm khi vấn đáp:** TCP Socket, ObjectStream, xử lý payload, server đa luồng và broadcast bằng Observer Pattern.
 
 ### 4. Nguyễn Đình Tú (Client GUI)
 
 * **Phạm vi mã nguồn:** `src/main/java/com/team/auction/gui/` và `src/main/resources/fxml/`.
 * **Công việc cụ thể:**
-  - [x] Hoàn thiện giao diện — `src/main/resources/fxml/login.fxml`, `auction_list.fxml`.
-  - [x] Hoàn thiện login, điều hướng và validation — `MainApp.java`, `LoginController.java`.
-  - [x] Hoàn thiện validation đặt giá — `AuctionListController.java`.
-  - [x] Kết nối Login hoặc `GET_AUCTIONS` với `ServerConnection.java` — `LoginController.java` hoặc `AuctionListController.java`.
-  - [x] Hiển thị kết quả dựa trên `Response` thật — `LoginController.java`, `AuctionListController.java`.
-  - [x] Giữ GUI khởi động ổn định sau khi tích hợp network — `MainApp.java`, các controller và FXML tương ứng.
-  - [ ] Để realtime và biểu đồ sau khi hoàn thành luồng cơ bản — `AuctionListController.java`, `auction_list.fxml`.
-* **Trọng tâm khi vấn đáp:** MVC JavaFX, FXML, `@FXML` và validation dữ liệu.
+  - [x] Kết nối luồng đăng nhập thực: `LoginController` → `ServerConnection` → `Response`, hiển thị thành công/thất bại.
+  - [x] Gửi `GET_AUCTIONS` và hiển thị danh sách Auction thật thay cho dữ liệu mẫu.
+  - [x] Gửi `PLACE_BID`, hiển thị kết quả/lỗi và nhận broadcast để cập nhật giá trong `ListView`.
+  - [x] Đảm bảo callback mạng cập nhật UI trên JavaFX Application Thread (`Platform.runLater`); chạy lại kiểm tra validation và điều hướng cũ.
+
+* **Trọng tâm khi vấn đáp:** MVC JavaFX, FXML, `@FXML`, request-response và cập nhật giao diện từ luồng mạng.
 
 ---
 
-## Tiêu Chí Hoàn Thành Tuần 2
+## Tiêu Chí Hoàn Thành Tuần 3
 
-- [x] `mvn -B test` chạy xanh: 11 test, 0 failure, 0 error.
-- [x] `ItemFactory` hoạt động đúng package và đúng loại sản phẩm.
-- [x] Có ít nhất một luồng Request/Response chạy qua Socket thật.
-- [ ] Payload sai không làm `ClientHandler` dừng bất thường.
-- [x] GUI vẫn khởi động và validation không bị phá vỡ.
+- [ ] Đăng nhập, xem danh sách Auction và đặt giá hoạt động trọn luồng qua Socket thay cho dữ liệu mẫu.
+- [ ] Giá hiện tại, người thắng, lịch sử bid và broadcast được cập nhật đồng nhất sau mỗi đặt giá thành công.
+- [ ] Request/payload sai và Client ngắt kết nối không làm `ClientHandler` hoặc Server dừng bất thường.
+- [ ] Có test đặt giá đồng thời nhiều luồng/Client và kiểm tra không mất giao dịch.
+- [ ] `mvn -B test` chạy xanh, các chức năng Tuần 2 không bị lỗi hồi quy và luồng realtime demo được.
+
+---
 
 ## Trọng Tâm Vấn Đáp Chung
 
-- Trình bày theo format **Mục đích — Lý do — Triển khai**.
-- Nắm rõ phạm vi package và phần việc của từng thành viên.
-- Demo được phần đã hoàn thành, không đánh dấu hoàn thành chỉ dựa trên class/interface khung.
+- Trình bày luồng **GUI → ServerConnection → Socket → ClientHandler → AuctionManager → Response**.
+- Giải thích các điều kiện luôn phải đúng của một phiên đấu giá.
+- Giải thích cách `synchronized` ngăn nhiều luồng ghi đè kết quả đặt giá.
+- Giải thích cách Server gửi broadcast đến nhiều Client.
+- Nắm rõ cách xử lý payload sai và Client ngắt kết nối.
+- Không đánh dấu hoàn thành chỉ vì class hoặc interface đã tồn tại; phải có luồng chạy thật hoặc test chứng minh.

@@ -23,7 +23,7 @@ import com.team.auction.model.User;
 public final class AuctionManager {
 
     private static AuctionManager instance;
-    private final Map<String, User> users = new ConcurrentHashMap<>(); // username: full_name
+    private final Map<String, User> usersByUsername = new ConcurrentHashMap<>();
     private final Map<String, Auction> auctions = new ConcurrentHashMap<>(); // auction_id: auction
 
   /**
@@ -53,10 +53,18 @@ public final class AuctionManager {
    */
 
   public synchronized void registerUser(User user) throws UserExisted {
-    if (findUserByUsername(user.getUsername()).isPresent()) {
-      throw new UserExisted("Tên đã được sử dụng trước đó. Vui lòng tạo tên khác.");
+    if (user == null
+        || user.getUsername() == null
+        || user.getId() == null) {
+      throw new IllegalArgumentException("Người dùng, username và id không được để trống.");
     }
-    users.put(user.getUsername(), user);
+    if (findUserByUsername(user.getUsername()).isPresent()) {
+      throw new UserExisted("Tên đăng nhập đã được sử dụng trước đó.");
+    }
+    if (findUserById(user.getId()).isPresent()) {
+      throw new UserExisted("Mã ID người dùng đã được sử dụng trước đó.");
+    }
+    usersByUsername.put(user.getUsername(), user);
   }
 
   /**
@@ -69,7 +77,24 @@ public final class AuctionManager {
     if (username == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(users.get(username));
+    return Optional.ofNullable(usersByUsername.get(username));
+  }
+
+  /**
+   * Mục đích: Tìm kiếm người dùng theo mã định danh.
+   * Lý do: Phân biệt ID của entity với username dùng để đăng nhập.
+   * Triển khai: Duyệt danh sách User theo username vì bidderId là định danh phụ.
+   */
+  public Optional<User> findUserById(String id) {
+    if (id == null) {
+      return Optional.empty();
+    }
+    for (User user : usersByUsername.values()) {
+      if (id.equals(user.getId())) {
+        return Optional.of(user);
+      }
+    }
+    return Optional.empty();
   }
 
   /**
@@ -119,23 +144,44 @@ public final class AuctionManager {
    * Triển khai: Tìm auction và bidder, kiểm tra quyền và gọi auction.placeBid(bidder, amount).
    */
 
-  public synchronized void placeBid(String auctionId, String bidderId, double amount)
+  public synchronized void placeBid(String auctionId, String bidderUsername, double amount)
     throws InvalidBidException, AuctionClosedException, AuthenticationException, UserNotFoundException {
 
-  Auction auction = getAuction(auctionId)
-      .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
+    Auction auction = getAuction(auctionId)
+        .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
 
-  User user = users.get(bidderId);
-  if (user == null){
-    throw new UserNotFoundException(
-      "Không tìm thấy người dùng: " + bidderId);
+    User user = findUserByUsername(bidderUsername)
+        .orElseThrow(() -> new UserNotFoundException(
+            "Không tìm thấy người dùng: " + bidderUsername));
+
+    placeBid(auction, user, amount);
   }
 
-  if (!(user instanceof Bidder)) {
-    throw new AuthenticationException("Người đấu giá không có quyền đặt giá.");
+  /**
+   * Mục đích: Cho phép đặt giá khi caller đã có mã định danh bidder thay vì username.
+   * Lý do: Giữ riêng hai loại định danh để không đoán mơ hồ chuỗi đầu vào.
+   * Triển khai: Tìm User theo id, sau đó dùng chung quy trình xác thực và đặt giá.
+   */
+  public synchronized void placeBidByBidderId(String auctionId, String bidderId, double amount)
+      throws InvalidBidException, AuctionClosedException, AuthenticationException, UserNotFoundException {
+
+    Auction auction = getAuction(auctionId)
+        .orElseThrow(() -> new IllegalArgumentException("Phiên đấu giá không tồn tại."));
+
+    User user = findUserById(bidderId)
+        .orElseThrow(() -> new UserNotFoundException(
+            "Không tìm thấy người dùng: " + bidderId));
+
+    placeBid(auction, user, amount);
   }
 
-  auction.placeBid((Bidder) user, amount);
+  private void placeBid(Auction auction, User user, double amount)
+      throws InvalidBidException, AuctionClosedException, AuthenticationException {
+    if (!(user instanceof Bidder)) {
+      throw new AuthenticationException("Người đấu giá không có quyền đặt giá.");
+    }
+
+    auction.placeBid((Bidder) user, amount);
 }
 
   /**
@@ -144,7 +190,7 @@ public final class AuctionManager {
    * Triển khai: Xóa sạch users map và auctions map.
    */
   public synchronized void reset() {
-    users.clear();
+    usersByUsername.clear();
     auctions.clear();
   } 
 }
