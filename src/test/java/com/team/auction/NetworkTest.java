@@ -105,7 +105,7 @@ public class NetworkTest {
     */
 
     @Test 
-    void testLoginActionViaTcpSocket() throws Exception {
+    void testLoginActionViaTcpSocket() throws Exception { // Kiểm thử Login qua Tcp Socket
         // Chuẩn bị dữ liệu
         Bidder bidder = new Bidder("b1", "abc123", "pass123", "Do Mixi");
         AuctionManager.getInstance().registerUser(bidder); // Đăng ký user để test login thành công
@@ -133,7 +133,7 @@ public class NetworkTest {
  * Triển khai: Tạo auction trong manager, gửi GET_AUCTIONS và kiểm tra list trả về.
  */
 @Test
-void testGetAuctionsActionViaTcpSocket() throws Exception {
+void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấy hành động đấu giá qua Tcp Socket
     // Chuẩn bị dữ liệu
     Seller seller = new Seller("s1", "seller1", "pass", "Nguoi Ban");
     AuctionManager.getInstance().registerUser(seller); // Đăng ký seller để tạo auction
@@ -168,7 +168,7 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
     */
 
     @Test
-    void testUnknownActionReturnsFailure() throws Exception {
+    void testUnknownActionReturnsFailure() throws Exception { // Kiểm thử action sai có trả về sai không
         ServerConnection connection = new ServerConnection();
         connection.connect("localhost", TEST_PORT); // Kết nối tới server đang lắng nghe trên TEST_PORT
 
@@ -187,7 +187,7 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
     */
 
     @Test
-    void testLoginWithMalformedPayloadReturnsFailure() throws Exception {
+    void testLoginWithMalformedPayloadReturnsFailure() throws Exception {   // Kiểm thử payload login sai kiểu có trả về sai không
         ServerConnection connection = new ServerConnection();
         connection.connect("localhost", TEST_PORT);
         // Payload sai kiểu: String thay vì Object[]
@@ -207,7 +207,7 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
     */
 
     @Test
-    void testSocketClosedProperlyAfterDisconnect() throws Exception {
+    void testSocketClosedProperlyAfterDisconnect() throws Exception { // Kiểm thử Socket có đóng đúng cách sau khi ngắt kết nối không
         ServerConnection conn = new ServerConnection();
         conn.connect("localhost", TEST_PORT);
         assertTrue(conn.isConnected(), "Phải kết nối được");
@@ -228,7 +228,7 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
     */
 
     @Test
-    void testBroadcastReachesAllObservers() throws InterruptedException {
+    void testBroadcastReachesAllObservers() throws InterruptedException { // Kiểm thử Broadcast có tới được tất cả Observers hay không
         List<Object> received = new ArrayList<>();          // Danh sách nhận sự kiện từ Observer
         CountDownLatch latch = new CountDownLatch(2);       // Chờ 2 Observer nhận sự kiện
         server.addObserver(e -> {
@@ -242,5 +242,90 @@ void testGetAuctionsActionViaTcpSocket() throws Exception {
 
         assertTrue(latch.await(2, TimeUnit.SECONDS));                 // Chờ tối đa 2 giây để tất cả Observer nhận sự kiện
         assertEquals(2, received.size());                   // Kiểm tra cả 2 Observer đều nhận được sự kiện
+    }
+
+    // ==========================================================================
+    // 5. Kiểm thử nhiều Client cùng đặt giá đồng thời
+    // ==========================================================================
+    /**
+     * Mục đích: Xác nhận nhiều Client đặt giá gần như đồng thời không làm hỏng dữ liệu.
+     * Lý do: Kiểm tra tính thread-safe của AuctionManager.placeBid() và Server đa luồng.
+     * Triển khai: 3 Bidder kết nối riêng, dùng CountDownLatch xuất phát đồng thời.
+     */
+
+    
+    @Test
+    void testMultipleClientsBidConcurrently() throws Exception { // Kiểm thử chạy nhiều luồng một lúc
+        // --- Chuẩn bị dữ liệu ---
+        Seller seller = new Seller("s-con", "seller_con", "pass", "Nguoi Ban");
+        AuctionManager.getInstance().registerUser(seller);
+        Item item = new ItemFactory().createItem("ELECTRONICS", "i-con", "Laptop", "Core i7", 1_000_000.0);
+        Auction auction = new Auction("auc-con-01", item, seller, LocalDateTime.now().plusDays(1));
+        auction.setStatus(AuctionStatus.RUNNING);
+        AuctionManager.getInstance().createAuction(auction);
+
+        // Đăng ký 3 Bidder
+        double[] amounts = {3_000_000.0, 5_000_000.0, 4_000_000.0};
+        for (int i = 1; i <= 3; i++) {
+            AuctionManager.getInstance().registerUser(
+                new Bidder("bid-c" + i, "bidder_c" + i, "pass", "Bidder " + i));
+        }
+
+        // --- Chạy 3 luồng đặt giá đồng thời ---
+        int N = 3;
+        CountDownLatch startGun  = new CountDownLatch(1);  // hiệu lệnh xuất phát
+        CountDownLatch doneLatch  = new CountDownLatch(N);  // chờ tất cả xong
+        List<Response> responses  = java.util.Collections.synchronizedList(new ArrayList<>());
+        for (int i = 0; i < N; i++) {
+            final int idx = i;
+            new Thread(() -> {
+                try {
+                    ServerConnection conn = new ServerConnection();
+                    conn.connect("localhost", TEST_PORT);
+                    startGun.await(); // chờ hiệu lệnh xuất phát đồng thời
+                    Response r = conn.sendRequest(new Request("PLACE_BID",
+                        new Object[]{"auc-con-01", "bidder_c" + (idx + 1), amounts[idx]}));
+                    responses.add(r);
+                    conn.disconnect();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    doneLatch.countDown();
+                }
+            }).start();
+        }
+        startGun.countDown();                           // xuất phát
+        assertTrue(doneLatch.await(10, TimeUnit.SECONDS), "Các luồng phải hoàn thành trong 10s");
+        // --- Kiểm tra kết quả ---
+        Auction result = AuctionManager.getInstance().getAuction("auc-con-01").orElseThrow();
+        // Giá cao nhất phải thắng
+        assertEquals(5_000_000.0, result.getCurrentPrice(), "Giá cao nhất phải là 5 triệu");
+        assertNotNull(result.getCurrentWinner(), "Phải có người thắng");
+        assertEquals("bidder_c2", result.getCurrentWinner().getUsername(), "Bidder 2 phải thắng");
+    }
+
+    @Test
+    void testMalformedPlaceBidPayloadDoesNotCloseConnection() throws Exception { // Kiểm thử Payload sai dạng
+        ServerConnection connection = new ServerConnection();
+        connection.connect("localhost", TEST_PORT);
+        // Gửi payload sai cho PLACE_BID
+
+        try {
+            //-- Chuẩn bị dữ liệu --
+            Object[] malformedPayloads = {null, "not an array", new Object[0], new Object[]{"auction_id"}, new Object[]{"auction_id", "bidder", "not a number"}};
+        
+            for (Object payload : malformedPayloads) {
+                Response response = connection.sendRequest(new Request("PLACE_BID", payload));
+                assertNotNull(response); //Server phải trả về Response ngay cả khi payload sai
+                assertFalse(response.isSuccess()); //Payload sai phải trả về failure
+            }
+
+            Response ping = connection.sendRequest(new Request("PING", null)); // Gửi ping để xác nhận handler vẫn trả lời
+            assertTrue(ping.isSuccess());
+            assertEquals("PONG", ping.getMessage());
+
+        } finally {
+            connection.disconnect();
+        }    
     }
 }
