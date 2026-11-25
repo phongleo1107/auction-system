@@ -48,8 +48,8 @@
   - [x] Kiểm thử nhiều Client cùng kết nối và cùng đặt giá gần như đồng thời.
   - [x] Kiểm thử action không hợp lệ, payload sai và Client ngắt kết nối đột ngột.
   - [x] Đóng `Socket`, `ObjectInputStream` và `ObjectOutputStream` đúng cách sau khi Client kết thúc.
-  - [ ] Hoàn thiện luồng `Request`/`Response` cho `PLACE_BID`, chuyển payload hợp lệ sang `AuctionManager` và ánh xạ lỗi nghiệp vụ vào `Response`.
-  - [ ] Kiểm tra payload: action/payload thiếu, `null`, sai kiểu, sai số phần tử và Client ngắt kết nối phải được xử lý không làm Server dừng.
+  - [x] Hoàn thiện luồng `Request`/`Response` cho `PLACE_BID`, chuyển payload hợp lệ sang `AuctionManager` và ánh xạ lỗi nghiệp vụ vào `Response`.
+  - [x] Kiểm tra payload: action/payload thiếu, `null`, sai kiểu, sai số phần tử và Client ngắt kết nối phải được xử lý không làm Server dừng.
   - [ ] Hoàn thiện broadcast sau đặt giá thành công qua Observer và bảo vệ ghi `ObjectOutputStream` khi nhiều luồng gửi đồng thời.
   - [ ] Viết test kết nối nhiều Client, đặt giá gần như đồng thời và đóng tài nguyên Socket/ObjectStream đúng cách.
 
