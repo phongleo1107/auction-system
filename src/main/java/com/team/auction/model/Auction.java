@@ -45,7 +45,7 @@ public class Auction extends Entity {
         this.bidHistory = new ArrayList<>();
     }
 
-/**
+    /**
      * Logic đặt giá đồng bộ đa luồng.
      */
     public synchronized void placeBid(Bidder bidder, double amount)
@@ -60,7 +60,7 @@ public class Auction extends Entity {
         this.currentPrice = amount;
         this.currentWinner = bidder;
 
-        String transactionId = UUID.randomUUID().toString();
+        String transactionId = UUID.randomUUID().toString(); // tạo một mã chuỗi ID ngẫu nhiên cho BidTransaction
         String bidderId = bidder != null ? bidder.getId() : null;
         BidTransaction transaction = new BidTransaction(transactionId, this.id, bidderId, amount, LocalDateTime.now());
 

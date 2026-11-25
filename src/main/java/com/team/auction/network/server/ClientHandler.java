@@ -103,14 +103,32 @@ public class ClientHandler implements Runnable, Observer {
             }
 
         case "PLACE_BID" -> {
-            Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
+            /*Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderUsername, amount]
             String auctionId = (String) args[0];
-            String bidderId = (String) args[1];
+            String bidderUsername = (String) args[1];
             double bidAmount = (double) args[2];
-            manager.placeBid(auctionId, bidderId, bidAmount);
+            manager.placeBid(auctionId, bidderUsername, bidAmount);
+            Chưa kiểm tra được các trường hợp payload null, không phải Object[], mảng rỗng/thiếu phần tử, auctionId hoặc username sai kiểu,
+            amount không phải số hoặc null, auction hoặc user không tồn tại, bidder không đủ tiền, bidAmount không hợp lệ, ...
+            */
+
+            Object payload = request.getPayload(); // payload là mảng [auctionId, bidderUsername, amount]
+            if (!(payload instanceof Object[]) || ((Object[]) payload).length != 3) { // kiểm tra payload có phải Object[] và đủ 3 phần tử
+              return new Response(false, "Payload PLACE_BID phải đủ 3 phần tử: [auctionId, bidderUsername, amount]");
+            }
+
+            Object[] args = (Object[]) payload;
+            if (!(args[0] instanceof String) || !(args[1] instanceof String) || !(args[2] instanceof Number)) { // kiểm tra kiểu dữ liệu
+              return new Response(false, "Payload PLACE_BID có kiểu dữ liệu không hợp lệ");
+            }
+            String auctionId = (String) args[0];
+            String bidderUsername = (String) args[1];
+            Number amount = (Number) args[2];
+            manager.placeBid(auctionId, bidderUsername, amount.doubleValue());
 
             // lấy auction vừa cập nhật để broadcast giá mới đến tất cả client
-            Auction updatedAuction = manager.getAuction(auctionId).orElseThrow();
+            Auction updatedAuction = manager.getAuction(auctionId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đấu giá với ID: " + auctionId));
+
             server.notifyObservers(updatedAuction); // broadcast giá mới đến tất cả client
             
             return new Response(true, "Đặt giá thành công");
@@ -165,5 +183,5 @@ public class ClientHandler implements Runnable, Observer {
     try { if (out    != null) out.close();    } catch (IOException e) {}
     try { if (socket != null) socket.close(); } catch (IOException e) {}
     server.removeClient(this);
-}
+  }
 }
