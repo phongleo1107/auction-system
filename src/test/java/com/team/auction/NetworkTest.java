@@ -1,5 +1,6 @@
 package com.team.auction;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import com.team.auction.model.Bidder;
 import com.team.auction.model.Item;
 import com.team.auction.model.Seller;
 import com.team.auction.network.client.ServerConnection;
+import com.team.auction.network.protocol.PlaceBidPayload;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.network.server.Server;
@@ -285,7 +288,7 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
                     conn.connect("localhost", TEST_PORT);
                     startGun.await(); // chờ hiệu lệnh xuất phát đồng thời
                     Response r = conn.sendRequest(new Request("PLACE_BID",
-                        new Object[]{"auc-con-01", "bidder_c" + (idx + 1), amounts[idx]}));
+                        new PlaceBidPayload("auc-con-01", "bidder_c" + (idx + 1), amounts[idx])));
                     responses.add(r);
                     conn.disconnect();
                 } catch (Exception e) {
@@ -306,14 +309,24 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
     }
 
     @Test
-    void testMalformedPlaceBidPayloadDoesNotCloseConnection() throws Exception { // Kiểm thử Payload sai dạng
+    void testMalformedPlaceBidPayloadDoesNotCloseConnection() throws Exception { // Kiểm thử Payload sai dạng nhưng không trả về lỗi
         ServerConnection connection = new ServerConnection();
         connection.connect("localhost", TEST_PORT);
         // Gửi payload sai cho PLACE_BID
 
         try {
             //-- Chuẩn bị dữ liệu --
-            Object[] malformedPayloads = {null, "not an array", new Object[0], new Object[]{"auction_id"}, new Object[]{"auction_id", "bidder", "not a number"}};
+            Object[] malformedPayloads = {
+                null,
+                "not an array",
+                new Object[0],
+                new Object[]{"auction_id"},
+                new Object[]{"auction_id", "bidder", "not a number"},
+                new PlaceBidPayload(null, "bidder", 100.0),
+                new PlaceBidPayload("auction_id", " ", 100.0),
+                new PlaceBidPayload("auction_id", "bidder", Double.NaN),
+                new PlaceBidPayload("auction_id", "bidder", Double.POSITIVE_INFINITY)
+            };
         
             for (Object payload : malformedPayloads) {
                 Response response = connection.sendRequest(new Request("PLACE_BID", payload));
@@ -330,6 +343,8 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
         }    
     }
 
+
+    
     @Test // Test kết nối nhiều Client, đặt giá gần như đồng thời
     void testBroadcastReachesClientViaSocket() throws Exception {
         AuctionManager manager = AuctionManager.getInstance();
@@ -383,11 +398,11 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
 
             Response bidResponse = first.sendRequest(new Request(
                     "PLACE_BID",
-                    new Object[]{
+                    new PlaceBidPayload(
                             "auction-broadcast",
                             "bidder_broadcast",
                             1_500_000.0
-                    }));
+            )));
 
             assertTrue(bidResponse.isSuccess(), bidResponse.getMessage());
 
@@ -410,5 +425,18 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
         Auction updatedAuction = (Auction) response.getData();
         assertEquals("auction-broadcast", updatedAuction.getId());
         assertEquals(1_500_000.0, updatedAuction.getCurrentPrice());
+    }
+
+    @Test 
+    void testInputFilterRejectsUnapprovedClass() throws Exception { // Kiểm thử filter có từ chối class không hợp lệ không
+        ServerConnection connection = new ServerConnection();
+        connection.connect("localhost", TEST_PORT);
+
+        try {
+            assertThrows(IOException.class, () -> connection.sendRequest(new Request("PLACE_BID", new java.util.Date())));
+        } finally {
+            connection.disconnect();
+        }
+
     }
 }
