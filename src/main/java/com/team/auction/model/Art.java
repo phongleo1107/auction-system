@@ -2,6 +2,11 @@ package com.team.auction.model;
 
 import java.time.LocalDateTime;
 
+/**
+ * Mục đích: Đại diện cho sản phẩm nghệ thuật.
+ * Lý do: Mô hình hóa subtype Art trong hệ thống đấu giá.
+ * Triển khai: Kế thừa Item và bổ sung artist, creationYear.
+ */
 public class Art extends Item {
     private static final long serialVersionUID = 1L;
 

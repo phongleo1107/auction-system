@@ -1,12 +1,12 @@
 package com.team.auction.model;
 
-import com.team.auction.exception.AuctionClosedException;
-import com.team.auction.exception.InvalidBidException;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import com.team.auction.exception.AuctionClosedException;
+import com.team.auction.exception.InvalidBidException;
 
 public class Auction extends Entity {
     private static final long serialVersionUID = 1L;
