@@ -54,4 +54,8 @@ public class ItemFactory {
 
     return item;
   }
+  /*public static Item getItem(String id){
+        //TODO : về thêm logic
+        return Item; 
+    }*/
 }
