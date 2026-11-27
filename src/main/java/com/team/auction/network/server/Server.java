@@ -15,81 +15,110 @@ import com.team.auction.observer.Subject;
  * Triển khai: Mở ServerSocket, lặp lắng nghe accept() và tạo Thread chạy ClientHandler cho từng kết nối.
  * Implements Subject để broadcast sự kiện realtime đến tất cả ClientHandler đã đăng ký.
  */
+
 public class Server implements Subject{
-  private int port;
-  private volatile boolean running;
-  private ServerSocket serverSocket;
-  private List<ClientHandler> clients = new java.util.ArrayList<>();
-  private final List<Observer> observers = new ArrayList<>();
-  // =========================================================================
-  // - port: int (Cổng lắng nghe của server)
-  // - running: volatile boolean (Cờ kiểm soát vòng lặp lắng nghe)
-  // - serverSocket: ServerSocket (Socket máy chủ TCP)
-  // - clients: List<ClientHandler> (Danh sách các client đang kết nối)
-  // - observers: List<Observer> (Danh sách Observer nhận broadcast realtime)
-  // =========================================================================
+  private int port; // Cổng lắng nghe của server
+  private volatile ServerStatus status = ServerStatus.CLOSED; // trạng thái của Server, mặc định là CLOSED
+  private ServerSocket serverSocket; // Socket máy chủ TCP
+  private final Object lifecycleLock = new Object(); // Bảo vệ các chuyển đổi vòng đời Server
+  private final List<ClientHandler> clients = new ArrayList<>(); // Danh sách các client đang kết nối
+  private final List<Observer> observers = new ArrayList<>(); // Danh sách Observer nhận broadcast realtime
 
   /**
    * Mục đích: Khởi tạo đối tượng Server mặc định.
    * Lý do: Cho phép khởi tạo trước khi cấu hình cổng kết nối.
    * Triển khai: Constructor mặc định.
    */
+
   public Server() {}
 
   /**
-   * Mục đích: Khởi tạo Server với cổng kết nối chỉ định.
-   * Lý do: Cấu hình cổng mạng (ví dụ 8888) ngay khi khởi tạo.
-   * Triển khai: Gán giá trị vào thuộc tính port.
-   */
-  public Server(int port) {
-    this.port = port;
-  }
+    * Mục đích: Bắt đầu lắng nghe kết nối Client trên cổng được chỉ định.
+    * Lý do: Cho phép Server tiếp nhận các kết nối TCP để phục vụ hệ thống đấu giá.
+    * Triển khai: Mở ServerSocket, chuyển trạng thái sang RUNNING và xử lý từng kết nối
+    * trong vòng lặp cho đến khi Server được yêu cầu dừng hoặc xảy ra lỗi I/O.
+  */
 
-  /**
-   * Mục đích: Bắt đầu lắng nghe các kết nối từ Client trên cổng chỉ định.
-   * Lý do: Tiếp nhận các kết nối mạng để hệ thống bắt đầu phục vụ người dùng.
-   * Triển khai: Mở ServerSocket, chạy vòng lặp while(running) gọi accept() và khởi động ClientHandler.
-   */
   public void start(int port) throws IOException {
-    // 1. Gán port, set running = true, mở ServerSocket(port)
-    // 2. Lặp while(running):
-    //    - clientSocket = serverSocket.accept()
-    //    - tạo ClientHandler(clientSocket, this)
-    //    - thêm vào clients (lưu ý thread-safe với synchronized)
-    //    - khởi chạy luồng mới: new Thread(handler).start()
-    this.port = port;
-    this.running = true;
-    this.serverSocket = new ServerSocket(port);
-    while (running) {
-      try {
-        Socket clientSocket = serverSocket.accept();
-        ClientHandler handler = new ClientHandler(clientSocket, this);
-        synchronized (clients) {
-          clients.add(handler);
+    synchronized (lifecycleLock) {
+        if (status != ServerStatus.CLOSED) {
+            throw new IllegalStateException("Server chưa ở trạng thái CLOSED.");
         }
-        addObserver(handler); // Đăng ký ClientHandler làm Observer để nhận broadcast
-        new Thread(handler).start();
-      } catch (IOException e) {
-        if (!running) {
-          break;
+
+        status = ServerStatus.STARTING;
+        this.port = port;
+
+        try {
+            serverSocket = new ServerSocket(port);
+            status = ServerStatus.RUNNING;
+        } catch (IOException e) {
+            status = ServerStatus.CLOSED;
+            throw e;
         }
-      }
     }
-  }
+    // Nhả lifecycleLock trước accept() để stop() có thể đóng socket đang chờ kết nối.
+    try {
+        while (status == ServerStatus.RUNNING) {
+            try {
+                Socket clientSocket = serverSocket.accept();
+                if (status != ServerStatus.RUNNING) {
+                    clientSocket.close();
+                    break;
+                }
+
+                ClientHandler handler = new ClientHandler(clientSocket, this);
+
+                synchronized (clients) {
+                    clients.add(handler);
+                }
+
+                addObserver(handler);
+                new Thread(handler).start();
+            } catch (IOException e) {
+                if (status == ServerStatus.CLOSING) {
+                    break; // stop() đóng ServerSocket để đánh thức accept()
+                }
+
+                throw e; // lỗi bất ngờ khi Server vẫn đang chạy
+            }
+        }
+    } finally {
+        synchronized (lifecycleLock) {
+            if (serverSocket != null && !serverSocket.isClosed()) {
+                try {
+                    serverSocket.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+            status = ServerStatus.CLOSED;
+            serverSocket = null;
+        }
+    }
+}
 
   /**
-   * Mục đích: Dừng server và đóng toàn bộ socket lắng nghe.
-   * Lý do: Giải phóng tài nguyên cổng mạng khi tắt ứng dụng server.
-   * Triển khai: Gán running = false và đóng serverSocket.
+   * Mục đích: Yêu cầu Server dừng nhận kết nối mới.
+   * Lý do: Giải phóng socket lắng nghe và kết thúc vòng lặp accept() an toàn.
+   * Triển khai: Chuyển trạng thái sang CLOSING, đóng ServerSocket nếu đang mở;
+   * luồng start() sẽ hoàn tất việc chuyển trạng thái sang CLOSED.
    */
   public void stop() {
-    running = false;
-    try {
-      if (serverSocket != null && !serverSocket.isClosed()) {
-        serverSocket.close();
-      }
-    } catch (IOException e) {
-      e.printStackTrace();
+    synchronized (lifecycleLock) {
+        if (status == ServerStatus.CLOSED) {
+            return;
+        }
+
+        status = ServerStatus.CLOSING;
+
+        try {
+            if (serverSocket != null && !serverSocket.isClosed()) {
+                serverSocket.close();
+            }
+        } catch (IOException e) {
+            // Có thể log lỗi; trạng thái cuối được cập nhật khi start() thoát.
+            e.printStackTrace();
+        }
     }
   }
 
@@ -108,15 +137,12 @@ public class Server implements Subject{
   /**
    * Mục đích: Kiểm tra trạng thái hoạt động của server.
    * Lý do: Biết được server đang mở hay đã dừng.
-   * Triển khai: Trả về cờ running.
+   * Triển khai: Trả về true khi trạng thái hiện tại là RUNNING.
    */
   public boolean isRunning() {
-    return running;
+    return status == ServerStatus.RUNNING;
   }
 
-    // =========================================================================
-  // Subject (Observer Pattern) — broadcast sự kiện realtime
-  // =========================================================================
   /**
    * Mục đích: Đăng ký một Observer (ClientHandler) vào danh sách nhận broadcast.
    * Lý do: Mỗi client kết nối mới cần lắng nghe sự kiện cập nhật giá realtime.
