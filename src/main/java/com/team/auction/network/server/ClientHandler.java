@@ -1,11 +1,13 @@
 package com.team.auction.network.server;
 
 import java.io.IOException;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
 import com.team.auction.model.Auction;
+import com.team.auction.network.protocol.PlaceBidPayload;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.observer.Observer;
@@ -21,6 +23,7 @@ public class ClientHandler implements Runnable, Observer {
   private ObjectOutputStream out;
   private ObjectInputStream in;
   private volatile boolean running;
+  private static final long MAX_STREAM_BYTES = 1_048_576;
   // =========================================================================
   // - socket: Socket (Kết nối TCP tới Client)
   // - server: Server (Tham chiếu tới Server cha)
@@ -56,6 +59,26 @@ public class ClientHandler implements Runnable, Observer {
       out = new ObjectOutputStream(socket.getOutputStream());
       out.flush();
       in = new ObjectInputStream(socket.getInputStream());
+
+      // Lọc class trước khi server đọc object
+      in.setObjectInputFilter(info -> {
+        if (info.depth() > 5 || info.arrayLength() > 3) {
+          return ObjectInputFilter.Status.REJECTED;
+        }
+
+        Class<?> type = info.serialClass();
+
+        if (type == null) {
+          return ObjectInputFilter.Status.UNDECIDED;
+        }
+
+        if (type == Request.class || type == PlaceBidPayload.class || type == String.class || type == Object[].class) {
+          return ObjectInputFilter.Status.ALLOWED;
+        }
+
+        return ObjectInputFilter.Status.REJECTED;
+      });
+
 
       while (running) {
         Object obj = in.readObject();
@@ -113,21 +136,23 @@ public class ClientHandler implements Runnable, Observer {
             */
 
             Object payload = request.getPayload(); // payload là mảng [auctionId, bidderUsername, amount]
-            if (!(payload instanceof Object[]) || ((Object[]) payload).length != 3) { // kiểm tra payload có phải Object[] và đủ 3 phần tử
-              return new Response(false, "Payload PLACE_BID phải đủ 3 phần tử: [auctionId, bidderUsername, amount]");
+
+            if (!(payload instanceof PlaceBidPayload bid)) { // kiểm tra payload có đúng dạng PlaceBidPayload hay không
+              return new Response(false, "Payload PLACE_BID không đúng định dạng");
             }
 
-            Object[] args = (Object[]) payload;
-            if (!(args[0] instanceof String) || !(args[1] instanceof String) || !(args[2] instanceof Number)) { // kiểm tra kiểu dữ liệu
-              return new Response(false, "Payload PLACE_BID có kiểu dữ liệu không hợp lệ");
+            if (bid.auctionId() == null 
+                  || bid.auctionId().isBlank() 
+                  || bid.bidderUsername() == null 
+                  || bid.bidderUsername().isBlank() 
+                  || !(Double.isFinite(bid.amount()))) {
+                return new Response(false, "Thông tin đặt giá không hợp lệ");
             }
-            String auctionId = (String) args[0];
-            String bidderUsername = (String) args[1];
-            Number amount = (Number) args[2];
-            manager.placeBid(auctionId, bidderUsername, amount.doubleValue());
+
+            manager.placeBid(bid.auctionId(), bid.bidderUsername(),  bid.amount());
 
             // lấy auction vừa cập nhật để broadcast giá mới đến tất cả client
-            Auction updatedAuction = manager.getAuction(auctionId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đấu giá với ID: " + auctionId));
+            Auction updatedAuction = manager.getAuction(bid.auctionId()).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đấu giá với ID: " + bid.auctionId()));
 
             server.notifyObservers(updatedAuction); // broadcast giá mới đến tất cả client
             

@@ -1,15 +1,18 @@
 package com.team.auction;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +24,7 @@ import com.team.auction.model.Bidder;
 import com.team.auction.model.Item;
 import com.team.auction.model.Seller;
 import com.team.auction.network.client.ServerConnection;
+import com.team.auction.network.protocol.PlaceBidPayload;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
 import com.team.auction.network.server.Server;
@@ -235,14 +239,24 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
     }
 
     @Test
-    void testMalformedPlaceBidPayloadDoesNotCloseConnection() throws Exception { // Kiểm thử Payload sai dạng
+    void testMalformedPlaceBidPayloadDoesNotCloseConnection() throws Exception { // Kiểm thử Payload sai dạng nhưng không trả về lỗi
         ServerConnection connection = new ServerConnection();
         connection.connect("localhost", TEST_PORT);
         // Gửi payload sai cho PLACE_BID
 
         try {
             //-- Chuẩn bị dữ liệu --
-            Object[] malformedPayloads = {null, "not an array", new Object[0], new Object[]{"auction_id"}, new Object[]{"auction_id", "bidder", "not a number"}};
+            Object[] malformedPayloads = {
+                null,
+                "not an array",
+                new Object[0],
+                new Object[]{"auction_id"},
+                new Object[]{"auction_id", "bidder", "not a number"},
+                new PlaceBidPayload(null, "bidder", 100.0),
+                new PlaceBidPayload("auction_id", " ", 100.0),
+                new PlaceBidPayload("auction_id", "bidder", Double.NaN),
+                new PlaceBidPayload("auction_id", "bidder", Double.POSITIVE_INFINITY)
+            };
         
             for (Object payload : malformedPayloads) {
                 Response response = connection.sendRequest(new Request("PLACE_BID", payload));
@@ -257,5 +271,102 @@ void testGetAuctionsActionViaTcpSocket() throws Exception { // Kiểm thử lấ
         } finally {
             connection.disconnect();
         }    
+    }
+
+
+    
+    @Test // Test kết nối nhiều Client, đặt giá gần như đồng thời
+    void testBroadcastReachesClientViaSocket() throws Exception {
+        AuctionManager manager = AuctionManager.getInstance();
+
+        // Chuẩn bị dữ liệu
+
+        Seller seller = new Seller(
+                "seller-broadcast", "seller_broadcast", "pass", "Seller");
+        Bidder bidder = new Bidder(
+                "bidder-broadcast", "bidder_broadcast", "pass", "Bidder");
+
+        manager.registerUser(seller);
+        manager.registerUser(bidder);
+
+        Item item = new ItemFactory().createItem(
+                "ELECTRONICS",
+                "item-broadcast",
+                "Laptop",
+                "Core i7",
+                1_000_000.0);
+
+        Auction auction = new Auction(
+                "auction-broadcast",
+                item,
+                seller,
+                LocalDateTime.now().plusDays(1));
+
+        auction.setStatus(AuctionStatus.RUNNING);
+        manager.createAuction(auction);
+
+        ServerConnection first = new ServerConnection();
+        ServerConnection second = new ServerConnection();
+
+        CountDownLatch broadcasts = new CountDownLatch(2);
+        AtomicReference<Response> firstBroadcast = new AtomicReference<>();
+        AtomicReference<Response> secondBroadcast = new AtomicReference<>();
+
+        try {
+            first.connect("localhost", TEST_PORT);
+            second.connect("localhost", TEST_PORT);
+
+            first.setBroadcastHandler(response -> {
+                firstBroadcast.set(response);
+                broadcasts.countDown();
+            });
+
+            second.setBroadcastHandler(response -> {
+                secondBroadcast.set(response);
+                broadcasts.countDown();
+            });
+
+            Response bidResponse = first.sendRequest(new Request(
+                    "PLACE_BID",
+                    new PlaceBidPayload(
+                            "auction-broadcast",
+                            "bidder_broadcast",
+                            1_500_000.0
+            )));
+
+            assertTrue(bidResponse.isSuccess(), bidResponse.getMessage());
+
+            assertTrue(
+                    broadcasts.await(3, TimeUnit.SECONDS),
+                    "Cả hai client phải nhận broadcast");
+
+            assertBroadcastHasNewPrice(firstBroadcast.get());
+            assertBroadcastHasNewPrice(secondBroadcast.get());
+        } finally {
+            first.disconnect();
+            second.disconnect();
+        }
+    }
+
+    private void assertBroadcastHasNewPrice(Response response) {
+        assertNotNull(response);
+        assertEquals("BROADCAST_UPDATE", response.getMessage());
+
+        Auction updatedAuction = (Auction) response.getData();
+        assertEquals("auction-broadcast", updatedAuction.getId());
+        assertEquals(1_500_000.0, updatedAuction.getCurrentPrice());
+    }
+
+    @Test 
+    void testInputFilterRejectsUnapprovedClass() throws Exception { // Kiểm thử filter có từ chối class không hợp lệ không
+        ServerConnection connection = new ServerConnection();
+        connection.connect("localhost", TEST_PORT);
+
+        try {
+            assertThrows(IOException.class, () -> connection.sendRequest(new Request("PLACE_BID", new java.util.Date())));
+        } finally {
+            connection.disconnect();
+        }
+
     }
 }
