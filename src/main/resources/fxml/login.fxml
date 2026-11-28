@@ -12,15 +12,15 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<HBox prefHeight="550.0" prefWidth="900.0" style="-fx-background-color: #F8FAF9;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.team.auction.gui.controller.LoginController">
+<HBox prefHeight="550.0" prefWidth="900.0" style="-fx-background-color: #F8FAF9;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.team.auction.client.controller.LoginController">
 
-   <!-- CỘT BÊN TRÁI: BANNER THÔNG TIN & THƯƠNG HIỆU -->
+
    <VBox prefWidth="420.0" spacing="12.0" style="-fx-background-color: #F0FDF4;" HBox.hgrow="ALWAYS">
       <padding>
          <Insets bottom="40.0" left="40.0" right="40.0" top="40.0" />
       </padding>
       <children>
-         <!-- Logo & Thương hiệu -->
+
          <HBox alignment="CENTER_LEFT" prefHeight="0.0" prefWidth="340.0" spacing="8.0">
             <children>
                <Label text="VNA" textFill="#16a34a">
@@ -49,26 +49,26 @@
       </children>
    </VBox>
 
-   <!-- CỘT BÊN PHẢI: FORM ĐĂNG NHẬP -->
+
    <VBox alignment="CENTER" prefWidth="480.0" HBox.hgrow="ALWAYS">
       <padding>
          <Insets bottom="30.0" left="40.0" right="40.0" top="30.0" />
       </padding>
       <children>
-         <!-- Khung Card trắng bo góc chứa form -->
+
          <VBox maxWidth="380.0" spacing="16.0" style="-fx-background-color: #FFFFFF; -fx-background-radius: 16; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.06), 15, 0, 0, 4);">
             <padding>
                <Insets bottom="32.0" left="28.0" right="28.0" top="32.0" />
             </padding>
             <children>
-               <!-- Tiêu đề Form -->
+
                <Label text="Đăng nhập" textFill="#1f2937">
                   <font>
                      <Font name="System Bold" size="22.0" />
                   </font>
                </Label>
 
-               <!-- Trường nhập Username/Email -->
+
                <VBox spacing="6.0">
                   <children>
                      <Label text="Số điện thoại / Email" textFill="#4b5563">
@@ -80,7 +80,7 @@
                   </children>
                </VBox>
 
-               <!-- Trường nhập Password -->
+
                <VBox spacing="6.0">
                   <children>
                      <Label text="Mật khẩu" textFill="#4b5563">
@@ -92,10 +92,10 @@
                   </children>
                </VBox>
 
-               <!-- Nút Đăng nhập -->
+
                <Button mnemonicParsing="false" onAction="#handleLogin" prefHeight="42.0" prefWidth="Infinity" style="-fx-background-color: #65C466; -fx-background-radius: 20; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;" text="Đăng nhập" textFill="WHITE" />
 
-               <!-- Hàng liên kết Quên mật khẩu & Đăng ký -->
+
                <HBox alignment="CENTER_LEFT">
                   <children>
                      <Hyperlink style="-fx-border-color: transparent;" text="Quên mật khẩu" textFill="#6b7280" />
@@ -108,7 +108,7 @@
                   </children>
                </HBox>
 
-               <!-- Nhãn thông báo kết quả (bắt buộc cho Bài 1) -->
+
                <Label fx:id="messageLabel" alignment="CENTER" prefWidth="Infinity" text="" textFill="#dc2626">
                   <font>
                      <Font size="13.0" />

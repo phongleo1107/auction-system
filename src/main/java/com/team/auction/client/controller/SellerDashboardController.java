@@ -1,0 +1,26 @@
+package com.team.auction.client.controller;
+
+import javafx.fxml.FXML;
+
+/**
+ * Mục tiêu: Điều khiển Bảng điều khiển Người bán (seller_dashboard.fxml).
+ * Lý do: Cho phép người dùng tạo sản phẩm mới, tạo phiên đấu giá và đóng phiên của mình.
+ * Triển khai: TODO gọi CREATE_ITEM, MY_ITEMS, CREATE_AUCTION, MY_AUCTIONS, CLOSE_MY_AUCTION.
+ */
+public class SellerDashboardController {
+
+  @FXML
+  public void handleCreateItem() {
+    throw new UnsupportedOperationException("TODO: Tạo sản phẩm mới qua ClientModel");
+  }
+
+  @FXML
+  public void handleCreateAuction() {
+    throw new UnsupportedOperationException("TODO: Tạo phiên đấu giá mới qua ClientModel");
+  }
+
+  @FXML
+  public void goBack() {
+    throw new UnsupportedOperationException("TODO: Quay lại auction_list.fxml");
+  }
+}
