@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+
+<BorderPane prefHeight="640" prefWidth="1100"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.team.auction.client.controller.AdminPanelController">
+    <center>
+        <Label text="Bảng điều khiển Quản trị viên (TODO)" />
+    </center>
+</BorderPane>

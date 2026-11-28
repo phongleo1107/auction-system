@@ -1,0 +1,15 @@
+package com.team.auction.client;
+
+/**
+ * Mục tiêu: Điểm vào phụ để khởi chạy JavaFX khi đóng gói dưới dạng fat JAR.
+ * Lý do: Tránh lỗi kiểm tra module JavaFX của JVM khi chạy trực tiếp lớp Application.
+ * Triển khai: Gọi ClientApp.main(args).
+ */
+public final class Launcher {
+
+  private Launcher() {}
+
+  public static void main(String[] args) {
+    ClientApp.main(args);
+  }
+}

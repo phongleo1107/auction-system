@@ -1,221 +1,135 @@
-# TIEN_DO.md – Kế Hoạch Reverse Engineer Demo & Hoàn Thiện BTL
+# TIEN_DO – Phân Công Công Việc Theo Scope Refactor (In-Memory + JSON Socket)
+
+Ưu tiên hoàn thành độc lập trong phạm vi package/file của từng thành viên. Trước khi sửa đổi API công khai hoặc protocol liên quan đến thành viên khác, cần thống nhất hợp đồng dữ liệu trước.
 
 ---
 
-## Mục Tiêu Hiện Tại
+## 1. Nguyễn Văn Toàn – Model, Cấu hình, Bảo mật & DataSeeder
 
-File `Nhiệm vụ BTL.md` và các ảnh đính kèm là **bản demo tham chiếu đã có đủ luồng màn hình**. Nhóm không bắt đầu thiết kế sản phẩm từ trang trắng. Công việc là:
+### Công việc tổng quan
 
-1. Đọc ảnh và ghi lại mỗi vai trò cần màn hình nào, màn hình đó có thông tin/thao tác gì và đi đến đâu.
-2. Tái tạo các màn hình chính bằng JavaFX theo bản demo, nhưng lược bớt chi tiết trang trí và dữ liệu phụ để kịp tiến độ.
-3. Nối các thao tác quan trọng với Model, Service và Server hiện có; bổ sung nghiệp vụ còn thiếu.
-4. Đảm bảo luồng đấu giá thực sự chạy qua IP giữa các máy, có cập nhật giá realtime.
+Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Observer), `config/`, `security/` và `bootstrap/`. Đảm bảo tính đóng gói, kế thừa, đa hình và invariant dữ liệu dùng `BigDecimal`.
 
-**Không cần làm:** sao chép giao diện pixel-perfect, dựng biểu đồ doanh thu mở rộng trước luồng đấu giá, hoặc làm màn hình rỗng chỉ để nói rằng đã có đủ trang. Màn hình giữ lại phải thể hiện đúng luồng và dữ liệu của bản demo; nghiệp vụ chưa nối phải được đánh dấu rõ.
+### Output rõ ràng
 
-### Bản Đồ Hiện Trạng Code
+- Bộ `model/entity/`, `model/enums/`, `model/exception/`, `model/factory/`, `model/observer/` hoàn chỉnh, loại bỏ `factory/ItemFactory` bị trùng.
+- `AppConfig` quản lý port và thông số Anti-Sniping tập trung.
+- `PasswordEncoder` hash + verify mật khẩu bằng SHA-256 + salt.
+- `DataSeeder` tự động nạp tài khoản mẫu (`admin`/`admin123`, user mẫu), item và phiên đấu giá khi Server khởi động.
 
-| Khu vực | Hiện đã có | Còn thiếu so với demo |
-|---|---|---|
-| GUI | `login.fxml`, `auction_list.fxml`, `LoginController`, `AuctionListController` | Đăng ký, layout theo vai trò, hồ sơ, chi tiết/phòng đấu giá, giỏ hàng/lịch sử, màn Seller/Admin. Login và danh sách hiện chưa dùng dữ liệu Server. |
-| Model | User theo vai trò, Item theo loại, Auction, BidTransaction | Một số thông tin hồ sơ/trạng thái theo ảnh; kiểm soát đầy đủ các chuyển trạng thái; API đọc lịch sử bid cho UI. |
-| Service | AuctionManager quản lý User/Auction và đặt bid | Luồng xác thực/đăng ký đầy đủ; nghiệp vụ tạo sản phẩm/phiên, duyệt, giỏ hàng và các quy tắc còn thiếu. |
-| Network | Socket, Request/Response, Server, ClientHandler; có các action cơ bản | Server truy cập được qua IP LAN, kiểm soát danh tính trong phiên, broadcast an toàn, test nhiều client và nối GUI. |
-| Lưu trữ | FileDAO đọc/ghi snapshot độc lập | Nối lưu/khôi phục vào vòng đời Server nếu kịp và không làm lệch dữ liệu. |
+### Công việc rõ ràng (Task list)
 
----
+- [ ] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
+- [ ] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
+- [ ] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
+- [ ] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
+- [ ] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
+- [ ] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
+- [ ] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`.
+- [ ] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
+- [ ] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
+- [ ] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
 
-## Phạm Vi Một Tuần
+### Trọng tâm vấn đáp
 
-### P0 – Luồng demo bắt buộc
-
-**Đăng nhập → danh sách phiên → chi tiết/phòng đấu giá → đặt giá → Server cập nhật → broadcast → các Client và biểu đồ giá đổi theo.** Server phải cho các máy trong cùng mạng LAN kết nối qua IP. Đăng nhập và đặt giá cần xác thực ở Server, không chỉ kiểm tra trên giao diện.
-
-### P1 – Tái tạo giao diện theo ảnh tham chiếu
-
-- Login/Register.
-- Bidder: thông tin tài khoản, danh sách đấu giá, chi tiết/phòng đấu giá, lịch sử đấu giá, giỏ hàng.
-- Seller: thông tin tài khoản, danh sách sản phẩm, tạo yêu cầu đăng sản phẩm, lịch sử giao dịch và trang nhận tiền.
-- Admin: duyệt người dùng, duyệt sản phẩm/thiết lập phiên, quản lý đấu giá, duyệt thanh toán.
-
-Ưu tiên cấu trúc trang, thành phần và luồng điều hướng giống demo ở mức đơn giản. Có thể dùng bảng/list/form cơ bản, không cần hiệu ứng, ảnh tải lên nhiều file, bộ lọc nâng cao hay biểu đồ doanh thu trong tuần đầu. Các thao tác có UI nhưng chưa có nghiệp vụ phải ghi “chưa tích hợp”, không giả lập kết quả thành công.
-
-### P2 – Chỉ làm sau P0
-
-Gia hạn phiên 1 phút nếu có bid trong 30 giây cuối; quy tắc định dạng email/điện thoại/mật khẩu; trạng thái chờ Admin duyệt tài khoản. Nếu còn thời gian mới làm nghiệp vụ tạo/duyệt sản phẩm và lịch sử đơn giản.
-
-### Để Sau Tuần Này
-
-Thanh toán tiền thật, tích hợp ngân hàng/QR, hoàn tiền, rút tiền thực, phí/đối soát doanh thu, xác minh email/SMS và tự động đấu giá. Có thể giữ màn hình theo mẫu demo, nhưng chưa làm hành động giả nếu backend chưa hỗ trợ.
+- Quan hệ kế thừa giữa `Entity`, `User`, `Item` và cách áp dụng Factory Method, Observer Pattern.
+- Vì sao dùng `BigDecimal` cho tiền tệ và cách `User.tryReserve` + `Auction.placeBid` giữ invariant dữ liệu.
+- Cơ chế hash + salt trong `PasswordEncoder` và vai trò của `DataSeeder` khi dùng lưu trữ In-Memory.
 
 ---
 
-## Bảng Tổng Quan Phân Công
+## 2. Lê Hải Phong – Lưu trữ In-Memory, Nghiệp vụ, Tài liệu & Kiểm thử
 
-| Thành viên | Mảng phụ trách | Phạm vi file chính | Kết quả trong tuần | Trạng thái |
-| :--- | :--- | :--- | :--- | :---: |
-| **Lê Hải Phong** | Service, nghiệp vụ, SkeletonTest | `service/`, `exception/`, `SkeletonTest.java` | Bổ sung nghiệp vụ User/Auction còn thiếu và test; phối hợp Toàn về dữ liệu Model; không dành tuần để mở rộng Serialization | 🔴 Chưa bắt đầu |
-| **Nguyễn Văn Toàn** | Model, Factory | `model/`, `factory/` | Chốt dữ liệu và quy tắc cho User/Auction/BidTransaction; bảo đảm giá, người dẫn đầu, lịch sử bid và trạng thái luôn khớp; thêm gia hạn phiên nếu kịp | 🔴 Chưa bắt đầu |
-| **Vũ Hoàng Anh** | Server, Network, NetworkTest | `network/`, `observer/`, `NetworkTest.java` | Chạy Server qua IP LAN; xác thực request; broadcast bid; bảo đảm nhiều Client và kiểm thử Network | 🔴 Chưa bắt đầu |
-| **Nguyễn Đình Tú** | Reverse engineer giao diện & JavaFX | `gui/`, `resources/fxml/` | Lập danh mục màn hình từ ảnh demo; tái tạo bản JavaFX giản lược theo các vai trò; ưu tiên màn hình P0 và điểm nối để tích hợp | 🔴 Chưa bắt đầu |
+### Công việc tổng quan
 
-*Trạng thái: 🟢 Hoàn thành · 🟡 Đang làm · 🔴 Chưa bắt đầu/bị tắc*
+Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và hoàn thiện tầng `service/` + `controller/` server-side, phụ trách kiểm thử (JUnit 5 + Mockito) và tài liệu dự án (`docs/`, `README.md`).
 
----
+### Output rõ ràng
 
-## Nhiệm Vụ Chi Tiết Theo Thành Viên
+- Hệ thống DAO Interface + `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
+- 4 Service (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`) và 4 Controller (`UserController`, `AuctionController`, `BidController`, `AdminController`) hoạt động đầy đủ, không còn `TODO`.
+- Bộ test JUnit 5 + Mockito bao phủ nghiệp vụ, đặt giá đồng thời, Auto-Bid, Anti-Sniping và quyền Admin.
+- Hoàn thiện `README.md` và tài liệu kiến trúc/API trong `docs/`.
 
-### 1. Lê Hải Phong (Service & SkeletonTest)
+### Công việc rõ ràng (Task list)
 
-* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/service/`, `exception/`, `src/test/java/com/team/auction/SkeletonTest.java`.
-* **Công việc cụ thể:**
-  - [ ] Đọc nghiệp vụ trong tài liệu và thống nhất với Tú các thao tác trên màn Login/Register, danh sách và phòng đấu giá cần gọi Service.
-  - [ ] Hoàn thiện đăng ký và đăng nhập: tài khoản không tồn tại/trùng, mật khẩu sai, lỗi đầu vào; thống nhất dữ liệu tối thiểu cần lưu với Toàn.
-  - [ ] Hoàn thiện các thao tác cốt lõi cho danh sách phiên và đặt giá: Auction/User không tồn tại, caller không phải Bidder, giá không hợp lệ, phiên chưa mở/đã đóng.
-  - [ ] Xác định phần nghiệp vụ cần có để luồng P0 chạy qua GUI và Server; không triển khai thanh toán giả hoặc mở rộng Serialization ngoài nhu cầu lưu/đọc tối thiểu.
-  - [ ] Viết/bổ sung SkeletonTest cho đăng ký, đăng nhập, quyền Bidder, đặt giá hợp lệ/sai và đặt giá đồng thời.
-  - [ ] Khi test phát hiện lỗi Model, tạo ca tái hiện và gửi Toàn sửa trong `model/`; không tự sửa file ngoài phạm vi.
+- [ ] Tạo các interface DAO (`UserDao`, `ItemDao`, `AuctionDao`, `BidTransactionDao`, `AutoBidDao`) và implementation `InMemory*Dao` dùng `ConcurrentHashMap`.
+- [ ] Xây dựng `UserManager`: đăng ký (kiểm tra email, mật khẩu >= 6 ký tự, trùng username/email), đăng nhập qua `PasswordEncoder`, đổi mật khẩu, nạp tiền, khóa/mở khóa tài khoản (Admin).
+- [ ] Xây dựng `ItemManager`: tạo sản phẩm qua `ItemFactory`, lấy danh sách sản phẩm theo Seller.
+- [ ] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
+- [ ] Xây dựng `BidManager`: đặt giá thủ công, xử lý Auto-Bid (tự nâng giá theo mức tối đa), Anti-Sniping (gia hạn phiên ở giây cuối), hoàn tiền người bị vượt giá và phát sự kiện tới `AuctionObserver`.
+- [ ] Tạo lớp adapter `controller/` (`UserController`, `AuctionController`, `BidController`, `AdminController`) chuyển `Request` → gọi `service/` → trả `Response`.
+- [ ] Bổ sung `org.mockito:mockito-core` vào `pom.xml`; viết unit test cho `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và kịch bản nhiều luồng đặt giá đồng thời.
+- [ ] Chạy `mvn -B test`, đảm bảo toàn bộ test xanh và không còn test `TODO`.
+- [ ] Cập nhật `README.md` (mô tả, công nghệ, hướng dẫn chạy Server/Client, danh sách chức năng) và tài liệu trong `docs/` (sơ đồ package, API protocol).
 
-* **Trọng tâm khi vấn đáp:** Service điều phối nghiệp vụ thế nào, xác thực và phân quyền ở đâu, đặt giá đồng thời được bảo vệ ra sao.
+### Trọng tâm vấn đáp
 
-### 2. Nguyễn Văn Toàn (Model & Factory)
-
-* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/model/`, `factory/`.
-* **Công việc cụ thể:**
-  - [ ] Đối chiếu thông tin trên ảnh demo với class hiện có; chốt trường dữ liệu thật sự cần cho User, Item, Auction và BidTransaction.
-  - [ ] Bảo đảm sau một bid hợp lệ, giá hiện tại, người đang dẫn đầu, lịch sử đặt giá và trạng thái phiên cùng phản ánh một kết quả.
-  - [ ] Rà các setter/trạng thái có thể làm thông tin phiên bị mâu thuẫn; thống nhất thay đổi chữ ký API với Phong trước khi sửa.
-  - [ ] Cung cấp cách lấy lịch sử bid để Tú vẽ Bar Chart và Anh broadcast trạng thái Auction mới.
-  - [ ] Nếu P0 đã chạy ổn, bổ sung quy tắc: bid trong 30 giây cuối thì thời gian kết thúc tăng thêm 1 phút.
-  - [ ] Phối hợp Phong xử lý lỗi Model tìm được qua SkeletonTest; Phong sở hữu test, Toàn sở hữu Model.
-
-* **Trọng tâm khi vấn đáp:** Dữ liệu của User/Auction, quy tắc một bid hợp lệ cập nhật những gì và vì sao các thông tin đó phải khớp nhau.
-
-### 3. Vũ Hoàng Anh (Server, Network & NetworkTest)
-
-* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/network/`, `observer/`, `src/test/java/com/team/auction/NetworkTest.java`.
-* **Công việc cụ thể:**
-  - [ ] Cho phép cấu hình IP bind/cổng Server và viết cách chạy để Client ở máy khác trong LAN kết nối được.
-  - [ ] Thống nhất với Phong cách Client nhận biết User đã đăng nhập; không tin username gửi lại trong từng request nếu chưa xác thực.
-  - [ ] Hoàn thiện Request/Response cho các thao tác P0: `LOGIN`, `GET_AUCTIONS`, `PLACE_BID`; thống nhất hợp đồng dữ liệu với Tú trước khi tích hợp.
-  - [ ] Chỉ broadcast sau khi bid thành công; gửi Auction đã cập nhật đến các Client đang theo dõi.
-  - [ ] Bảo vệ ghi ObjectStream khi response và broadcast đến đồng thời; đóng Socket/Stream khi Client rời đi.
-  - [ ] Bổ sung NetworkTest gồm nhiều Client, bid thành công/thất bại, nhận broadcast và ngắt kết nối.
-  - [ ] Nếu có lỗi Service/Model, cung cấp request/test tái hiện và phối hợp owner; không tự sửa file ngoài Network.
-
-* **Trọng tâm khi vấn đáp:** Server bind IP/cổng, mỗi kết nối được xử lý ra sao, xác thực request, và cập nhật realtime cho Client.
-
-### 4. Nguyễn Đình Tú (Reverse Engineer Demo & JavaFX)
-
-* **Phạm vi mã nguồn:** `src/main/java/com/team/auction/gui/`, `src/main/resources/fxml/`.
-* **Công việc cụ thể:**
-  - [ ] **Bước 1 – Lập sơ đồ màn hình từ ảnh:** ghi tên màn, vai trò, thông tin cần hiển thị, nút/thao tác và màn tiếp theo. Dùng ảnh trong `Nhiệm vụ BTL.md` làm đặc tả; không tự thêm luồng ngoài tài liệu.
-  - [ ] **Bước 2 – Giản lược giao diện:** giữ bố cục chung (menu vai trò, vùng nội dung, bảng/form/card), màu sắc và nhãn chính; lược hiệu ứng, lọc nâng cao, upload nhiều ảnh và số liệu phụ.
-  - [ ] **Bước 3 – Tái sử dụng màn hình đang có:** sửa Login và Auction List hiện tại thay vì tạo bản trùng; thêm FXML/controller cho các màn cần thiết theo thứ tự P0 rồi P1.
-  - [ ] Làm trước Login → danh sách đấu giá → chi tiết → phòng đấu giá, có chỗ thể hiện giá hiện tại, bước giá, thời gian, lịch sử và nút đặt giá.
-  - [ ] Thêm JavaFX Bar Chart tại phòng đấu giá; hiển thị các mức giá từ lịch sử bid và cập nhật khi có broadcast.
-  - [ ] Tiếp tục với form đăng ký, hồ sơ Bidder, giỏ hàng/lịch sử; sau đó dựng màn Seller/Admin theo ảnh dưới dạng phiên bản đơn giản.
-  - [ ] Khi backend chưa hỗ trợ thao tác (duyệt, thanh toán, rút tiền), chỉ dựng UI/trạng thái chờ; không tự tạo kết quả thành công.
-  - [ ] Chốt controller method và dữ liệu cần với Anh/Phong; không sửa Service/Network/Model. Đảm bảo callback bất đồng bộ cập nhật UI trên JavaFX Application Thread.
-
-* **Trọng tâm khi vấn đáp:** Cách đọc ảnh thành luồng màn hình, vì sao giản lược phần nào, FXML/controller, và cách hiển thị dữ liệu realtime.
+- Thiết kế phân tầng `Controller → Service → DAO` và lợi ích của `InMemory*Dao` khi cần nâng cấp lên DB thật.
+- Cách xử lý đồng thời (thread-safety, tránh lost update/deadlock) khi nhiều người đặt giá hoặc Auto-Bid kích hoạt cùng lúc.
+- Cách hoạt động của vòng đời phiên tự động (State Machine) và quy tắc Anti-Sniping.
 
 ---
 
-## Danh Mục Màn Hình Theo Bản Demo
+## 3. Vũ Hoàng Anh – Network Protocol, Server Routing & Broadcast Realtime
 
-| Vai trò | Màn hình tham chiếu | Mức ưu tiên tuần này | Dữ liệu/thao tác chính |
-|---|---|---:|---|
-| Chung | Đăng nhập, đăng ký | P0 | Xác thực; chọn vai trò Bidder/Seller khi đăng ký; báo lỗi rõ ràng |
-| Bidder | Thông tin tài khoản | P1 | Tên, email, điện thoại, địa chỉ, trạng thái xác minh |
-| Bidder | Danh sách đấu giá, chi tiết, phòng đấu giá | P0 | Sản phẩm, giá, lịch, bước giá; đặt giá; lịch sử giá/Bar Chart; broadcast realtime |
-| Bidder | Giỏ hàng, lịch sử đấu giá | P1 | Phiên thắng/chưa thanh toán, đã thanh toán; các bid trước đây |
-| Seller | Thông tin, danh sách sản phẩm, tạo sản phẩm | P1 | Form sản phẩm, danh sách và trạng thái duyệt |
-| Seller | Lịch sử giao dịch, thanh toán/nhận tiền | P2 | Doanh thu và khoản chờ; tuần này dựng giao diện, chưa làm chuyển tiền thật |
-| Admin | Quản lý người dùng, duyệt sản phẩm/tạo phiên | P1 | Danh sách chờ duyệt, xem thông tin, duyệt/từ chối và lý do |
-| Admin | Quản lý đấu giá, duyệt thanh toán/rút tiền/hoàn tiền | P2 | Bảng yêu cầu và trạng thái; chỉ xử lý nghiệp vụ nếu P0 đã xong |
-| Mở rộng | Báo cáo doanh thu, tự động đấu giá | Sau | Không làm trong lát cắt một tuần |
+### Công việc tổng quan
 
----
+Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây dựng bộ định tuyến `RequestRouter` + phân quyền `AuthLevel` trên Server, quản lý `Session` và đẩy thông báo realtime qua `AuctionEventManager`.
 
-## Quy Tắc Phối Hợp
+### Output rõ ràng
 
-- Một file có một owner: Phong sở hữu Service/Exception/SkeletonTest; Toàn sở hữu Model/Factory; Anh sở hữu Network/Observer/NetworkTest; Tú sở hữu GUI/FXML.
-- Đọc mọi file để hiểu phụ thuộc được phép; chỉ sửa file thuộc owner. Khi cần đổi chéo, gửi yêu cầu cụ thể gồm dữ liệu/API cần, lý do và owner sửa.
-- Chốt trước hợp đồng P0: `LOGIN [username,password]`, `GET_AUCTIONS`, `PLACE_BID [auctionId,bidderUsername,amount]`; response là `Response`, broadcast dùng `BROADCAST_UPDATE` mang Auction mới. Định dạng đăng ký/session phải chốt với owner trước khi code.
-- Giữ thiết kế đơn giản trong Java 17/JavaFX và dependency đã có trong `pom.xml`.
-- Docstrings mới hoặc sửa theo `AGENT.md`: Javadoc tiếng Việt gồm **Mục đích – Lý do – Triển khai**; không thêm comment thừa.
+- `pom.xml` tích hợp `com.google.code.gson:gson`; `protocol/` (`ActionType`, `Request`, `Response`, `ResponseStatus`) chuẩn hóa.
+- `ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/` (`CommandHandler`, `AuthLevel`) chạy ổn định, hỗ trợ nhiều Client qua LAN.
+- `AuctionEventManager` phát broadcast realtime (`BID_PLACED`, `AUCTION_EXTENDED`, `AUCTION_CLOSED`) tới các Client đang theo dõi.
+- `NetworkTest` kiểm chứng kết nối, xác thực, phân quyền, broadcast và ngắt kết nối an toàn.
 
----
+### Công việc rõ ràng (Task list)
 
-## Mốc Công Việc 7 Ngày
+- [ ] Thêm `com.google.code.gson:gson` vào `pom.xml` và tạo `util/JsonHelper.java` cấu hình `Gson` (hỗ trợ `LocalDateTime`, `BigDecimal`).
+- [ ] Chuẩn hóa `protocol/`: `ActionType`, `ResponseStatus`, `Request`, `Response` dạng JSON (1 dòng JSON = 1 message trên TCP Socket).
+- [ ] Tạo `server/Session.java` lưu trạng thái đăng nhập (`userId`, `username`, `role`) gắn liền với từng `ClientHandler`; không tin `username` gửi kèm ở payload đặt giá.
+- [ ] Tạo `server/command/AuthLevel.java` (`PUBLIC`, `USER`, `ADMIN`), `CommandHandler.java` và `server/RequestRouter.java` map `ActionType` → handler kèm kiểm tra quyền.
+- [ ] Cập nhật `ClientHandler.java` đọc/ghi JSON theo dòng (`BufferedReader`/`PrintWriter`), đồng bộ hóa `send(...)` và dọn dẹp observer/session khi Client ngắt kết nối.
+- [ ] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
+- [ ] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
+- [ ] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
 
-### Ngày 1 – Reverse engineer và chốt phạm vi
+### Trọng tâm vấn đáp
 
-- [ ] Tú lập danh mục màn hình/điều hướng từ ảnh; nhóm xác nhận bản giản lược nào cần cho demo.
-- [ ] Cả nhóm chốt P0/P1/P2, không xếp nghiệp vụ chuyển tiền vào P0.
-- [ ] Phong/Toàn chốt trường dữ liệu và API Service–Model cần cho P0.
-- [ ] Anh chốt cấu hình IP/cổng và hợp đồng Network; Tú chốt giao diện tích hợp.
-
-### Ngày 2 – Nền móng GUI và Server
-
-- [ ] Tú chỉnh Login hiện tại và tạo sơ đồ điều hướng sau login; không dựng lại từ số 0.
-- [ ] Anh khởi động Server qua cấu hình IP/cổng; thử kết nối từ Client khác.
-- [ ] Phong hoàn thiện nghiệp vụ đăng nhập/đăng ký ở Service; Toàn chốt User/Auction fields.
-
-### Ngày 3 – Danh sách và chi tiết đấu giá
-
-- [ ] Tú giản lược giao diện danh sách/chi tiết theo ảnh demo và dùng FXML/controller hiện tại làm nền.
-- [ ] Phong hoàn thiện lấy danh sách phiên và test nghiệp vụ tương ứng.
-- [ ] Anh đưa `GET_AUCTIONS` qua Socket; Toàn đảm bảo Model đủ dữ liệu hiển thị.
-
-### Ngày 4 – Phòng đấu giá và biểu đồ
-
-- [ ] Tú làm phòng đấu giá, form đặt giá, lịch sử hiển thị và Bar Chart.
-- [ ] Toàn hoàn thiện lịch sử bid, cập nhật người dẫn đầu và trạng thái sau bid.
-- [ ] Phong kiểm tra quy tắc bid và bổ sung SkeletonTest.
-- [ ] Anh xử lý `PLACE_BID`, response lỗi/thành công và broadcast nhiều Client.
-
-### Ngày 5 – Tích hợp P0 và giao diện vai trò
-
-- [ ] Chạy luồng Login → danh sách → phòng → bid → broadcast với GUI và ít nhất hai Client.
-- [ ] Tú thêm các màn P1 theo ảnh: đăng ký, hồ sơ, giỏ hàng/lịch sử, Seller, Admin; đơn giản hóa thành form/bảng/card.
-- [ ] Phong/Toàn/Anh sửa lỗi qua đúng owner; không tạo thao tác backend giả cho màn hình mới.
-
-### Ngày 6 – Nghiệp vụ phụ và hồi quy
-
-- [ ] Nếu P0 ổn: làm gia hạn cuối phiên và/hoặc duyệt sản phẩm/tài khoản tối thiểu theo thời gian còn lại.
-- [ ] Hoàn thiện NetworkTest nhiều Client và SkeletonTest nghiệp vụ.
-- [ ] Tích hợp lưu/khôi phục tối thiểu nếu không ảnh hưởng bid/network; nếu chưa an toàn, ghi rõ chưa xong.
-- [ ] Kiểm tra FXML, callback JavaFX thread và kết nối qua IP LAN.
-
-### Ngày 7 – Đóng gói demo
-
-- [ ] Chạy lại luồng demo từ trạng thái sạch, không dùng danh sách đấu giá hard-code làm kết quả thật.
-- [ ] Viết lệnh chạy Server/Client và IP/cổng cần cấu hình.
-- [ ] Chốt danh sách màn hình đã dựng, nghiệp vụ đã chạy thật và giới hạn còn lại.
-- [ ] Mỗi thành viên chuẩn bị giải thích phần mình làm và luồng kết nối giữa các phần.
+- Vì sao chuyển từ `ObjectInputStream`/`ObjectOutputStream` sang JSON (`Gson`) qua TCP Socket.
+- Luồng xử lý một request từ `ClientHandler` → `RequestRouter` (check `Session` & `AuthLevel`) → `Controller` → `Service` → `Response`.
+- Cơ chế `AuctionEventManager` broadcast sự kiện realtime mà không gây nghẽn hay xung đột ghi Socket.
 
 ---
 
-## Tiêu Chí Hoàn Thành
+## 4. Nguyễn Đình Tú – Giao diện (FXML + CSS), Client JavaFX & Video Demo
 
-- [ ] Bản demo tham chiếu đã được chuyển thành danh sách màn hình, luồng điều hướng và phần nào được giản lược.
-- [ ] Các màn hình P0 tái tạo theo bố cục/nội dung chính của ảnh, không chỉ là placeholder.
-- [ ] Server chạy qua IP LAN; ít nhất hai Client kết nối.
-- [ ] Đăng nhập, tải danh sách, đặt giá, kiểm tra bid sai và broadcast chạy end-to-end.
-- [ ] Giá, người dẫn đầu, lịch sử bid và Bar Chart thể hiện cùng trạng thái mới.
-- [ ] Có test nghiệp vụ và Network cho các luồng lõi; xác nhận kết quả hồi quy.
-- [ ] Các màn P1 có trạng thái đúng; thao tác backend chưa có được ghi rõ chưa tích hợp.
-- [ ] Có hướng dẫn chạy và kịch bản demo; không đánh dấu hoàn thành chỉ vì FXML/class đã tồn tại.
+### Công việc tổng quan
 
----
+Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây dựng tầng `client/` (`ClientModel`, `ServerConnection`, các Controller) kết nối thật với Server JSON, hoàn thiện biểu đồ giá realtime và quay video demo.
 
-## Trọng Tâm Vấn Đáp Chung
+### Output rõ ràng
 
-- Giải thích cách nhóm đọc bản demo thành màn hình, dữ liệu và luồng thao tác.
-- Phân biệt phần giao diện giản lược với phần nghiệp vụ đã thực sự nối backend.
-- Trình bày luồng **JavaFX → ServerConnection → Socket → ClientHandler → AuctionManager → Auction → Response/Broadcast**.
-- Giải thích cách một bid hợp lệ cập nhật giá, người dẫn đầu và lịch sử; cách ngăn đặt giá đồng thời ghi đè lẫn nhau.
-- Trình bày Server chạy qua IP LAN, Observer broadcast và cách JavaFX cập nhật biểu đồ.
-- Nêu rõ các phần thanh toán/duyệt nào mới là giao diện và phần nào đã có xử lý thật.
+- Bộ giao diện đầy đủ: `login.fxml`, `register.fxml`, `profile.fxml`, `auction_list.fxml`, `bidding.fxml`, `seller_dashboard.fxml`, `admin_panel.fxml` và `css/style.css`.
+- `ServerConnection` + `ClientModel` giao tiếp JSON bất đồng bộ, cập nhật UI an toàn trên JavaFX Application Thread.
+- Phòng đấu giá có đếm ngược, đặt giá thủ công, Auto-Bid, lịch sử bid và **Line Chart** biến động giá realtime.
+- Video demo đầy đủ luồng Normal User (Bidder/Seller), Admin và kết nối nhiều Client cùng lúc.
+
+### Công việc rõ ràng (Task list)
+
+- [ ] Xây dựng `client/network/ServerConnection.java` (1 reader thread đọc JSON từ Socket, `send()` đồng bộ) và `client/model/ClientModel.java` (cache user/auctions, đồng bộ response & đăng ký push handler).
+- [ ] Tạo `css/style.css` và các tiện ích `PasswordToggle`, `MoneyInputFormatter` (format số dư/giá theo dấu phẩy).
+- [ ] Hoàn thiện `LoginController` (`login.fxml`) và `RegisterController` (`register.fxml`): validate định dạng email, mật khẩu >= 6 ký tự, số dư > 0 và gọi `LOGIN`/`REGISTER` tới Server.
+- [ ] Tạo `ProfileController` (`profile.fxml`): hiển thị họ tên, username, vai trò, email, số dư, doanh thu và chức năng đổi mật khẩu / nạp tiền.
+- [ ] Nâng cấp `AuctionListController` (`auction_list.fxml`): bỏ dữ liệu hard-code, hiển thị danh sách phiên thật từ Server, bộ lọc theo trạng thái & loại sản phẩm, tìm kiếm theo tên/ID, nút `Tạo phiên`, `Refresh` và nút `Quản trị` (chỉ hiện với `ADMIN`).
+- [ ] Tạo `BiddingController` (`bidding.fxml`): hiển thị thông tin phiên, đếm ngược thời gian, đặt giá thủ công, cài Auto-Bid, thông báo thắng phiên, bảng lịch sử bid và `LineChart` cập nhật realtime khi nhận push từ Server.
+- [ ] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
+- [ ] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
+- [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
+
+### Trọng tâm vấn đáp
+
+- Kiến trúc tầng Client (`FXML/Controller ↔ ClientModel ↔ ServerConnection`) và lý do không gọi Socket trực tiếp trên JavaFX Application Thread.
+- Cách nhận sự kiện push realtime từ Server để cập nhật giá, đếm ngược và `LineChart` ngay lập tức.
+- Cách phân quyền hiển thị giao diện giữa Normal User (Bidder/Seller) và Admin.
