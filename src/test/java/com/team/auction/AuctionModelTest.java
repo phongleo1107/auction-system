@@ -6,7 +6,7 @@ import com.team.auction.model.Auction;
 import com.team.auction.model.AuctionStatus;
 import com.team.auction.model.Bidder;
 import com.team.auction.model.Item;
-import com.team.auction.model.ItemFactory;
+import com.team.auction.factory.ItemFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ class AuctionModelTest {
     @BeforeEach
     void setUp() {
         // LƯU Ý: Điều chỉnh lại constructor của Bidder và Auction nếu tham số trong repo của nhóm khác thứ tự
-        item = ItemFactory.createItem("ART", "ITEM-01", "Tranh Son Dau", "Mo ta", 100.0);
+        item = new ItemFactory().createItem("ART", "ITEM-01", "Tranh Son Dau", "Mo ta", 100.0);
         bidder1 = new Bidder("BIDDER-01", "toan1", "123456");
         bidder2 = new Bidder("BIDDER-02", "toan2", "123456");
         auction = new Auction("AUC-01", item);
@@ -74,11 +74,13 @@ class AuctionModelTest {
         assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, 0.0));   // Bằng 0
         assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, -50.0)); // Giá âm
         assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, Double.NaN));
+        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, Double.POSITIVE_INFINITY));
 
         // Đảm bảo dữ liệu cũ không bị thay đổi sau các lượt đặt giá lỗi
         assertEquals(150.0, auction.getCurrentPrice(), 0.001);
         assertEquals(bidder1, unwrapWinner(auction));
         assertEquals(1, auction.getBidHistory().size());
+        assertThrows(UnsupportedOperationException.class, () -> auction.getBidHistory().clear());
     }
 
     // 3. Test phiên đã đóng / chưa chạy (OPEN, FINISHED, PAID, CANCELED)

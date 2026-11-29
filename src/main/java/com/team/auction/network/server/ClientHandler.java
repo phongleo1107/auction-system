@@ -6,11 +6,18 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.net.SocketException;
-import java.util.Observable;
-import java.util.Observer;
+import java.util.Locale;
+import java.util.Objects;
 
+import com.team.auction.exception.AuctionClosedException;
+import com.team.auction.exception.AuthenticationException;
+import com.team.auction.exception.InvalidBidException;
+import com.team.auction.exception.UserNotFoundException;
+import com.team.auction.model.User;
 import com.team.auction.network.protocol.Request;
 import com.team.auction.network.protocol.Response;
+import com.team.auction.observer.Observer;
+import com.team.auction.service.AuctionManager;
 
 public class ClientHandler implements Runnable, Observer {
     private final Socket socket;
@@ -19,89 +26,119 @@ public class ClientHandler implements Runnable, Observer {
     private ObjectInputStream in;
     private volatile boolean running;
 
-  /**
-   * Mục đích: Khởi tạo ClientHandler với socket kết nối và đối tượng Server cha.
-   * Lý do: Lưu giữ thông tin socket để khởi tạo luồng I/O và liên kết với Server.
-   * Triển khai: Gán socket và server vào thuộc tính thành viên.
-   */
-  public ClientHandler(Socket socket, Server server) {
-    this.socket = socket;
-    this.server = server;
-    //update CLientHandler de dong goi su kien thanh Response(true, "BROADCAST_UPDATE", event) va gui ve client qua sendResponse()
-    //bỏ khởi tạo in/out ở đây, sẽ khởi tạo trong run() để tránh lỗi khi socket chưa sẵn sàng
-  }
+    /**
+     * Khởi tạo handler cho một kết nối client.
+     */
+    public ClientHandler(Socket socket, Server server) {
+        this.socket = socket;
+        this.server = server;
+    }
 
+    @Override
+    public void run() {
         try {
-            this.out = new ObjectOutputStream(socket.getOutputStream());
-            this.out.flush();
-            this.in = new ObjectInputStream(socket.getInputStream());
+            out = new ObjectOutputStream(socket.getOutputStream());
+            out.flush();
+            in = new ObjectInputStream(socket.getInputStream());
+            running = true;
+
+            while (running) {
+                Object message;
+                try {
+                    message = in.readObject();
+                } catch (EOFException | SocketException e) {
+                    break;
+                }
+
+                if (!(message instanceof Request request)) {
+                    sendMessage(new Response(false, "Gói tin không đúng định dạng Request"));
+                    continue;
+                }
+                sendMessage(handleRequest(request));
+            }
         } catch (IOException e) {
-            this.running = false;
-            System.err.println("Lỗi khởi tạo luồng I/O trong ClientHandler: " + e.getMessage());
+            System.err.println("Lỗi I/O của ClientHandler: " + e.getMessage());
+        } catch (ClassNotFoundException e) {
+            System.err.println("Không đọc được kiểu dữ liệu từ client: " + e.getMessage());
+        } finally {
+            close();
+            if (server != null) {
+                server.removeClient(this);
+            }
         }
     }
-  }
 
-  /**
-   * Mục đích: Điều phối xử lý nghiệp vụ theo loại Request từ client.
-   * Lý do: Tách nhỏ các nhánh hành động (LOGIN, REGISTER, GET_AUCTIONS, PLACE_BID).
-   * Triển khai: Dùng switch-case trên request.getAction() và gọi sang AuctionManager.
-   */
-  protected Response handleRequest(Request request) {
-    // Dựa vào request.getAction() để xử lý (ví dụ "PING", "LOGIN", "PLACE_BID"...)
-    AuctionManager manager = AuctionManager.getInstance();
-    String action = request.getAction();
-    try {
-      switch (action) {
-        case "PING" -> {
-            return new Response(true, "PONG");
-            }
-        
-        case "LOGIN" -> {
-            Object[] creds = (Object[]) request.getPayload();
-            String username = (String) creds[0];
-            String password = (String) creds[1];
-            var user = manager.findUserByUsername(username);
-            if (user.isPresent() && user.get().getPassword().equals(password)) {
-                return new Response(true, "Đăng nhập thành công ", user.get());
-            } else {
-                return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
-            } }
+    /**
+     * Điều phối request hợp lệ tới nghiệp vụ tương ứng.
+     */
+    protected Response handleRequest(Request request) {
+        if (request == null || request.getAction() == null || request.getAction().isBlank()) {
+            return new Response(false, "Hành động không được để trống");
+        }
 
-        case "GET_AUCTIONS" -> {
-            return new Response(true, "OK", manager.getAllAuctions());
-            }
+        String action = request.getAction().trim().toUpperCase(Locale.ROOT);
+        AuctionManager manager = AuctionManager.getInstance();
+        switch (action) {
+            case "PING":
+                return new Response(true, "PONG");
+            case "LOGIN":
+                return handleLogin(request.getPayload(), manager);
+            case "GET_AUCTIONS":
+                return new Response(true, "OK", manager.getAllAuctions());
+            case "PLACE_BID":
+                return handlePlaceBid(request.getPayload(), manager);
+            default:
+                return new Response(false, "Hành động không hợp lệ: " + action);
+        }
+    }
 
-        case "PLACE_BID" -> {
-            Object[] args = (Object[]) request.getPayload(); // payload là mảng [auctionId, bidderId, amount]
-            String auctionId = (String) args[0];
-            String bidderId = (String) args[1];
-            double bidAmount = (double) args[2];
-            manager.placeBid(auctionId, bidderId, bidAmount);
+    private Response handleLogin(Object payload, AuctionManager manager) {
+        if (!(payload instanceof Object[] credentials)
+                || credentials.length != 2
+                || !(credentials[0] instanceof String username)
+                || !(credentials[1] instanceof String password)
+                || username.isBlank()
+                || password.isBlank()) {
+            return new Response(false, "Payload LOGIN không hợp lệ");
+        }
+
+        User user = manager.findUserByUsername(username)
+                .filter(candidate -> Objects.equals(candidate.getPassword(), password))
+                .orElse(null);
+        if (user == null) {
+            return new Response(false, "Sai tên đăng nhập hoặc mật khẩu");
+        }
+        return new Response(true, "Đăng nhập thành công", user);
+    }
+
+    private Response handlePlaceBid(Object payload, AuctionManager manager) {
+        if (!(payload instanceof Object[] arguments)
+                || arguments.length != 3
+                || !(arguments[0] instanceof String auctionId)
+                || !(arguments[1] instanceof String bidderId)
+                || !(arguments[2] instanceof Number amount)
+                || auctionId.isBlank()
+                || bidderId.isBlank()) {
+            return new Response(false, "Payload PLACE_BID không hợp lệ");
+        }
+
+        try {
+            manager.placeBid(auctionId, bidderId, amount.doubleValue());
             return new Response(true, "Đặt giá thành công");
-            }
-
-        default -> {
-            return new Response(false, "Hành động không hợp lệ: " + action);
-            }
-      }
-    } catch (Exception e) {
-      return new Response(false, e.getMessage());
-
-    protected void handleRequest(Object request) {
-        // Điều chỉnh theo lớp Request / Command cụ thể của nhóm (nếu Server có phương thức xử lý riêng)
-        if (server != null) {
-            // Ví dụ: server.handleClientRequest(request, this);
+        } catch (AuctionClosedException | AuthenticationException
+                 | InvalidBidException | UserNotFoundException | IllegalArgumentException e) {
+            return new Response(false, e.getMessage());
         }
     }
 
     public synchronized void sendMessage(Object message) {
-        if (!running || out == null || socket == null || socket.isClosed()) {
+        if (!running || out == null || socket.isClosed()) {
             return;
         }
         try {
             out.writeObject(message);
             out.flush();
+            out.reset();
         } catch (IOException e) {
             System.err.println("Lỗi gửi dữ liệu tới client: " + e.getMessage());
             close();
@@ -109,29 +146,18 @@ public class ClientHandler implements Runnable, Observer {
     }
 
     @Override
-    public void update(Observable o, Object arg) {
-        sendMessage(arg);
+    public void update(Object event) {
+        sendMessage(new Response(true, "BROADCAST_UPDATE", event));
     }
 
     public void close() {
         running = false;
-        try {
-            if (in != null) {
-                in.close();
-            }
-        } catch (IOException ignored) {
-        }
-        try {
-            if (out != null) {
-                out.close();
-            }
-        } catch (IOException ignored) {
-        }
-        try {
-            if (socket != null && !socket.isClosed()) {
+        if (socket != null && !socket.isClosed()) {
+            try {
                 socket.close();
+            } catch (IOException e) {
+                System.err.println("Lỗi đóng socket client: " + e.getMessage());
             }
-        } catch (IOException ignored) {
         }
     }
 }

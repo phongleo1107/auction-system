@@ -12,6 +12,10 @@ public class Bidder extends User {
         super();
     }
 
+    public Bidder(String id, String username, String password) {
+        super(id, username, password, null);
+    }
+
     public Bidder(String id, String username, String password, String fullName) {
         super(id, username, password, fullName);
     }

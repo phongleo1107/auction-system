@@ -26,7 +26,7 @@ public class BidTransaction implements Serializable {
     public BidTransaction(String auctionId, String bidderId, double amount) {
         this.auctionId = auctionId;
         this.bidderId = bidderId;
-        this.amount = amount;
+        setAmount(amount);
         this.timestamp = LocalDateTime.now();
     }
 
@@ -35,7 +35,7 @@ public class BidTransaction implements Serializable {
         this.id = id;
         this.auctionId = auctionId;
         this.bidderId = bidderId;
-        this.amount = amount;
+        setAmount(amount);
         this.timestamp = timestamp != null ? timestamp : LocalDateTime.now();
     }
 
@@ -68,6 +68,9 @@ public class BidTransaction implements Serializable {
     }
 
     public void setAmount(double amount) {
+        if (!Double.isFinite(amount) || amount <= 0.0) {
+            throw new IllegalArgumentException("Giá giao dịch phải là số hữu hạn lớn hơn 0");
+        }
         this.amount = amount;
     }
 

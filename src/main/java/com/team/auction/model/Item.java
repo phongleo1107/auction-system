@@ -24,7 +24,7 @@ public abstract class Item extends Entity {
         super(id);
         this.name = name;
         this.description = description;
-        this.startingPrice = startingPrice;
+        setStartingPrice(startingPrice);
     }
 
     /** Mục đích: Khởi tạo Item đầy đủ metadata; Lý do: Khôi phục dữ liệu; Triển khai: Gán id, createdAt và thông tin sản phẩm. */
@@ -32,7 +32,7 @@ public abstract class Item extends Entity {
         super(id, createdAt);
         this.name = name;
         this.description = description;
-        this.startingPrice = startingPrice;
+        setStartingPrice(startingPrice);
     }
 
     /**
@@ -63,6 +63,9 @@ public abstract class Item extends Entity {
     }
 
     public void setStartingPrice(double startingPrice) {
+        if (!Double.isFinite(startingPrice) || startingPrice < 0.0) {
+            throw new IllegalArgumentException("Giá khởi điểm phải là số hữu hạn không âm");
+        }
         this.startingPrice = startingPrice;
     }
 }
