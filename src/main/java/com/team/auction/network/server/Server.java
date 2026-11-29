@@ -15,12 +15,7 @@ import com.team.auction.observer.Subject;
  * Triển khai: Mở ServerSocket, lặp lắng nghe accept() và tạo Thread chạy ClientHandler cho từng kết nối.
  * Implements Subject để broadcast sự kiện realtime đến tất cả ClientHandler đã đăng ký.
  */
-public class Server implements Subject{
-  private int port;
-  private volatile boolean running;
-  private ServerSocket serverSocket;
-  private List<ClientHandler> clients = new java.util.ArrayList<>();
-  private final List<Observer> observers = new ArrayList<>();
+
   // =========================================================================
   // - port: int (Cổng lắng nghe của server)
   // - running: volatile boolean (Cờ kiểm soát vòng lặp lắng nghe)
