@@ -1,0 +1,195 @@
+# PRD – Yêu cầu & Thiết kế Hệ thống Đấu giá (Sau Refactor)
+
+---
+
+## 1. Yêu cầu Chức năng Cốt lõi
+
+* **F1. Quản lý Tài khoản & Phân quyền:**
+  * Đăng ký, đăng nhập, đổi mật khẩu; mã hóa mật khẩu bằng `PasswordEncoder` (SHA-256 + salt).
+  * Phân quyền theo `Role`: `NORMAL` (vừa mua vừa bán) và `ADMIN` (quản trị hệ thống).
+  * Quản lý trạng thái tài khoản (`ACTIVE` / `BANNED`), số dư (`balance`) và doanh thu (`revenue`) với cơ chế tạm giữ/hoàn tiền nguyên tử (`User.tryReserve`, `User.release`).
+* **F2. Quản lý Sản phẩm:**
+  * Tạo sản phẩm thuộc 4 loại: `Electronics`, `Art`, `Vehicle`, `OtherItem` thông qua `ItemFactory` và `ItemCategory`.
+  * Hỗ trợ tình trạng sản phẩm (`NEW`, `LIKE_NEW`, `USED`).
+* **F3. Phiên đấu giá & Đặt giá Realtime:**
+  * Đặt giá thủ công hợp lệ (phiên đang `RUNNING`, người đặt không phải người bán, số dư đủ, giá >= giá hiện tại + bước nhảy tối thiểu).
+  * **Auto-Bid:** người mua đặt mức giá tối đa (`AutoBid`), hệ thống tự động nâng giá thay mặt khi có đối thủ vượt giá.
+  * **Realtime Push:** `AuctionEventManager` đẩy sự kiện `BID_PLACED`, `AUCTION_EXTENDED`, `AUCTION_CLOSED` qua NDJSON tới các Client đang theo dõi.
+* **F4. Vòng đời Phiên tự động & Anti-Sniping:**
+  * State Machine tự động chuyển trạng thái: `PENDING` ➔ `RUNNING` ➔ `FINISHED` / `PAID` / `CANCELED`.
+  * **Anti-Sniping:** tự động gia hạn thêm `SNIPING_EXTENSION_SECONDS` (60s) nếu có bid hợp lệ trong `SNIPING_THRESHOLD_SECONDS` (30s) cuối.
+* **F5. Quản trị (Admin Panel):**
+  * Xem/tìm kiếm danh sách người dùng, khóa hoặc mở khóa tài khoản (`BAN_USER` / `UNBAN_USER`).
+  * Xem/tìm kiếm phiên đấu giá và đóng cưỡng bức phiên (`ADMIN_CLOSE_AUCTION`).
+* **F6. Đồng thời & An toàn dữ liệu (In-Memory):**
+  * Lưu trữ tập trung qua `InMemory*Dao` (`ConcurrentHashMap` / `CopyOnWriteArrayList`).
+  * Tuân thủ thứ tự khóa `L2(User) ➔ L1(Auction) ➔ L2(User prev) ➔ L3(ClientHandler)` để chống lost update và deadlock.
+
+---
+
+## 2. Kiến trúc Tổng quan (Client – Server NDJSON)
+
+```mermaid
+flowchart LR
+    subgraph Client ["Client (JavaFX)"]
+        UI["FXML + CSS + Controllers"]
+        CM["ClientModel (State & Push)"]
+        SC["ServerConnection (TCP NDJSON)"]
+    end
+
+    subgraph Protocol ["Protocol (JSON)"]
+        PR["ActionType / Request / Response"]
+    end
+
+    subgraph Server ["Server Backend"]
+        SM["ServerMain & ClientHandler"]
+        RR["RequestRouter (AuthLevel + Session)"]
+        CT["Controllers (User/Auction/Bid/Admin)"]
+        SV["Services (User/Item/Auction/BidManager)"]
+        OB["AuctionEventManager (Observer)"]
+        DAO["InMemory*Dao (ConcurrentHashMap)"]
+        MD["Model (Entity/Enums/Factory)"]
+    end
+
+    UI --> CM
+    CM --> SC
+    SC <==>|TCP Socket JSON| SM
+    SC --> PR
+    SM --> PR
+    SM --> RR
+    RR --> CT
+    CT --> SV
+    SV --> DAO
+    SV --> MD
+    DAO --> MD
+    SV --> OB
+    OB -->|Push Event| SM
+```
+
+---
+
+## 3. Sơ đồ Lớp Chi tiết (Class Diagram)
+
+```mermaid
+classDiagram
+    class Entity {
+        <<abstract>>
+        #String id
+        #LocalDateTime createdAt
+        +getId() String
+    }
+
+    class User {
+        -String username
+        -String passwordHash
+        -String passwordSalt
+        -String email
+        -String fullName
+        -Role role
+        -UserStatus status
+        -BigDecimal balance
+        -BigDecimal revenue
+        +tryReserve(BigDecimal) boolean
+        +release(BigDecimal) void
+        +addRevenue(BigDecimal) void
+    }
+
+    class Item {
+        <<abstract>>
+        #String name
+        #String description
+        #String sellerId
+        #BigDecimal startingPrice
+        #ItemCategory category
+        #ItemCondition condition
+    }
+
+    class Electronics {
+        -String brand
+        -String model
+        -int warrantyMonths
+    }
+    class Art {
+        -String artist
+        -int yearCreated
+        -String medium
+    }
+    class Vehicle {
+        -String make
+        -String model
+        -int year
+        -int mileageKm
+    }
+    class OtherItem
+
+    class Auction {
+        -ReentrantLock lock
+        -String itemId
+        -String sellerId
+        -BigDecimal startingPrice
+        -BigDecimal currentPrice
+        -BigDecimal minBidStep
+        -String currentWinnerId
+        -int totalBids
+        -LocalDateTime startTime
+        -LocalDateTime endTime
+        -AuctionStatus status
+        +placeBid(String, BigDecimal) BidTransaction
+        +extend(int) void
+        +transitionTo(AuctionStatus) void
+    }
+
+    class BidTransaction {
+        -String auctionId
+        -String bidderId
+        -BigDecimal amount
+        -LocalDateTime bidTime
+        -BidStatus status
+    }
+
+    class AutoBid {
+        -String auctionId
+        -String bidderId
+        -BigDecimal maxAmount
+        -boolean active
+    }
+
+    class ItemFactory {
+        +createItem(...) Item
+    }
+
+    class AuctionObserver {
+        <<interface>>
+        +onBidPlaced(Auction, BidTransaction)
+        +onAuctionExtended(Auction, LocalDateTime)
+        +onAuctionClosed(Auction)
+    }
+
+    Entity <|-- User
+    Entity <|-- Item
+    Entity <|-- Auction
+    Entity <|-- BidTransaction
+    Entity <|-- AutoBid
+
+    Item <|-- Electronics
+    Item <|-- Art
+    Item <|-- Vehicle
+    Item <|-- OtherItem
+    ItemFactory ..> Item : creates
+
+    Auction "1" --> "1" Item : itemId
+    User "1" <-- "*" Auction : sellerId / winnerId
+    Auction "1" *-- "*" BidTransaction : auctionId
+    Auction "1" *-- "*" AutoBid : auctionId
+    AuctionObserver ..> Auction : observes
+```
+
+---
+
+## 4. Mẫu Thiết kế (Design Patterns)
+
+* **Singleton Pattern:** Áp dụng tại `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` (Server) và `ClientModel` (Client).
+* **Factory Method:** Áp dụng tại `ItemFactory` để khởi tạo `Electronics`, `Art`, `Vehicle`, `OtherItem` theo `ItemCategory`.
+* **Observer Pattern:** `AuctionObserver` / `AuctionEventManager` đẩy sự kiện realtime từ tầng Service tới các `ClientHandler` đang theo dõi phiên.
+* **Command Pattern:** `CommandHandler` + `AuthLevel` tại `RequestRouter` chuẩn hóa xử lý từng `ActionType` kèm kiểm tra phân quyền.
+* **DAO Pattern:** Tách biệt tầng truy xuất dữ liệu qua interface `*Dao` và cài đặt `InMemory*Dao` (`ConcurrentHashMap`).

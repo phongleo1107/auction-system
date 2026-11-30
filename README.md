@@ -1,92 +1,139 @@
 # Online Auction System (Hệ thống Đấu giá Trực tuyến)
 
-Dự án BTL môn Lập trình nâng cao - Mô hình Client-Server sử dụng **Java 17**, **JavaFX** và **Java Socket**.
+## Mô tả
+
+Online Auction System là hệ thống đấu giá trực tuyến được xây dựng bằng Java 17 theo mô hình **Client – Server**. Hệ thống cho phép người dùng đăng ký, đăng nhập, quản lý hồ sơ & ví tiền, đăng sản phẩm đấu giá, tham gia đặt giá thủ công hoặc tự động (Auto-Bid), và theo dõi biến động giá theo thời gian thực. Server xử lý logic nghiệp vụ, lưu trữ dữ liệu **In-Memory (`ConcurrentHashMap`)** qua tầng DAO, và giao tiếp với nhiều Client đồng thời bằng **TCP Socket + JSON (Gson)**. Client sử dụng **JavaFX** để cung cấp giao diện đồ họa.
 
 ---
 
-## Mục tiêu Dự án
-* **Mô hình:** Client - Server kết nối realtime qua Java Socket.
-* **Chức năng:** Quản lý người dùng, đăng sản phẩm, đặt giá realtime, tự động đóng phiên khi hết giờ.
-* **Yêu cầu bắt buộc:** Code sạch, có unit test (`JUnit 5`), xử lý đồng thời (Thread-safe) không bị lost update.
+## Phạm vi hệ thống
+
+* Quản lý tài khoản người dùng & hồ sơ (`Profile`, nạp tiền, đổi mật khẩu).
+* Phân quyền người dùng: `NORMAL` (vừa mua vừa bán) và `ADMIN` (quản trị).
+* Quản lý sản phẩm đấu giá (`Electronics`, `Art`, `Vehicle`, `OtherItem`).
+* Tạo, tìm kiếm, lọc và theo dõi phiên đấu giá.
+* Đặt giá thủ công & Auto-Bid.
+* Vòng đời phiên tự động (State Machine) & Anti-Sniping (gia hạn phút chót).
+* Broadcast cập nhật giá & biểu đồ biến động giá theo thời gian thực.
+* Hỗ trợ nhiều Client kết nối đồng thời tới Server.
 
 ---
 
-## Phân công Trách nhiệm
-* **Nguyễn Văn Toàn (Domain / OOP):**
-  * Thiết kế sơ đồ lớp và mô hình đối tượng (`model/`, `factory/`).
-  * Đảm bảo tính đóng gói, kế thừa, đa hình và invariant dữ liệu.
-* **Lê Hải Phong (Logic & Data Quality):**
-  * Quản lý nghiệp vụ chính (`service/AuctionManager`).
-  * Xử lý ngoại lệ (`exception/`) và lưu trữ tệp (`dao/FileDAO`).
-* **Vũ Hoàng Anh (Server & Network):**
-  * Thiết kế giao thức truyền tải (`network/protocol/`).
-  * Xây dựng Server đa luồng, ClientHandler và cơ chế Broadcast (Observer).
-* **Nguyễn Đình Tú (Client GUI):**
-  * Thiết kế giao diện JavaFX bằng SceneBuilder (`resources/fxml/`).
-  * Xây dựng Controller (`gui/controller/`) và xử lý sự kiện phía Client.
+## Công nghệ sử dụng
+
+| Thành phần | Công nghệ |
+| --- | --- |
+| Ngôn ngữ lập trình | Java 17 |
+| Giao diện người dùng | JavaFX 21 (FXML + CSS) |
+| Build tool | Maven 3.9+ |
+| Giao tiếp mạng | TCP Socket (NDJSON) |
+| Thư viện JSON | Gson 2.10.1 |
+| Lưu trữ dữ liệu | In-Memory (`InMemory*Dao` + `ConcurrentHashMap`) |
+| Bảo mật | SHA-256 + Salt (`PasswordEncoder`), `AuthLevel` (`PUBLIC`/`USER`/`ADMIN`) |
+| Kiểm thử | JUnit 5, Mockito |
+| Đóng gói chương trình | Maven Shade Plugin (`server-jar`, `client-jar`) |
 
 ---
 
-## Kiến trúc Tổng quan
-```mermaid
-graph TD
-    subgraph Client ["Client (JavaFX)"]
-        GUI["gui.controller"]
-        NetClient["network.client"]
-    end
+## Yêu cầu
 
-    subgraph Protocol ["Network Protocol"]
-        Proto["network.protocol (Request/Response)"]
-    end
+* JDK 17+
+* Maven 3.9+
 
-    subgraph Server ["Server Backend"]
-        NetServer["network.server"]
-        Service["service.AuctionManager"]
-        Model["model & factory"]
-        DAO["dao.FileDAO"]
-    end
+---
 
-    GUI --> NetClient
-    NetClient <==>|Socket ObjectStream| NetServer
-    NetClient --> Proto
-    NetServer --> Proto
-    NetServer --> Service
-    Service --> Model
-    Service --> DAO
+## Chạy ứng dụng
+
+### Cách 1: Chạy trực tiếp bằng Maven (Khuyên dùng khi dev)
+
+1. **Khởi động Server** (cổng `8888` mặc định, tự seed dữ liệu mẫu khi chạy):
+   ```bash
+   mvn exec:java
+   ```
+2. **Khởi động Client (JavaFX)** trên một terminal khác:
+   ```bash
+   mvn javafx:run
+   ```
+   *(Có thể mở nhiều Client cùng lúc để test đặt giá đồng thời.)*
+
+### Cách 2: Đóng gói và chạy bằng file `.jar`
+
+```bash
+mvn package -Pserver-jar
+mvn package -Pclient-jar
+java -jar target/server.jar
+java -jar target/client.jar
 ```
 
----
+### Kiểm thử tự động
 
-## Hướng dẫn Chạy Nhanh
-* **Yêu cầu:** JDK 17+ và Maven 3.9+
-* **Kiểm thử tự động:**
 ```bash
 mvn -B test
 ```
-* **Chạy ứng dụng JavaFX:**
-```bash
-mvn javafx:run
+
+---
+
+## Tài khoản mẫu (tự động nạp bởi `DataSeeder`)
+
+| Vai trò | Username | Password | Ghi chú |
+| --- | --- | --- | --- |
+| `ADMIN` | `admin` | `admin123` | Mở được bảng điều khiển `Quản trị` |
+| `NORMAL` | `alice` | `alice123` | Seller mẫu (có sẵn sản phẩm & phiên đấu giá) |
+| `NORMAL` | `bob` | `bob123` | Bidder mẫu (có sẵn số dư trong ví) |
+
+---
+
+## Cấu trúc dự án
+
+Xem chi tiết vai trò từng package và quy tắc phụ thuộc tại [`docs/packages.md`](docs/packages.md), giao thức tại [`docs/api-design.md`](docs/api-design.md) và thứ tự khóa tại [`docs/lock-ordering.md`](docs/lock-ordering.md).
+
+```text
+auction-system/
+├── docs/                           # Tài liệu thiết kế (packages, api-design, lock-ordering)
+├── pom.xml                         # Cấu hình Maven, Gson, Mockito, JavaFX, Shade
+├── AGENT.md                        # Hướng dẫn quy tắc cho AI Agent
+├── PRD.md                          # Yêu cầu & sơ đồ kiến trúc/lớp
+├── TIEN_DO.md                      # Phân công công việc chi tiết theo thành viên
+└── src/
+    ├── main/
+    │   ├── java/com/team/auction/
+    │   │   ├── bootstrap/          # DataSeeder khởi tạo dữ liệu mẫu
+    │   │   ├── client/             # JavaFX Client, ClientModel, ServerConnection, 7 Controllers
+    │   │   ├── config/             # AppConfig (port, thông số Anti-Sniping)
+    │   │   ├── controller/         # Adapter xử lý request nghiệp vụ phía Server
+    │   │   ├── model/              # entity, enums, exception, factory, observer
+    │   │   ├── persistence/dao/    # Interface *Dao và InMemory*Dao (ConcurrentHashMap)
+    │   │   ├── protocol/           # ActionType, Request, Response, ResponseStatus
+    │   │   ├── security/           # PasswordEncoder (SHA-256 + salt)
+    │   │   ├── server/             # ServerMain, ClientHandler, RequestRouter, Session, command/, observer/
+    │   │   ├── service/            # UserManager, ItemManager, AuctionManager, BidManager
+    │   │   └── util/               # AppLogger, IdGenerator, JsonHelper, MoneyHelper
+    │   └── resources/
+    │       ├── css/                # style.css
+    │       ├── fxml/               # 7 màn hình JavaFX (login, register, profile, auction_list, bidding, seller_dashboard, admin_panel)
+    │       └── images/             # Tài nguyên hình ảnh
+    └── test/java/com/team/auction/ # Unit & Integration test (JUnit 5 + Mockito)
 ```
 
 ---
 
-## Quy tắc Làm việc Nhóm
-* **Branching:**
-  * `main`: nhánh ổn định, chỉ nhận code đã qua kiểm thử.
-  * `dev`: nhánh tích hợp, nơi gộp code của tất cả thành viên.
-  * `feature/<tên-thành-viên>`: nhánh cá nhân (VD `feature/phong`, `feature/tom`, `feature/tu`, `feature/toan`).
-* **Commit:** Tuân thủ Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`).
-* **Pull Request:** Mọi PR vào `dev` cần ít nhất 1 thành viên review và CI xanh.
-* **Bảo vệ mã nguồn:** Tất cả thành viên phải hiểu và giải thích được toàn bộ code của nhóm.
+## Phân công nhiệm vụ
+
+* **Nguyễn Văn Toàn:** Model (`entity`, `enums`, `exception`, `factory`, `observer`), `AppConfig`, `PasswordEncoder` và `DataSeeder`.
+* **Lê Hải Phong:** Tài liệu (`docs/`, `README.md`), lưu trữ In-Memory (`persistence/dao`), logic nghiệp vụ (`service/`, `controller/`) và kiểm thử (JUnit 5 + Mockito).
+* **Vũ Hoàng Anh:** Network protocol (`protocol/`), Server (`ServerMain`, `RequestRouter`, `Session`, `command/`), `ClientHandler` và broadcast realtime (`AuctionEventManager`).
+* **Nguyễn Đình Tú:** Giao diện (CSS và FXML), Client JavaFX (`client/` — `ClientModel`, `ServerConnection`, controllers, biểu đồ giá) và video demo.
 
 ---
 
-## Quy trình Làm việc Nhóm
+## Danh sách các chức năng
 
-```bash
-git switch dev/<tên-thành-viên>   # VD: dev/phong, dev/tom, dev/tu, dev/toan
-git status                         # xem trạng thái, kiểm tra có bị chậm commit không
-git add .                          # chọn thay đổi sẽ được commit
-git commit -m "Nội dung commit"    # lưu thay đổi
-git push                           # đẩy lên nhánh của mình
-```
+* Đăng ký / Đăng nhập / Đổi mật khẩu / Phân quyền (`NORMAL`, `ADMIN`)
+* Mã hóa mật khẩu (`SHA-256` + salt)
+* Hồ sơ cá nhân, ví tiền (`balance`), tạm giữ/hoàn tiền nguyên tử & doanh thu
+* Admin Panel quản lý người dùng (khóa/mở khóa) và đóng cưỡng bức phiên đấu giá
+* Seller Dashboard tạo sản phẩm và mở/đóng phiên đấu giá
+* Xem danh sách, lọc theo trạng thái/danh mục & tìm kiếm phiên đấu giá
+* Đặt giá thủ công, Auto-Bid, xem lịch sử đặt giá & biểu đồ đường (Line Chart) realtime
+* Vòng đời phiên tự động (State Machine) & Anti-Sniping gia hạn phút chót
+* Push thông báo realtime tới các Client đang theo dõi phiên
