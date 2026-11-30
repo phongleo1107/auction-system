@@ -16,6 +16,7 @@ public class Vehicle extends Item {
   private int year;
   private int mileageKm;
 
+  /** Khởi tạo sản phẩm phương tiện với thông tin chung, hãng xe, dòng xe, năm sản xuất và số km đã đi. */
   public Vehicle(String name, String description, String sellerId,
       BigDecimal startingPrice, ItemCondition condition,
       String make, String model, int year, int mileageKm) {
@@ -26,18 +27,22 @@ public class Vehicle extends Item {
     this.mileageKm = mileageKm;
   }
 
+  /** Lấy tên hãng sản xuất phương tiện. */
   public String getMake() {
     return make;
   }
 
+  /** Lấy tên dòng xe của phương tiện. */
   public String getModel() {
     return model;
   }
 
+  /** Lấy năm sản xuất của phương tiện. */
   public int getYear() {
     return year;
   }
 
+  /** Lấy số km đã đi của phương tiện. */
   public int getMileageKm() {
     return mileageKm;
   }

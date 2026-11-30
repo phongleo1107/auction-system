@@ -9,16 +9,19 @@ import javafx.fxml.FXML;
  */
 public class AdminPanelController {
 
+  /** Tải lại danh sách người dùng cho màn hình quản trị. */
   @FXML
   public void handleRefreshUsers() {
     throw new UnsupportedOperationException("TODO: Tải danh sách người dùng cho Admin");
   }
 
+  /** Tải lại danh sách phiên đấu giá cho màn hình quản trị. */
   @FXML
   public void handleRefreshAuctions() {
     throw new UnsupportedOperationException("TODO: Tải danh sách phiên đấu giá cho Admin");
   }
 
+  /** Điều hướng quay lại màn hình danh sách phiên đấu giá. */
   @FXML
   public void goBack() {
     throw new UnsupportedOperationException("TODO: Quay lại auction_list.fxml");

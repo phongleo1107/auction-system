@@ -11,15 +11,21 @@ import java.util.Optional;
  */
 public interface UserDao {
 
+  /** Lưu mới hoặc cập nhật thông tin người dùng. */
   void save(User user);
 
+  /** Tìm người dùng theo mã định danh. */
   Optional<User> findById(String id);
 
+  /** Tìm người dùng theo tên đăng nhập. */
   Optional<User> findByUsername(String username);
 
+  /** Tìm người dùng theo địa chỉ email. */
   Optional<User> findByEmail(String email);
 
+  /** Lấy toàn bộ danh sách người dùng hiện có. */
   List<User> findAll();
 
+  /** Đếm tổng số người dùng. */
   int count();
 }

@@ -11,13 +11,18 @@ import java.util.Optional;
  */
 public interface AuctionDao {
 
+  /** Lưu mới hoặc cập nhật thông tin phiên đấu giá. */
   void save(Auction auction);
 
+  /** Tìm phiên đấu giá theo mã định danh. */
   Optional<Auction> findById(String id);
 
+  /** Lấy danh sách phiên đấu giá của một người bán. */
   List<Auction> findBySellerId(String sellerId);
 
+  /** Lấy toàn bộ danh sách phiên đấu giá hiện có. */
   List<Auction> findAll();
 
+  /** Đếm tổng số phiên đấu giá. */
   int count();
 }

@@ -11,9 +11,12 @@ import java.time.LocalDateTime;
  */
 public interface AuctionObserver {
 
+  /** Xử lý sự kiện khi có lượt đặt giá mới hợp lệ trên phiên đấu giá. */
   void onBidPlaced(Auction auction, BidTransaction bid);
 
+  /** Xử lý sự kiện khi thời gian kết thúc phiên đấu giá được gia hạn. */
   void onAuctionExtended(Auction auction, LocalDateTime newEndTime);
 
+  /** Xử lý sự kiện khi phiên đấu giá kết thúc hoặc bị đóng. */
   void onAuctionClosed(Auction auction);
 }

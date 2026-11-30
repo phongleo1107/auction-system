@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class UserNotFoundException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ không tìm thấy người dùng với thông điệp lỗi. */
   public UserNotFoundException(String message) {
     super(message);
   }

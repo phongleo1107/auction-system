@@ -16,11 +16,13 @@ public class InMemoryBidTransactionDao implements BidTransactionDao {
   private final Map<String, CopyOnWriteArrayList<BidTransaction>> byAuction =
       new ConcurrentHashMap<>();
 
+  /** Lưu giao dịch đặt giá vào danh sách lịch sử của phiên trong bộ nhớ. */
   @Override
   public void save(BidTransaction bid) {
     throw new UnsupportedOperationException("TODO: Lưu BidTransaction vào InMemoryBidTransactionDao");
   }
 
+  /** Lấy danh sách lịch sử đặt giá theo mã phiên đấu giá. */
   @Override
   public List<BidTransaction> findByAuctionId(String auctionId) {
     throw new UnsupportedOperationException("TODO: Lấy lịch sử BidTransaction theo auctionId");
