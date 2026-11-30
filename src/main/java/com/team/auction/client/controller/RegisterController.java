@@ -9,11 +9,13 @@ import javafx.fxml.FXML;
  */
 public class RegisterController {
 
+  /** Kiểm tra dữ liệu nhập và gửi yêu cầu REGISTER lên Server. */
   @FXML
   public void handleRegister() {
     throw new UnsupportedOperationException("TODO: Validate và gửi request REGISTER qua ClientModel");
   }
 
+  /** Chuyển quay lại màn hình đăng nhập. */
   @FXML
   public void goToLogin() {
     throw new UnsupportedOperationException("TODO: Quay lại login.fxml");

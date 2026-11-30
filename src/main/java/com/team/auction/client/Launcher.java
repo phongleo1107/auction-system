@@ -7,8 +7,10 @@ package com.team.auction.client;
  */
 public final class Launcher {
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích Launcher. */
   private Launcher() {}
 
+  /** Điểm vào phụ chuyển tiếp tham số sang ClientApp.main. */
   public static void main(String[] args) {
     ClientApp.main(args);
   }

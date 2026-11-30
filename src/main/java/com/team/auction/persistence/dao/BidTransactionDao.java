@@ -10,7 +10,9 @@ import java.util.List;
  */
 public interface BidTransactionDao {
 
+  /** Lưu một giao dịch đặt giá vào lịch sử. */
   void save(BidTransaction bid);
 
+  /** Lấy danh sách lịch sử đặt giá của một phiên đấu giá. */
   List<BidTransaction> findByAuctionId(String auctionId);
 }

@@ -13,44 +13,42 @@ public class Request {
   private Map<String, Object> data;
   private String requestId;
 
-  /**
-   * Mục tiêu: Constructor mặc định phục vụ deserialize JSON.
-   * Lý do: Gson cần constructor không tham số để khởi tạo đối tượng.
-   * Triển khai: Khởi tạo rỗng.
-   */
+  /** Khởi tạo đối tượng Request rỗng phục vụ deserialize JSON. */
   public Request() {}
 
-  /**
-   * Mục tiêu: Tạo Request đầy đủ thông tin action, data và requestId.
-   * Lý do: Hỗ trợ Client gửi yêu cầu bất đồng bộ và ghép đúng phản hồi.
-   * Triển khai: Gán các trường tương ứng.
-   */
+  /** Khởi tạo Request với đầy đủ action, dữ liệu tham số và requestId. */
   public Request(String action, Map<String, Object> data, String requestId) {
     this.action = action;
     this.data = data;
     this.requestId = requestId;
   }
 
+  /** Lấy tên hành động của yêu cầu. */
   public String getAction() {
     return action;
   }
 
+  /** Gán tên hành động cho yêu cầu. */
   public void setAction(String action) {
     this.action = action;
   }
 
+  /** Lấy bản đồ dữ liệu tham số của yêu cầu. */
   public Map<String, Object> getData() {
     return data;
   }
 
+  /** Gán bản đồ dữ liệu tham số cho yêu cầu. */
   public void setData(Map<String, Object> data) {
     this.data = data;
   }
 
+  /** Lấy mã định danh requestId để đối chiếu phản hồi. */
   public String getRequestId() {
     return requestId;
   }
 
+  /** Gán mã định danh requestId cho yêu cầu. */
   public void setRequestId(String requestId) {
     this.requestId = requestId;
   }

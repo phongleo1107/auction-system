@@ -9,16 +9,19 @@ import javafx.fxml.FXML;
  */
 public class BiddingController {
 
+  /** Gửi yêu cầu đặt giá thủ công cho phiên đấu giá hiện tại. */
   @FXML
   public void handlePlaceBid() {
     throw new UnsupportedOperationException("TODO: Đặt giá thủ công qua ClientModel");
   }
 
+  /** Gửi yêu cầu cài đặt đặt giá tự động cho phiên hiện tại. */
   @FXML
   public void handleSetAutoBid() {
     throw new UnsupportedOperationException("TODO: Cài đặt Auto-Bid qua ClientModel");
   }
 
+  /** Điều hướng quay lại màn hình danh sách phiên đấu giá. */
   @FXML
   public void goBack() {
     throw new UnsupportedOperationException("TODO: Quay lại auction_list.fxml");

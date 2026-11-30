@@ -14,6 +14,7 @@ public class AutoBid extends Entity {
   private BigDecimal maxAmount;
   private boolean active;
 
+  /** Khởi tạo cấu hình đặt giá tự động cho người mua tại một phiên đấu giá. */
   public AutoBid(String auctionId, String bidderId, BigDecimal maxAmount) {
     super();
     this.auctionId = auctionId;
@@ -22,26 +23,32 @@ public class AutoBid extends Entity {
     this.active = true;
   }
 
+  /** Lấy mã phiên đấu giá gắn với cấu hình đặt giá tự động. */
   public String getAuctionId() {
     return auctionId;
   }
 
+  /** Lấy mã người đặt giá của cấu hình tự động. */
   public String getBidderId() {
     return bidderId;
   }
 
+  /** Lấy mức giá tối đa được phép đặt tự động. */
   public BigDecimal getMaxAmount() {
     return maxAmount;
   }
 
+  /** Cập nhật mức giá tối đa cho cấu hình đặt giá tự động. */
   public void setMaxAmount(BigDecimal maxAmount) {
     this.maxAmount = maxAmount;
   }
 
+  /** Kiểm tra cấu hình đặt giá tự động có đang kích hoạt hay không. */
   public boolean isActive() {
     return active;
   }
 
+  /** Bật hoặc tắt trạng thái kích hoạt của cấu hình đặt giá tự động. */
   public void setActive(boolean active) {
     this.active = active;
   }

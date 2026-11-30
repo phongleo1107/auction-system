@@ -11,13 +11,18 @@ import java.util.Optional;
  */
 public interface ItemDao {
 
+  /** Lưu mới hoặc cập nhật thông tin sản phẩm đấu giá. */
   void save(Item item);
 
+  /** Tìm sản phẩm theo mã định danh. */
   Optional<Item> findById(String id);
 
+  /** Lấy danh sách sản phẩm thuộc về một người bán. */
   List<Item> findBySellerId(String sellerId);
 
+  /** Lấy toàn bộ danh sách sản phẩm hiện có. */
   List<Item> findAll();
 
+  /** Đếm tổng số sản phẩm. */
   int count();
 }

@@ -16,11 +16,13 @@ public class LoginController {
   @FXML private PasswordField passwordField;
   @FXML private Label messageLabel;
 
+  /** Xử lý sự kiện đăng nhập và gửi yêu cầu LOGIN lên Server. */
   @FXML
   public void handleLogin() {
     throw new UnsupportedOperationException("TODO: Gửi request LOGIN qua ClientModel");
   }
 
+  /** Chuyển sang màn hình đăng ký tài khoản mới. */
   @FXML
   public void goToRegister() {
     throw new UnsupportedOperationException("TODO: Chuyển sang màn hình register.fxml");

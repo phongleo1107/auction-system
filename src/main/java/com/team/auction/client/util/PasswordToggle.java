@@ -11,8 +11,10 @@ import javafx.scene.control.ToggleButton;
  */
 public final class PasswordToggle {
 
+  /** Ngăn khởi tạo lớp tiện ích PasswordToggle. */
   private PasswordToggle() {}
 
+  /** Đồng bộ hiển thị mật khẩu giữa PasswordField, TextField và ToggleButton. */
   public static void bind(PasswordField hidden, TextField visible, ToggleButton toggle) {
     // TODO: Đồng bộ hiển thị mật khẩu khi bật/tắt ToggleButton.
   }

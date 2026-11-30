@@ -13,13 +13,10 @@ import java.util.Map;
  */
 public final class ItemFactory {
 
+  /** Ngăn khởi tạo thể hiện của lớp tiện ích ItemFactory. */
   private ItemFactory() {}
 
-  /**
-   * Mục tiêu: Tạo một đối tượng Item cụ thể theo danh mục và thuộc tính đi kèm.
-   * Lý do: Chuẩn hóa việc tạo sản phẩm từ dữ liệu đầu vào của người bán hoặc DataSeeder.
-   * Triển khai: TODO switch theo category và đọc các thuộc tính tùy chọn từ map attributes.
-   */
+  /** Tạo đối tượng Item cụ thể theo danh mục sản phẩm và bản đồ thuộc tính đi kèm. */
   public static Item createItem(ItemCategory category, String name, String description,
       String sellerId, BigDecimal startingPrice, ItemCondition condition,
       Map<String, Object> attributes) {

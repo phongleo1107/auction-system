@@ -15,16 +15,19 @@ public class InMemoryAutoBidDao implements AutoBidDao {
 
   private final Map<String, CopyOnWriteArrayList<AutoBid>> byAuction = new ConcurrentHashMap<>();
 
+  /** Lưu cấu hình đặt giá tự động vào bộ nhớ theo phiên đấu giá. */
   @Override
   public void save(AutoBid autoBid) {
     throw new UnsupportedOperationException("TODO: Lưu AutoBid vào InMemoryAutoBidDao");
   }
 
+  /** Lấy danh sách các AutoBid đang hoạt động của một phiên đấu giá. */
   @Override
   public List<AutoBid> findActiveByAuctionId(String auctionId) {
     throw new UnsupportedOperationException("TODO: Lấy danh sách AutoBid đang hoạt động");
   }
 
+  /** Hủy kích hoạt AutoBid của người đặt giá trong phiên chỉ định. */
   @Override
   public void deactivate(String auctionId, String bidderId) {
     throw new UnsupportedOperationException("TODO: Hủy kích hoạt AutoBid");

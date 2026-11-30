@@ -15,6 +15,7 @@ public class ClientApp extends Application {
 
   private static Stage primaryStage;
 
+  /** Khởi tạo Stage chính và hiển thị màn hình đăng nhập ban đầu. */
   @Override
   public void start(Stage stage) throws Exception {
     primaryStage = stage;
@@ -23,6 +24,7 @@ public class ClientApp extends Application {
     primaryStage.show();
   }
 
+  /** Nạp tệp FXML cùng CSS dùng chung và chuyển cảnh trên Stage chính. */
   public static void switchScene(String fxmlFile) {
     try {
       Parent root = FXMLLoader.load(ClientApp.class.getResource("/fxml/" + fxmlFile));
@@ -38,6 +40,7 @@ public class ClientApp extends Application {
     }
   }
 
+  /** Điểm vào chính khởi chạy ứng dụng JavaFX phía Client. */
   public static void main(String[] args) {
     launch(args);
   }

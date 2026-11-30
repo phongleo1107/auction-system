@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
  */
 class SkeletonTest {
 
+  /** Kiểm tra giá trị Role và UserStatus mặc định khi khởi tạo User. */
   @Test
   void testUserDefaults() {
     User user = new User("toan", "hash", "salt", "toan@gmail.com", "Nguyễn Văn Toàn", Role.NORMAL);
@@ -27,6 +28,7 @@ class SkeletonTest {
     assertEquals(UserStatus.ACTIVE, user.getStatus());
   }
 
+  /** Kiểm tra RequestRouter định tuyến hành động PING trả về PONG. */
   @Test
   void testRouterPing() {
     RequestRouter router = new RequestRouter();

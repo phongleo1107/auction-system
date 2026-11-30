@@ -7,13 +7,10 @@ package com.team.auction.bootstrap;
  */
 public final class DataSeeder {
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích nạp dữ liệu mẫu. */
   private DataSeeder() {}
 
-  /**
-   * Mục tiêu: Chạy quy trình nạp dữ liệu mẫu một lần lúc khởi động Server.
-   * Lý do: Đảm bảo idempotent và sẵn sàng dữ liệu trước khi nhận kết nối Client.
-   * Triển khai: TODO gọi UserManager, ItemManager và AuctionManager để tạo dữ liệu mẫu.
-   */
+  /** Chạy quy trình nạp dữ liệu mẫu khi khởi động Server. */
   public static void run() {
     throw new UnsupportedOperationException("TODO: Nạp dữ liệu mẫu trong DataSeeder.run()");
   }

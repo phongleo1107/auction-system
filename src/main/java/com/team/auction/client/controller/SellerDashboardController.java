@@ -9,16 +9,19 @@ import javafx.fxml.FXML;
  */
 public class SellerDashboardController {
 
+  /** Gửi yêu cầu tạo sản phẩm đấu giá mới lên Server. */
   @FXML
   public void handleCreateItem() {
     throw new UnsupportedOperationException("TODO: Tạo sản phẩm mới qua ClientModel");
   }
 
+  /** Gửi yêu cầu tạo phiên đấu giá mới lên Server. */
   @FXML
   public void handleCreateAuction() {
     throw new UnsupportedOperationException("TODO: Tạo phiên đấu giá mới qua ClientModel");
   }
 
+  /** Điều hướng quay lại màn hình danh sách phiên đấu giá. */
   @FXML
   public void goBack() {
     throw new UnsupportedOperationException("TODO: Quay lại auction_list.fxml");

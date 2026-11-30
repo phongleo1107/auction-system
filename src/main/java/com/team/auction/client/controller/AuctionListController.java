@@ -16,16 +16,19 @@ public class AuctionListController {
   @FXML private TextField bidAmountField;
   @FXML private Label statusLabel;
 
+  /** Khởi tạo dữ liệu ban đầu khi nạp màn hình danh sách đấu giá. */
   @FXML
   public void initialize() {
     // TODO: Gọi LIST_AUCTIONS từ Server qua ClientModel.
   }
 
+  /** Làm mới danh sách phiên đấu giá từ Server. */
   @FXML
   public void refreshAuctions() {
     throw new UnsupportedOperationException("TODO: Tải lại danh sách phiên từ Server");
   }
 
+  /** Mở phòng đấu giá chi tiết cho phiên đang được chọn. */
   @FXML
   public void handlePlaceBid() {
     throw new UnsupportedOperationException("TODO: Mở phòng đấu giá bidding.fxml cho phiên được chọn");
