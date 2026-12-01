@@ -1,0 +1,167 @@
+package com.team.auction.server.observer;
+
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
+
+import com.team.auction.model.entity.Auction;
+import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.User;
+import com.team.auction.model.observer.AuctionObserver;
+import com.team.auction.protocol.Response;
+import com.team.auction.server.ClientHandler;
+import com.team.auction.service.UserManager;
+import com.team.auction.util.AppLogger;
+
+/**
+ * Mục tiêu: Quản lý danh sách ClientHandler theo dõi từng phiên và đẩy sự kiện realtime.
+ * Lý do: Tách biệt cơ chế broadcast Socket khỏi logic nghiệp vụ trong Service/Model.
+ * Triển khai: lưu map auctionId -> Set<ClientHandler> và gửi Response.push(...) khi có sự kiện.
+ */
+public class AuctionEventManager implements AuctionObserver {
+
+  private static final Logger log = AppLogger.get(AuctionEventManager.class); 
+  private final MapSubscriptions subscriptions = new MapSubscriptions();
+
+  /**
+   * Mục tiêu: Đăng ký một ClientHandler nhận thông báo realtime của phiên đấu giá.
+   * Lý do: Chỉ gửi push tới các Client đang mở màn hình theo dõi phiên tương ứng.
+   * Triển khai: Thêm ClientHandler vào tập subscriber theo auctionId.
+   */
+
+  public void subscribe(String auctionId, ClientHandler client) {
+    subscriptions.subscribe(auctionId, client);
+  }
+
+  /**
+   * Mục tiêu: Hủy đăng ký nhận thông báo của một ClientHandler khỏi phiên đấu giá.
+   * Lý do: Tránh gửi dư thừa dữ liệu khi người dùng rời khỏi phòng đấu giá.
+   * Triển khai: Xóa ClientHandler khỏi tập subscriber theo auctionId.
+   */
+
+  public void unsubscribe(String auctionId, ClientHandler client) {
+    subscriptions.unsubscribe(auctionId, client);
+  }
+
+  /**
+   * Mục tiêu: Gỡ bỏ một ClientHandler khỏi toàn bộ các phiên đang theo dõi.
+   * Lý do: Tránh rò rỉ bộ nhớ và lỗi gửi tin khi Client ngắt kết nối Socket.
+   * Triển khai: Xóa ClientHandler khỏi mọi tập subscriber trong map.
+   */
+
+  public void unsubscribeAll(ClientHandler client) {
+    subscriptions.unsubscribeAll(client);
+  }
+
+  /**
+   * Mục tiêu: Broadcast sự kiện BID_PLACED tới các Client đang theo dõi phiên.
+   * Lý do: Cập nhật giá hiện tại, người dẫn đầu, lịch sử bid và biểu đồ realtime.
+   * Triển khai: Đóng gói thông tin bid vào Map và gọi broadcast với Response.push("BID_PLACED", ...).
+   */
+
+  @Override
+  public void onBidPlaced(Auction auction, BidTransaction bid) {
+    if (auction == null || bid == null) {
+      return; // Không có dữ liệu để broadcast
+    }
+
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("auctionId", auction.getId());
+    data.put("bidId", bid.getId());
+    data.put("bidderId", bid.getBidderId());
+    data.put("bidderName", resolveUsername(bid.getBidderId()));
+    data.put("amount", bid.getAmount());
+    data.put("currentPrice", auction.getCurrentPrice());
+    data.put("totalBids", auction.getTotalBids());
+    data.put("bidTime", bid.getBidTime());
+    broadcast(auction.getId(), Response.push("BID_PLACED", "Có lượt đặt giá mới", data));
+  }
+
+  /**
+   * Mục tiêu: Broadcast sự kiện AUCTION_EXTENDED khi phiên được gia hạn Anti-Sniping.
+   * Lý do: Giúp các Client đồng bộ lại đồng hồ đếm ngược ngay lập tức.
+   * Triển khai: Đóng gói auctionId và newEndTime rồi gửi Response.push("AUCTION_EXTENDED", ...).
+   */
+
+  @Override
+  public void onAuctionExtended(Auction auction, LocalDateTime newEndTime) {
+    if (auction == null || newEndTime == null) {
+      return; // Không có dữ liệu để broadcast
+    }
+
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("auctionId", auction.getId());
+    data.put("newEndTime", newEndTime != null ? newEndTime : auction.getEndTime());
+    broadcast(auction.getId(), Response.push("AUCTION_EXTENDED", "Phiên đấu giá đã được gia hạn", data));
+  }
+
+  /** Phát sự kiện phiên đấu giá đã kết thúc tới các Client đang theo dõi. */
+  @Override
+  public void onAuctionClosed(Auction auction) {
+    if (auction == null) {
+      return; // Không có dữ liệu để broadcast
+    }
+
+    String winnerId = auction.getCurrentWinnerId();
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("auctionId", auction.getId());
+    data.put("status", auction.getStatus() != null ? auction.getStatus().name() : null);
+    data.put("winnerId", winnerId);
+    data.put("auctionPrice", auction.getCurrentPrice());
+    data.put("winnerName", winnerId != null ? resolveUsername(winnerId) : null);
+    broadcast(auction.getId(), Response.push("AUCTION_CLOSED", "Phiên đấu giá đã kết thúc", data));
+  }
+
+  private void broadcast(String auctionId, Response push) {
+    if (auctionId == null || push == null) {
+      return; // Không có dữ liệu để broadcast
+    }
+    for (ClientHandler client : subscriptions.getSubscribers(auctionId)) {
+      try {
+        client.send(push);
+      } catch (Exception e) {
+        log.warning(() -> "Lỗi gửi push tới cho client phiên " + auctionId + ": " + e.getMessage());
+      }
+    }
+  }  
+
+  private String resolveUsername(String userId) {
+    if (userId == null) {
+      return null;
+    }
+    return UserManager.getInstance().findById(userId).map(User::getUsername).orElse(userId);
+  }
+
+  private static final class MapSubscriptions {
+    private final ConcurrentHashMap<String, Set<ClientHandler>> map = new ConcurrentHashMap<>();
+
+    /** Thêm ClientHandler vào tập người theo dõi của auctionId. */
+    void subscribe(String auctionId, ClientHandler client) {
+      if (auctionId != null && client != null) {
+        map.computeIfAbsent(auctionId, k -> ConcurrentHashMap.newKeySet()).add(client);
+      }
+    }
+
+    /** Xóa ClientHandler khỏi tập người theo dõi của auctionId. */
+    void unsubscribe(String auctionId, ClientHandler client) {
+      Set<ClientHandler> set = map.get(auctionId);
+      if (set != null) {
+        set.remove(client);
+      }
+    }
+
+    /** Xóa ClientHandler khỏi mọi tập người theo dõi trong bản đồ. */
+    void unsubscribeAll(ClientHandler client) {
+      map.values().forEach(set -> set.remove(client));
+    }
+
+    Set<ClientHandler> getSubscribers(String auctionId) {
+      Set<ClientHandler> set = map.get(auctionId);
+      return set != null ? set : Collections.emptySet();
+    }
+  }
+}

@@ -13,26 +13,26 @@
       style="-fx-background-color: #F8F9FA;"
       xmlns="http://javafx.com/javafx/17"
       xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.team.auction.gui.controller.AuctionListController">
+      fx:controller="com.team.auction.client.controller.AuctionListController">
 
-    <!-- Lề cho toàn bộ giao diện -->
+
     <padding>
         <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
     </padding>
 
     <children>
-        <!-- Tiêu đề trang -->
+
         <Label text="BẢNG ĐẤU GIÁ TRỰC TIẾP" style="-fx-font-weight: bold; -fx-text-fill: #1A2530;">
             <font>
                 <Font size="18.0" />
             </font>
         </Label>
 
-        <!-- 1. ListView hiển thị danh sách các phiên đấu giá (Chỉ chữ/String) -->
+
         <ListView fx:id="auctionListView" VBox.vgrow="ALWAYS"
                   style="-fx-background-color: #FFFFFF; -fx-border-color: #DEE2E6; -fx-border-radius: 4;" />
 
-        <!-- 2. Thanh công cụ HBox bên dưới -->
+
         <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #E9ECEF; -fx-background-radius: 6; -fx-padding: 10;">
 
             <Label text="Giá đặt:" style="-fx-font-weight: bold; -fx-text-fill: #343A40;">
@@ -41,11 +41,11 @@
                 </font>
             </Label>
 
-            <!-- Ô nhập số tiền đặt giá -->
+
             <TextField fx:id="bidAmountField" promptText="Nhập số tiền (VNĐ)..." HBox.hgrow="ALWAYS"
                        style="-fx-background-radius: 4; -fx-border-color: #CED4DA; -fx-border-radius: 4;" />
 
-            <!-- Nút Đặt giá -->
+
             <Button onAction="#handlePlaceBid" text="Đặt giá"
                     style="-fx-background-color: #0D6EFD; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 4; -fx-cursor: hand;">
                 <padding>
@@ -53,7 +53,7 @@
                 </padding>
             </Button>
 
-            <!-- Nút Làm mới -->
+
             <Button onAction="#refreshAuctions" text="Làm mới"
                     style="-fx-background-color: #6C757D; -fx-text-fill: white; -fx-background-radius: 4; -fx-cursor: hand;">
                 <padding>
@@ -62,7 +62,7 @@
             </Button>
         </HBox>
 
-        <!-- 3. Label phản hồi trạng thái giao dịch -->
+
         <Label fx:id="statusLabel" text="Trạng thái: Sẵn sàng." style="-fx-text-fill: #495057;">
             <font>
                 <Font size="13.0" />

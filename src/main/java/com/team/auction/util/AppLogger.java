@@ -1,0 +1,19 @@
+package com.team.auction.util;
+
+import java.util.logging.Logger;
+
+/**
+ * Mục tiêu: Cung cấp Logger thống nhất cho các thành phần trong hệ thống.
+ * Lý do: Chuẩn hóa định dạng ghi log trên cả Server và Client.
+ * Triển khai: Bọc java.util.logging.Logger theo tên class.
+ */
+public final class AppLogger {
+
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích ghi log. */
+  private AppLogger() {}
+
+  /** Lấy đối tượng Logger gắn với lớp được truyền vào. */
+  public static Logger get(Class<?> clazz) {
+    return Logger.getLogger(clazz.getName());
+  }
+}

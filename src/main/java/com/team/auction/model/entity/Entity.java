@@ -1,0 +1,42 @@
+package com.team.auction.model.entity;
+
+import com.team.auction.util.IdGenerator;
+import java.time.LocalDateTime;
+
+/**
+ * Mục tiêu: Lớp cơ sở trừu tượng cung cấp định danh và thời điểm tạo cho mọi thực thể.
+ * Lý do: Tránh lặp lại trường id và createdAt ở User, Item, Auction, BidTransaction, AutoBid.
+ * Triển khai: Khởi tạo id bằng IdGenerator.nextId() và createdAt bằng LocalDateTime.now().
+ */
+public abstract class Entity {
+
+  protected String id;
+  protected LocalDateTime createdAt;
+
+  /** Khởi tạo thực thể mới với định danh tự sinh và thời điểm tạo hiện tại. */
+  protected Entity() {
+    this.id = IdGenerator.nextId();
+    this.createdAt = LocalDateTime.now();
+  }
+
+  /** Khởi tạo thực thể với định danh chỉ định sẵn và thời điểm tạo hiện tại. */
+  protected Entity(String id) {
+    this.id = id;
+    this.createdAt = LocalDateTime.now();
+  }
+
+  /** Lấy mã định danh của thực thể. */
+  public String getId() {
+    return id;
+  }
+
+  /** Gán mã định danh cho thực thể. */
+  public void setId(String id) {
+    this.id = id;
+  }
+
+  /** Lấy thời điểm khởi tạo thực thể. */
+  public LocalDateTime getCreatedAt() {
+    return createdAt;
+  }
+}

@@ -1,188 +1,196 @@
 package com.team.auction;
 
-import com.team.auction.exception.AuctionClosedException;
-import com.team.auction.exception.InvalidBidException;
-import com.team.auction.model.Auction;
-import com.team.auction.model.AuctionStatus;
-import com.team.auction.model.Bidder;
-import com.team.auction.model.Item;
-import com.team.auction.factory.ItemFactory;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Auction;
+import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.Item;
+import com.team.auction.model.enums.AuctionStatus;
+import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.exception.AuctionClosedException;
+import com.team.auction.model.exception.IllegalAuctionStateException;
+import com.team.auction.model.exception.InvalidBidException;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/**
+ * Mục tiêu: Kiểm thử đơn vị cho Auction.placeBid và vòng đời trạng thái AuctionStatus.
+ * Lý do: Xác nhận logic đặt giá, kiểm tra bước giá, trạng thái phiên và đồng bộ đa luồng của Toàn trên khung mới.
+ * Triển khai: Chuyển thể bộ test gốc của Toàn sang BigDecimal và ReentrantLock.
+ */
 class AuctionModelTest {
 
-    private Auction auction;
-    private Item item;
-    private Bidder bidder1;
-    private Bidder bidder2;
+  private Auction auction;
+  private Item item;
+  private String sellerId;
+  private String bidder1Id;
+  private String bidder2Id;
 
-    @BeforeEach
-    void setUp() {
-        // LƯU Ý: Điều chỉnh lại constructor của Bidder và Auction nếu tham số trong repo của nhóm khác thứ tự
-        item = new ItemFactory().createItem("ART", "ITEM-01", "Tranh Son Dau", "Mo ta", 100.0);
-        bidder1 = new Bidder("BIDDER-01", "toan1", "123456");
-        bidder2 = new Bidder("BIDDER-02", "toan2", "123456");
-        auction = new Auction("AUC-01", item);
-    }
+  /** Khởi tạo sản phẩm và phiên đấu giá mẫu trước mỗi test case. */
+  @BeforeEach
+  void setUp() {
+    sellerId = "SELLER-01";
+    bidder1Id = "BIDDER-01";
+    bidder2Id = "BIDDER-02";
+    item = new Art(
+        "Tranh Sơn Dầu",
+        "Mô tả tác phẩm",
+        sellerId,
+        new BigDecimal("100"),
+        ItemCondition.NEW,
+        "Họa sĩ A",
+        2024,
+        "Sơn dầu");
+    LocalDateTime now = LocalDateTime.now();
+    auction = new Auction(
+        item.getId(),
+        sellerId,
+        item.getStartingPrice(),
+        new BigDecimal("10"),
+        now.minusMinutes(1),
+        now.plusMinutes(30));
+  }
 
-    // Helper: lấy Bidder hiện tại dù getCurrentWinner() trả về Optional<Bidder> hay Bidder
-    private Bidder unwrapWinner(Auction target) {
-        Object winner = target.getCurrentWinner();
-        if (winner instanceof java.util.Optional<?> opt) {
-            return (Bidder) opt.orElse(null);
+  /** Kiểm tra đặt giá hợp lệ cập nhật nhất quán giá hiện tại, người dẫn đầu và tổng số lượt bid. */
+  @Test
+  @DisplayName("Đặt giá hợp lệ phải cập nhật nhất quán giá, người thắng và tổng lượt bid")
+  void testPlaceBidValidUpdatesStateConsistently() {
+    auction.transitionTo(AuctionStatus.RUNNING);
+
+    BidTransaction tx1 = auction.placeBid(bidder1Id, new BigDecimal("150"));
+    assertNotNull(tx1);
+    assertEquals(0, new BigDecimal("150").compareTo(auction.getCurrentPrice()));
+    assertEquals(bidder1Id, auction.getCurrentWinnerId());
+    assertEquals(1, auction.getTotalBids());
+
+    BidTransaction tx2 = auction.placeBid(bidder2Id, new BigDecimal("220"));
+    assertNotNull(tx2);
+    assertEquals(0, new BigDecimal("220").compareTo(auction.getCurrentPrice()));
+    assertEquals(bidder2Id, auction.getCurrentWinnerId());
+    assertEquals(2, auction.getTotalBids());
+  }
+
+  /** Kiểm tra các mức giá không hợp lệ hoặc người bán tự đặt giá phải ném InvalidBidException. */
+  @Test
+  @DisplayName("Đặt giá không đạt bước giá tối thiểu, <= 0, null hoặc seller tự bid phải ném InvalidBidException")
+  void testPlaceBidInvalidAmountOrBidderThrowsInvalidBidException() {
+    auction.transitionTo(AuctionStatus.RUNNING);
+    auction.placeBid(bidder1Id, new BigDecimal("150"));
+
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, new BigDecimal("150")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, new BigDecimal("159")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, BigDecimal.ZERO));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, new BigDecimal("-50")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, null));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(sellerId, new BigDecimal("200")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid(null, new BigDecimal("200")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid("   ", new BigDecimal("200")));
+
+    assertEquals(0, new BigDecimal("150").compareTo(auction.getCurrentPrice()));
+    assertEquals(bidder1Id, auction.getCurrentWinnerId());
+    assertEquals(1, auction.getTotalBids());
+  }
+
+  /** Kiểm tra phiên không ở trạng thái RUNNING phải ném AuctionClosedException khi đặt giá. */
+  @Test
+  @DisplayName("Phiên không ở trạng thái RUNNING phải ném AuctionClosedException")
+  void testPlaceBidNotRunningThrowsAuctionClosedException() {
+    assertThrows(AuctionClosedException.class,
+        () -> auction.placeBid(bidder1Id, new BigDecimal("150")));
+
+    auction.transitionTo(AuctionStatus.RUNNING);
+    auction.placeBid(bidder1Id, new BigDecimal("150"));
+    auction.transitionTo(AuctionStatus.FINISHED);
+    assertThrows(AuctionClosedException.class,
+        () -> auction.placeBid(bidder2Id, new BigDecimal("200")));
+
+    auction.transitionTo(AuctionStatus.PAID);
+    assertThrows(AuctionClosedException.class,
+        () -> auction.placeBid(bidder2Id, new BigDecimal("250")));
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction canceledAuction = new Auction(
+        item.getId(), sellerId, new BigDecimal("100"), new BigDecimal("10"),
+        now.minusMinutes(1), now.plusMinutes(10));
+    canceledAuction.transitionTo(AuctionStatus.CANCELED);
+    assertThrows(AuctionClosedException.class,
+        () -> canceledAuction.placeBid(bidder1Id, new BigDecimal("150")));
+  }
+
+  /** Kiểm tra State Machine chặn các bước chuyển trạng thái bất hợp lệ. */
+  @Test
+  @DisplayName("Chặn các bước chuyển trạng thái sai vòng đời AuctionStatus")
+  void testStatusTransitionsInvalidThrowsIllegalAuctionStateException() {
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auction.transitionTo(AuctionStatus.FINISHED));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auction.transitionTo(AuctionStatus.PAID));
+
+    auction.transitionTo(AuctionStatus.RUNNING);
+    auction.transitionTo(AuctionStatus.FINISHED);
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auction.transitionTo(AuctionStatus.PAID));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auction.transitionTo(AuctionStatus.RUNNING));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auction.transitionTo(AuctionStatus.PENDING));
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction canceled = new Auction(
+        item.getId(), sellerId, new BigDecimal("100"), new BigDecimal("10"),
+        now.minusMinutes(1), now.plusMinutes(10));
+    canceled.transitionTo(AuctionStatus.CANCELED);
+    assertThrows(IllegalAuctionStateException.class,
+        () -> canceled.transitionTo(AuctionStatus.RUNNING));
+  }
+
+  /** Kiểm tra nhiều luồng đặt giá đồng thời vẫn giữ đúng người thắng có mức giá cao nhất. */
+  @Test
+  @DisplayName("Nhiều luồng đặt giá đồng thời vẫn giữ đúng người thắng có giá cao nhất")
+  void testPlaceBidConcurrentThreadsPreservesInvariant() throws InterruptedException {
+    auction.transitionTo(AuctionStatus.RUNNING);
+    int threadCount = 20;
+    ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+    CountDownLatch readyLatch = new CountDownLatch(threadCount);
+    CountDownLatch startLatch = new CountDownLatch(1);
+    CountDownLatch doneLatch = new CountDownLatch(threadCount);
+
+    for (int i = 1; i <= threadCount; i++) {
+      final int index = i;
+      final BigDecimal bidAmount = BigDecimal.valueOf(100L + index * 10L);
+      final String bidderId = "B-" + index;
+
+      executor.submit(() -> {
+        readyLatch.countDown();
+        try {
+          startLatch.await();
+          auction.placeBid(bidderId, bidAmount);
+        } catch (Exception ignored) {
+          // Luồng giá thấp hơn đến sau bị từ chối bởi InvalidBidException là đúng kỳ vọng.
+        } finally {
+          doneLatch.countDown();
         }
-        return (Bidder) winner;
+      });
     }
 
-    // 1. Test đặt giá hợp lệ & tính nhất quán currentPrice, currentWinner, bidHistory
-    @Test
-    @DisplayName("Đặt giá hợp lệ phải cập nhật nhất quán giá, người thắng và lịch sử")
-    void testPlaceBid_Valid_UpdatesStateConsistently() throws Exception {
-        auction.start();
+    readyLatch.await();
+    startLatch.countDown();
+    assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
+    executor.shutdown();
 
-        auction.placeBid(bidder1, 150.0);
-        assertEquals(150.0, auction.getCurrentPrice(), 0.001);
-        assertEquals(bidder1, unwrapWinner(auction));
-        assertEquals(1, auction.getBidHistory().size());
-
-        auction.placeBid(bidder2, 220.0);
-        assertEquals(220.0, auction.getCurrentPrice(), 0.001);
-        assertEquals(bidder2, unwrapWinner(auction));
-        assertEquals(2, auction.getBidHistory().size());
-    }
-
-    // 2. Test giá không hợp lệ
-    @Test
-    @DisplayName("Đặt giá <= giá hiện tại, giá âm, 0 hoặc NaN phải ném InvalidBidException")
-    void testPlaceBid_InvalidAmount_ThrowsInvalidBidException() throws Exception {
-        auction.start();
-        auction.placeBid(bidder1, 150.0);
-
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, 150.0)); // Bằng giá hiện tại
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, 120.0)); // Nhỏ hơn giá hiện tại
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, 0.0));   // Bằng 0
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, -50.0)); // Giá âm
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, Double.NaN));
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2, Double.POSITIVE_INFINITY));
-
-        // Đảm bảo dữ liệu cũ không bị thay đổi sau các lượt đặt giá lỗi
-        assertEquals(150.0, auction.getCurrentPrice(), 0.001);
-        assertEquals(bidder1, unwrapWinner(auction));
-        assertEquals(1, auction.getBidHistory().size());
-        assertThrows(UnsupportedOperationException.class, () -> auction.getBidHistory().clear());
-    }
-
-    // 3. Test phiên đã đóng / chưa chạy (OPEN, FINISHED, PAID, CANCELED)
-    @Test
-    @DisplayName("Phiên không ở trạng thái RUNNING phải ném AuctionClosedException")
-    void testPlaceBid_NotRunning_ThrowsAuctionClosedException() throws Exception {
-        // Trạng thái OPEN
-        assertThrows(AuctionClosedException.class, () -> auction.placeBid(bidder1, 150.0));
-
-        // Trạng thái FINISHED
-        auction.start();
-        auction.placeBid(bidder1, 150.0);
-        auction.finish();
-        assertThrows(AuctionClosedException.class, () -> auction.placeBid(bidder2, 200.0));
-
-        // Trạng thái PAID
-        auction.markAsPaid();
-        assertThrows(AuctionClosedException.class, () -> auction.placeBid(bidder2, 250.0));
-
-        // Trạng thái CANCELED
-        Auction canceledAuction = new Auction("AUC-02", item);
-        canceledAuction.cancel();
-        assertThrows(AuctionClosedException.class, () -> canceledAuction.placeBid(bidder1, 150.0));
-    }
-
-    // 4. Test bidder không hợp lệ
-    @Test
-    @DisplayName("Bidder null hoặc thiếu ID phải ném InvalidBidException")
-    void testPlaceBid_InvalidBidder_ThrowsInvalidBidException() {
-        auction.start();
-
-        Bidder nullIdBidder = new Bidder(null, "no_id", "123");
-        Bidder blankIdBidder = new Bidder("   ", "blank_id", "123");
-
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(null, 150.0));
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(nullIdBidder, 150.0));
-        assertThrows(InvalidBidException.class, () -> auction.placeBid(blankIdBidder, 150.0));
-        assertTrue(auction.getBidHistory().isEmpty());
-    }
-
-    // 5. Test luồng chuyển trạng thái hợp lệ và bất hợp lệ
-    @Test
-    @DisplayName("Chặn các bước chuyển trạng thái sai vòng đời AuctionStatus")
-    void testStatusTransitions_Invalid_ThrowsIllegalStateException() throws Exception {
-        // OPEN không được nhảy thẳng sang FINISHED hoặc PAID
-        assertThrows(IllegalStateException.class, () -> auction.setStatus(AuctionStatus.FINISHED));
-        assertThrows(IllegalStateException.class, () -> auction.setStatus(AuctionStatus.PAID));
-
-        // FINISHED không có người thắng không được sang PAID
-        auction.start();
-        auction.finish();
-        assertThrows(IllegalStateException.class, () -> auction.markAsPaid());
-
-        // FINISHED không được quay ngược về RUNNING hoặc OPEN
-        assertThrows(IllegalStateException.class, () -> auction.setStatus(AuctionStatus.RUNNING));
-        assertThrows(IllegalStateException.class, () -> auction.setStatus(AuctionStatus.OPEN));
-
-        // CANCELED là trạng thái cuối, không thể mở lại
-        Auction canceledAuction = new Auction("AUC-03", item);
-        canceledAuction.cancel();
-        assertThrows(IllegalStateException.class, () -> canceledAuction.start());
-    }
-
-    // 6. Test đa luồng kiểm chứng synchronized trên placeBid()
-    @Test
-    @DisplayName("Nhiều luồng đặt giá đồng thời vẫn giữ đúng người thắng có giá cao nhất")
-    void testPlaceBid_ConcurrentThreads_PreservesInvariant() throws InterruptedException {
-        auction.start();
-        int threadCount = 20;
-        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
-        CountDownLatch readyLatch = new CountDownLatch(threadCount);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch doneLatch = new CountDownLatch(threadCount);
-
-        List<Bidder> bidders = new ArrayList<>();
-        for (int i = 1; i <= threadCount; i++) {
-            final int index = i;
-            final double bidAmount = 100.0 + index * 10.0; // Cao nhất là 300.0 (index = 20)
-            Bidder b = new Bidder("B-" + index, "user" + index, "pass");
-            bidders.add(b);
-
-            executor.submit(() -> {
-                readyLatch.countDown();
-                try {
-                    startLatch.await();
-                    auction.placeBid(b, bidAmount);
-                } catch (Exception ignored) {
-                    // Các luồng đến sau nhưng giá thấp hơn bị ném InvalidBidException là đúng kỳ vọng
-                } finally {
-                    doneLatch.countDown();
-                }
-            });
-        }
-
-        readyLatch.await();
-        startLatch.countDown(); // Thả tất cả 20 luồng chạy cùng lúc
-        assertTrue(doneLatch.await(5, TimeUnit.SECONDS));
-        executor.shutdown();
-
-        // Dù thứ tự luồng chạy thế nào, giá cuối cùng bắt buộc phải là 300.0 và thuộc về B-20
-        assertEquals(300.0, auction.getCurrentPrice(), 0.001);
-        assertEquals(bidders.get(threadCount - 1), unwrapWinner(auction));
-        assertFalse(auction.getBidHistory().isEmpty());
-    }
+    assertEquals(0, new BigDecimal("300").compareTo(auction.getCurrentPrice()));
+    assertEquals("B-20", auction.getCurrentWinnerId());
+    assertTrue(auction.getTotalBids() >= 1);
+  }
 }
