@@ -56,7 +56,7 @@ Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và
 - [ ] Tạo các interface DAO (`UserDao`, `ItemDao`, `AuctionDao`, `BidTransactionDao`, `AutoBidDao`) và implementation `InMemory*Dao` dùng `ConcurrentHashMap`.
 - [ ] Xây dựng `UserManager`: đăng ký (kiểm tra email, mật khẩu >= 6 ký tự, trùng username/email), đăng nhập qua `PasswordEncoder`, đổi mật khẩu, nạp tiền, khóa/mở khóa tài khoản (Admin).
 - [ ] Xây dựng `ItemManager`: tạo sản phẩm qua `ItemFactory`, lấy danh sách sản phẩm theo Seller.
-- [ ] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
+- [x] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
 - [ ] Xây dựng `BidManager`: đặt giá thủ công, xử lý Auto-Bid (tự nâng giá theo mức tối đa), Anti-Sniping (gia hạn phiên ở giây cuối), hoàn tiền người bị vượt giá và phát sự kiện tới `AuctionObserver`.
 - [ ] Tạo lớp adapter `controller/` (`UserController`, `AuctionController`, `BidController`, `AdminController`) chuyển `Request` → gọi `service/` → trả `Response`.
 - [ ] Bổ sung `org.mockito:mockito-core` vào `pom.xml`; viết unit test cho `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và kịch bản nhiều luồng đặt giá đồng thời.
