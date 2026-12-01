@@ -10,18 +10,22 @@ import com.team.auction.protocol.Response;
  */
 public class AdminController {
 
+  /** Xử lý yêu cầu lấy danh sách toàn bộ người dùng cho quản trị viên. */
   public Response listUsers(Request request) {
     throw new UnsupportedOperationException("TODO: Xử lý LIST_USERS");
   }
 
+  /** Xử lý yêu cầu khóa tài khoản người dùng. */
   public Response banUser(Request request) {
     throw new UnsupportedOperationException("TODO: Xử lý BAN_USER");
   }
 
+  /** Xử lý yêu cầu mở khóa tài khoản người dùng. */
   public Response unbanUser(Request request) {
     throw new UnsupportedOperationException("TODO: Xử lý UNBAN_USER");
   }
 
+  /** Xử lý yêu cầu đóng phiên đấu giá với quyền quản trị viên. */
   public Response closeAuction(Request request) {
     throw new UnsupportedOperationException("TODO: Xử lý ADMIN_CLOSE_AUCTION");
   }

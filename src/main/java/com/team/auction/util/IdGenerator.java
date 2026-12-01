@@ -9,13 +9,10 @@ import java.util.UUID;
  */
 public final class IdGenerator {
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích sinh mã định danh. */
   private IdGenerator() {}
 
-  /**
-   * Mục tiêu: Tạo một chuỗi UUID ngẫu nhiên.
-   * Lý do: Cung cấp khóa chính duy nhất cho đối tượng mới.
-   * Triển khai: Trả về UUID.randomUUID().toString().
-   */
+  /** Tạo chuỗi UUID ngẫu nhiên làm mã định danh duy nhất. */
   public static String nextId() {
     return UUID.randomUUID().toString();
   }

@@ -24,6 +24,7 @@ public class Auction extends Entity {
   private LocalDateTime endTime;
   private AuctionStatus status;
 
+  /** Khởi tạo phiên đấu giá mới với giá khởi điểm, bước giá, khung thời gian và trạng thái PENDING. */
   public Auction(String itemId, String sellerId, BigDecimal startingPrice,
       BigDecimal minBidStep, LocalDateTime startTime, LocalDateTime endTime) {
     super();
@@ -37,77 +38,77 @@ public class Auction extends Entity {
     this.status = AuctionStatus.PENDING;
   }
 
-  /**
-   * Mục tiêu: Thực hiện đặt giá an toàn luồng trên phiên đấu giá.
-   * Lý do: Kiểm tra trạng thái, thời gian, người bán, bước giá tối thiểu và cập nhật người dẫn đầu.
-   * Triển khai: TODO dùng lock.lock()/unlock() kiểm tra điều kiện hợp lệ và cập nhật currentPrice, currentWinnerId, totalBids.
-   */
+  /** Thực hiện đặt giá an toàn luồng trên phiên đấu giá và trả về giao dịch đặt giá. */
   public BidTransaction placeBid(String bidderId, BigDecimal amount) {
     throw new UnsupportedOperationException("TODO: Triển khai Auction.placeBid với ReentrantLock");
   }
 
-  /**
-   * Mục tiêu: Gia hạn thời gian kết thúc phiên khi có bid hợp lệ ở những giây cuối.
-   * Lý do: Hỗ trợ cơ chế Anti-Sniping chống đặt giá phút chót.
-   * Triển khai: TODO cộng thêm extensionSeconds vào endTime trong vùng khóa lock.
-   */
+  /** Gia hạn thời gian kết thúc phiên thêm số giây chỉ định để chống đặt giá phút chót. */
   public void extend(int extensionSeconds) {
     throw new UnsupportedOperationException("TODO: Gia hạn endTime trong Auction.extend");
   }
 
-  /**
-   * Mục tiêu: Chuyển trạng thái phiên đấu giá theo State Machine hợp lệ.
-   * Lý do: Đảm bảo phiên chỉ chuyển đúng luồng PENDING -> RUNNING -> FINISHED/CANCELED.
-   * Triển khai: TODO kiểm tra chuyển trạng thái hợp lệ và cập nhật status dưới lock.
-   */
+  /** Chuyển trạng thái phiên đấu giá sang trạng thái kế tiếp theo quy tắc hợp lệ. */
   public void transitionTo(AuctionStatus nextStatus) {
     throw new UnsupportedOperationException("TODO: Chuyển trạng thái Auction.transitionTo");
   }
 
+  /** Lấy đối tượng khóa ReentrantLock dùng để đồng bộ thao tác trên phiên đấu giá. */
   public ReentrantLock getLock() {
     return lock;
   }
 
+  /** Lấy mã sản phẩm đang được đem ra đấu giá. */
   public String getItemId() {
     return itemId;
   }
 
+  /** Lấy mã người bán tạo phiên đấu giá. */
   public String getSellerId() {
     return sellerId;
   }
 
+  /** Lấy giá khởi điểm ban đầu của phiên đấu giá. */
   public BigDecimal getStartingPrice() {
     return startingPrice;
   }
 
+  /** Lấy mức giá cao nhất hiện tại của phiên đấu giá. */
   public BigDecimal getCurrentPrice() {
     return currentPrice;
   }
 
+  /** Lấy bước giá tối thiểu cho mỗi lượt đặt giá tiếp theo. */
   public BigDecimal getMinBidStep() {
     return minBidStep;
   }
 
+  /** Lấy mã người dùng đang dẫn đầu phiên đấu giá. */
   public String getCurrentWinnerId() {
     return currentWinnerId;
   }
 
+  /** Lấy tổng số lượt đặt giá hợp lệ đã ghi nhận trong phiên. */
   public int getTotalBids() {
     return totalBids;
   }
 
+  /** Lấy thời điểm bắt đầu phiên đấu giá. */
   public LocalDateTime getStartTime() {
     return startTime;
   }
 
+  /** Lấy thời điểm kết thúc phiên đấu giá. */
   public LocalDateTime getEndTime() {
     return endTime;
   }
 
+  /** Lấy trạng thái hiện tại của phiên đấu giá. */
   public AuctionStatus getStatus() {
     return status;
   }
 
+  /** Cập nhật trạng thái hiện tại của phiên đấu giá. */
   public void setStatus(AuctionStatus status) {
     this.status = status;
   }

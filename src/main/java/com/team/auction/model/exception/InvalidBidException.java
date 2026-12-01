@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class InvalidBidException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ giá đặt không hợp lệ với thông điệp lỗi. */
   public InvalidBidException(String message) {
     super(message);
   }

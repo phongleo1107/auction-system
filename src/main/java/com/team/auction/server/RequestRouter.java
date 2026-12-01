@@ -19,25 +19,24 @@ public class RequestRouter {
 
   private final Map<ActionType, Route> routes = new EnumMap<>(ActionType.class);
 
+  /** Khởi tạo RequestRouter và đăng ký các tuyến mặc định. */
   public RequestRouter() {
     registerDefaultRoutes();
   }
 
+  /** Đăng ký các ActionType mặc định cùng quyền truy cập tương ứng. */
   private void registerDefaultRoutes() {
     register(ActionType.PING, AuthLevel.PUBLIC,
         (req, session) -> Response.success("PING", "PONG", null, req.getRequestId()));
     // TODO: Đăng ký các ActionType còn lại vào UserController, AuctionController, BidController, AdminController.
   }
 
+  /** Đăng ký một ActionType với mức quyền và CommandHandler xử lý. */
   public void register(ActionType action, AuthLevel level, CommandHandler handler) {
     routes.put(action, new Route(level, handler));
   }
 
-  /**
-   * Mục tiêu: Kiểm tra action, quyền AuthLevel theo Session và thực thi handler tương ứng.
-   * Lý do: Trả về Response ERROR nhất quán khi sai action, chưa đăng nhập hoặc thiếu quyền.
-   * Triển khai: TODO bổ sung map ngoại lệ AuctionException sang Response.error(...).
-   */
+  /** Kiểm tra action, xác thực quyền theo Session và điều phối tới handler tương ứng. */
   public Response route(Request request, Session session) {
     if (request == null || request.getAction() == null) {
       return Response.error("UNKNOWN", "Request không hợp lệ", null);

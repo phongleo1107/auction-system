@@ -24,6 +24,7 @@ public class ServerConnection {
   private BufferedReader in;
   private volatile boolean running;
 
+  /** Thiết lập kết nối TCP Socket tới Server và khởi chạy luồng đọc phản hồi. */
   public void connect(String host, int port, Consumer<Response> onResponse) throws IOException {
     this.socket = new Socket(host, port);
     this.out = new PrintWriter(
@@ -49,16 +50,19 @@ public class ServerConnection {
     reader.start();
   }
 
+  /** Gửi đồng bộ một Request dạng JSON qua kết nối Socket hiện tại. */
   public synchronized void send(Request request) {
     if (out != null && request != null) {
       out.println(JsonHelper.toJson(request));
     }
   }
 
+  /** Kiểm tra Socket đã kết nối và chưa bị đóng hay chưa. */
   public boolean isConnected() {
     return socket != null && socket.isConnected() && !socket.isClosed();
   }
 
+  /** Dừng luồng đọc và đóng kết nối Socket tới Server. */
   public void disconnect() {
     running = false;
     try {

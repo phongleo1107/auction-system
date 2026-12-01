@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class UserExisted extends AuctionException {
 
+  /** Khởi tạo ngoại lệ trùng người dùng với thông điệp lỗi. */
   public UserExisted(String message) {
     super(message);
   }

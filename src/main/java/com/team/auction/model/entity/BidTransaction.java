@@ -17,6 +17,7 @@ public class BidTransaction extends Entity {
   private final LocalDateTime bidTime;
   private BidStatus status;
 
+  /** Khởi tạo giao dịch đặt giá mới với thời điểm hiện tại và trạng thái hợp lệ. */
   public BidTransaction(String auctionId, String bidderId, BigDecimal amount) {
     super();
     this.auctionId = auctionId;
@@ -26,26 +27,32 @@ public class BidTransaction extends Entity {
     this.status = BidStatus.VALID;
   }
 
+  /** Lấy mã phiên đấu giá của giao dịch đặt giá. */
   public String getAuctionId() {
     return auctionId;
   }
 
+  /** Lấy mã người thực hiện đặt giá. */
   public String getBidderId() {
     return bidderId;
   }
 
+  /** Lấy số tiền đã đặt trong giao dịch. */
   public BigDecimal getAmount() {
     return amount;
   }
 
+  /** Lấy thời điểm thực hiện đặt giá. */
   public LocalDateTime getBidTime() {
     return bidTime;
   }
 
+  /** Lấy trạng thái hiện tại của lượt đặt giá. */
   public BidStatus getStatus() {
     return status;
   }
 
+  /** Cập nhật trạng thái cho lượt đặt giá. */
   public void setStatus(BidStatus status) {
     this.status = status;
   }

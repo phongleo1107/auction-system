@@ -12,5 +12,6 @@ import com.team.auction.server.Session;
 @FunctionalInterface
 public interface CommandHandler {
 
+  /** Xử lý yêu cầu từ Client trong ngữ cảnh phiên làm việc và trả về phản hồi. */
   Response handle(Request request, Session session);
 }

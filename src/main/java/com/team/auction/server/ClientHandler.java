@@ -25,12 +25,14 @@ public class ClientHandler implements Runnable {
   private final Session session = new Session();
   private PrintWriter out;
 
+  /** Khởi tạo bộ xử lý kết nối Socket cho một Client. */
   public ClientHandler(Socket socket, RequestRouter router, AuctionEventManager eventManager) {
     this.socket = socket;
     this.router = router;
     this.eventManager = eventManager;
   }
 
+  /** Lắng nghe từng dòng JSON Request từ Client, định tuyến và gửi lại Response. */
   @Override
   public void run() {
     try (BufferedReader in = new BufferedReader(
@@ -59,12 +61,14 @@ public class ClientHandler implements Runnable {
     }
   }
 
+  /** Gửi đối tượng Response dạng JSON về Client một cách an toàn luồng. */
   public synchronized void send(Response response) {
     if (out != null && response != null) {
       out.println(JsonHelper.toJson(response));
     }
   }
 
+  /** Hủy đăng ký sự kiện và đóng kết nối Socket của Client. */
   public void close() {
     if (eventManager != null) {
       eventManager.unsubscribeAll(this);

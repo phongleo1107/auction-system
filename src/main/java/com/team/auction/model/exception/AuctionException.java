@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class AuctionException extends RuntimeException {
 
+  /** Khởi tạo ngoại lệ nghiệp vụ đấu giá với thông điệp lỗi. */
   public AuctionException(String message) {
     super(message);
   }

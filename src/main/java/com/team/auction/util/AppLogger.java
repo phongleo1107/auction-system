@@ -9,13 +9,10 @@ import java.util.logging.Logger;
  */
 public final class AppLogger {
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích ghi log. */
   private AppLogger() {}
 
-  /**
-   * Mục tiêu: Lấy đối tượng Logger gắn với một class cụ thể.
-   * Lý do: Dễ truy vết nguồn gốc log theo tên lớp.
-   * Triển khai: Gọi Logger.getLogger với tên đầy đủ của class.
-   */
+  /** Lấy đối tượng Logger gắn với lớp được truyền vào. */
   public static Logger get(Class<?> clazz) {
     return Logger.getLogger(clazz.getName());
   }

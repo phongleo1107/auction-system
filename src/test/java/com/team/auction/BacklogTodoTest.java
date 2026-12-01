@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
  */
 class BacklogTodoTest {
 
+  /** Kiểm tra các phương thức TODO ném UnsupportedOperationException trước khi hoàn thiện. */
   @Test
   void todoMethodsThrowUnsupportedUntilImplemented() {
     assertThrows(UnsupportedOperationException.class, PasswordEncoder::generateSalt);

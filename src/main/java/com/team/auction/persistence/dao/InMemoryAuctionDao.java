@@ -15,26 +15,31 @@ public class InMemoryAuctionDao implements AuctionDao {
 
   private final Map<String, Auction> storage = new ConcurrentHashMap<>();
 
+  /** Lưu mới hoặc cập nhật phiên đấu giá vào bộ nhớ. */
   @Override
   public void save(Auction auction) {
     throw new UnsupportedOperationException("TODO: Lưu Auction vào InMemoryAuctionDao");
   }
 
+  /** Tìm phiên đấu giá trong bộ nhớ theo mã định danh. */
   @Override
   public Optional<Auction> findById(String id) {
     return id == null ? Optional.empty() : Optional.ofNullable(storage.get(id));
   }
 
+  /** Lọc danh sách phiên đấu giá theo mã người bán. */
   @Override
   public List<Auction> findBySellerId(String sellerId) {
     throw new UnsupportedOperationException("TODO: Lọc Auction theo sellerId");
   }
 
+  /** Trả về bản sao danh sách toàn bộ phiên đấu giá đang lưu. */
   @Override
   public List<Auction> findAll() {
     return List.copyOf(storage.values());
   }
 
+  /** Đếm số lượng phiên đấu giá hiện có trong bộ nhớ. */
   @Override
   public int count() {
     return storage.size();
