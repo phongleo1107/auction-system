@@ -28,6 +28,7 @@ public final class JsonHelper {
       .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeAdapter())
       .create();
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích chuyển đổi JSON. */
   private JsonHelper() {}
 
   /**
@@ -39,20 +40,12 @@ public final class JsonHelper {
     return GSON;
   }
 
-  /**
-   * Mục tiêu: Chuyển một đối tượng Java thành chuỗi JSON.
-   * Lý do: Chuẩn bị dữ liệu gửi qua TCP Socket dạng NDJSON.
-   * Triển khai: Gọi GSON.toJson(obj).
-   */
+  /** Chuyển đối tượng Java thành chuỗi JSON. */
   public static String toJson(Object obj) {
     return GSON.toJson(obj);
   }
 
-  /**
-   * Mục tiêu: Chuyển chuỗi JSON thành đối tượng Java theo kiểu chỉ định.
-   * Lý do: Đọc dữ liệu Request/Response nhận được từ Socket.
-   * Triển khai: Gọi GSON.fromJson(json, clazz).
-   */
+  /** Chuyển chuỗi JSON thành đối tượng Java theo kiểu chỉ định. */
   public static <T> T fromJson(String json, Class<T> clazz) {
     return GSON.fromJson(json, clazz);
   }

@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class AuctionClosedException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ phiên đấu giá đã đóng với thông điệp lỗi. */
   public AuctionClosedException(String message) {
     super(message);
   }

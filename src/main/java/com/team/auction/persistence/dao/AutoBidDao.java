@@ -10,9 +10,12 @@ import java.util.List;
  */
 public interface AutoBidDao {
 
+  /** Lưu mới hoặc cập nhật cấu hình đặt giá tự động. */
   void save(AutoBid autoBid);
 
+  /** Lấy danh sách cấu hình đặt giá tự động đang hoạt động của phiên. */
   List<AutoBid> findActiveByAuctionId(String auctionId);
 
+  /** Hủy kích hoạt đặt giá tự động của người dùng trong phiên. */
   void deactivate(String auctionId, String bidderId);
 }

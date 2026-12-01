@@ -15,6 +15,7 @@ public class Electronics extends Item {
   private String model;
   private int warrantyMonths;
 
+  /** Khởi tạo sản phẩm điện tử với thông tin chung, thương hiệu, model và thời gian bảo hành. */
   public Electronics(String name, String description, String sellerId,
       BigDecimal startingPrice, ItemCondition condition,
       String brand, String model, int warrantyMonths) {
@@ -24,14 +25,17 @@ public class Electronics extends Item {
     this.warrantyMonths = warrantyMonths;
   }
 
+  /** Lấy tên thương hiệu của thiết bị điện tử. */
   public String getBrand() {
     return brand;
   }
 
+  /** Lấy mã model của thiết bị điện tử. */
   public String getModel() {
     return model;
   }
 
+  /** Lấy số tháng bảo hành của thiết bị điện tử. */
   public int getWarrantyMonths() {
     return warrantyMonths;
   }

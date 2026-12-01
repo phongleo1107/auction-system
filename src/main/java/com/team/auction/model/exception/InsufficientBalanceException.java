@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class InsufficientBalanceException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ thiếu số dư tài khoản với thông điệp lỗi. */
   public InsufficientBalanceException(String message) {
     super(message);
   }

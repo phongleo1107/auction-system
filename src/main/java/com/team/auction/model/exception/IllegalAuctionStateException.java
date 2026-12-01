@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class IllegalAuctionStateException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ sai trạng thái phiên đấu giá với thông điệp lỗi. */
   public IllegalAuctionStateException(String message) {
     super(message);
   }

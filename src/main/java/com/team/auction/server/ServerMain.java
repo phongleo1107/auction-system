@@ -24,10 +24,12 @@ public class ServerMain {
   private ServerSocket serverSocket;
   private ExecutorService pool;
 
+  /** Điểm khởi chạy ứng dụng Server theo cổng cấu hình. */
   public static void main(String[] args) {
     new ServerMain().start(AppConfig.getServerPort());
   }
 
+  /** Khởi tạo dữ liệu, bộ định tuyến và lắng nghe kết nối Client trên cổng chỉ định. */
   public void start(int port) {
     try {
       DataSeeder.run();
@@ -54,6 +56,7 @@ public class ServerMain {
     }
   }
 
+  /** Dừng ServerSocket và tắt thread pool xử lý kết nối. */
   public void stop() {
     running = false;
     try {

@@ -11,13 +11,10 @@ import java.util.Locale;
  */
 public final class MoneyHelper {
 
+  /** Ngăn khởi tạo trực tiếp lớp tiện ích định dạng tiền tệ. */
   private MoneyHelper() {}
 
-  /**
-   * Mục tiêu: Định dạng số tiền BigDecimal thành chuỗi dễ đọc kèm đơn vị VNĐ.
-   * Lý do: Hiển thị nhất quán giá sản phẩm và số dư trên giao diện.
-   * Triển khai: TODO chuẩn hóa định dạng theo Locale Việt Nam nếu cần tùy biến.
-   */
+  /** Định dạng số tiền BigDecimal thành chuỗi hiển thị kèm đơn vị VNĐ. */
   public static String formatVnd(BigDecimal amount) {
     if (amount == null) {
       return "0 VNĐ";

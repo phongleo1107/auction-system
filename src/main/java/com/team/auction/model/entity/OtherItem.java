@@ -11,6 +11,7 @@ import java.math.BigDecimal;
  */
 public class OtherItem extends Item {
 
+  /** Khởi tạo sản phẩm thuộc danh mục khác với thông tin cơ bản của sản phẩm. */
   public OtherItem(String name, String description, String sellerId,
       BigDecimal startingPrice, ItemCondition condition) {
     super(name, description, sellerId, startingPrice, ItemCategory.OTHER, condition);

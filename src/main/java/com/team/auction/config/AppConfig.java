@@ -13,13 +13,10 @@ public final class AppConfig {
   public static final int SNIPING_EXTENSION_SECONDS = 60;
   public static final long LIFECYCLE_TICK_SECONDS = 1;
 
+  /** Ngăn khởi tạo trực tiếp lớp cấu hình tĩnh. */
   private AppConfig() {}
 
-  /**
-   * Mục tiêu: Lấy cổng TCP Server từ biến môi trường hoặc giá trị mặc định.
-   * Lý do: Cho phép thay đổi cổng linh hoạt khi triển khai trên máy khác nhau.
-   * Triển khai: Đọc biến môi trường SERVER_PORT và fallback về SERVER_PORT mặc định.
-   */
+  /** Lấy cổng TCP Server từ biến môi trường hoặc dùng giá trị mặc định. */
   public static int getServerPort() {
     String env = System.getenv("SERVER_PORT");
     if (env != null && !env.isBlank()) {

@@ -99,6 +99,7 @@ public class AuctionEventManager implements AuctionObserver {
     broadcast(auction.getId(), Response.push("AUCTION_EXTENDED", "Phiên đấu giá đã được gia hạn", data));
   }
 
+  /** Phát sự kiện phiên đấu giá đã kết thúc tới các Client đang theo dõi. */
   @Override
   public void onAuctionClosed(Auction auction) {
     if (auction == null) {
@@ -138,12 +139,14 @@ public class AuctionEventManager implements AuctionObserver {
   private static final class MapSubscriptions {
     private final ConcurrentHashMap<String, Set<ClientHandler>> map = new ConcurrentHashMap<>();
 
+    /** Thêm ClientHandler vào tập người theo dõi của auctionId. */
     void subscribe(String auctionId, ClientHandler client) {
       if (auctionId != null && client != null) {
         map.computeIfAbsent(auctionId, k -> ConcurrentHashMap.newKeySet()).add(client);
       }
     }
 
+    /** Xóa ClientHandler khỏi tập người theo dõi của auctionId. */
     void unsubscribe(String auctionId, ClientHandler client) {
       Set<ClientHandler> set = map.get(auctionId);
       if (set != null) {
@@ -151,6 +154,7 @@ public class AuctionEventManager implements AuctionObserver {
       }
     }
 
+    /** Xóa ClientHandler khỏi mọi tập người theo dõi trong bản đồ. */
     void unsubscribeAll(ClientHandler client) {
       map.values().forEach(set -> set.remove(client));
     }

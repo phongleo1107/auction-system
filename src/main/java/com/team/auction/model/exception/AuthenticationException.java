@@ -7,6 +7,7 @@ package com.team.auction.model.exception;
  */
 public class AuthenticationException extends AuctionException {
 
+  /** Khởi tạo ngoại lệ xác thực hoặc phân quyền với thông điệp lỗi. */
   public AuthenticationException(String message) {
     super(message);
   }

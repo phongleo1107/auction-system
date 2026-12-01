@@ -13,18 +13,10 @@ public class Response {
   private Object data;
   private String requestId;
 
-  /**
-   * Mục tiêu: Constructor mặc định phục vụ deserialize JSON.
-   * Lý do: Gson cần constructor không tham số để khởi tạo đối tượng.
-   * Triển khai: Khởi tạo rỗng.
-   */
+  /** Khởi tạo đối tượng Response rỗng phục vụ deserialize JSON. */
   public Response() {}
 
-  /**
-   * Mục tiêu: Tạo Response đầy đủ thông tin.
-   * Lý do: Dùng chung cho các factory method success, error và push.
-   * Triển khai: Gán các trường tương ứng.
-   */
+  /** Khởi tạo Response với đầy đủ thông tin phản hồi. */
   public Response(String action, ResponseStatus status, String message, Object data, String requestId) {
     this.action = action;
     this.status = status;
@@ -33,38 +25,47 @@ public class Response {
     this.requestId = requestId;
   }
 
+  /** Tạo Response thành công kèm dữ liệu và requestId. */
   public static Response success(String action, String message, Object data, String requestId) {
     return new Response(action, ResponseStatus.SUCCESS, message, data, requestId);
   }
 
+  /** Tạo Response lỗi kèm thông báo và requestId. */
   public static Response error(String action, String message, String requestId) {
     return new Response(action, ResponseStatus.ERROR, message, null, requestId);
   }
 
+  /** Tạo Response sự kiện đẩy realtime từ Server tới Client. */
   public static Response push(String action, String message, Object data) {
     return new Response(action, ResponseStatus.PUSH, message, data, null);
   }
 
+  /** Kiểm tra phản hồi có trạng thái SUCCESS hay không. */
   public boolean isSuccess() {
     return status == ResponseStatus.SUCCESS;
   }
 
+  /** Lấy tên hành động gắn với phản hồi. */
   public String getAction() {
     return action;
   }
 
+  /** Lấy trạng thái phản hồi. */
   public ResponseStatus getStatus() {
     return status;
   }
 
+  /** Lấy thông điệp mô tả kết quả phản hồi. */
   public String getMessage() {
     return message;
   }
 
+  /** Lấy dữ liệu đính kèm của phản hồi. */
   public Object getData() {
     return data;
   }
 
+  /** Lấy mã định danh requestId tương ứng của phản hồi. */
   public String getRequestId() {
     return requestId;
   }
