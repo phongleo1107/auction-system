@@ -1,6 +1,9 @@
 package com.team.auction.client.controller;
 
 import com.team.auction.client.ClientApp;
+import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.PasswordToggle;
+import java.math.BigDecimal;
 import java.util.regex.Pattern;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -12,11 +15,12 @@ import javafx.scene.control.ToggleButton;
 
 /**
  * Mục tiêu: Điều khiển màn hình Đăng ký tài khoản mới (register.fxml).
- * Lý do: Kiểm tra hợp lệ thông tin người dùng (họ tên, tên đăng nhập, email, mật khẩu, số dư) trước khi gửi Server.
- * Triển khai: Liên kết các trường @FXML, tách hàm validate thuần để dễ kiểm thử và cập nhật thông báo bằng Platform.runLater.
+ * Lý do: Kiểm tra hợp lệ họ tên, tên đăng nhập, email, mật khẩu >= 6 ký tự và số dư ban đầu > 0.
+ * Triển khai: Gắn PasswordToggle, MoneyInputFormatter và tách hàm validate thuần dễ kiểm thử.
  */
 public class RegisterController {
 
+  private static final int MIN_PASSWORD_LENGTH = 6;
   private static final Pattern EMAIL_PATTERN =
       Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
@@ -31,34 +35,45 @@ public class RegisterController {
   @FXML private Label messageLabel;
 
   /**
-   * Mục tiêu: Khởi tạo trạng thái ban đầu cho màn hình Đăng ký sau khi nạp FXML.
-   * Lý do: Đảm bảo thông báo lỗi ban đầu trống sạch khi người dùng mở form.
-   * Triển khai: Đặt chuỗi rỗng cho messageLabel nếu khác null.
+   * Mục tiêu: Khởi tạo trạng thái ban đầu và gắn tiện ích nhập liệu cho màn hình Đăng ký.
+   * Lý do: Hỗ trợ ẩn/hiện mật khẩu và tự động định dạng số dư theo dấu phẩy (VD: 1,000,000).
+   * Triển khai: Gọi PasswordToggle.bind(...) và MoneyInputFormatter.attach(balanceField).
    */
   @FXML
   public void initialize() {
+    PasswordToggle.bind(passwordField, passwordVisibleField, togglePasswordButton);
+    MoneyInputFormatter.attach(balanceField);
     if (messageLabel != null) {
       messageLabel.setText("");
     }
   }
 
   /**
-   * Mục tiêu: Kiểm tra dữ liệu nhập cơ bản khi người dùng nhấn nút Đăng ký.
-   * Lý do: Chặn sớm dữ liệu thiếu hoặc sai định dạng email ngay trên giao diện Client.
-   * Triển khai: Gọi validateBasicInfo(...) và hiển thị lỗi nếu chưa hợp lệ.
+   * Mục tiêu: Kiểm tra toàn bộ dữ liệu nhập trên form khi người dùng nhấn nút Đăng ký.
+   * Lý do: Đảm bảo mọi ràng buộc nghiệp vụ cơ bản đạt chuẩn trước khi gửi yêu cầu lên Server.
+   * Triển khai: Gọi validateBasicInfo(...) và validatePasswordAndBalance(...) để kiểm tra đầy đủ 5 trường.
    */
   @FXML
   public void handleRegister() {
     String fullName = fullNameField != null ? fullNameField.getText().trim() : "";
     String username = usernameField != null ? usernameField.getText().trim() : "";
     String email = emailField != null ? emailField.getText().trim() : "";
+    String password = passwordField != null ? passwordField.getText() : "";
+    String balanceText = balanceField != null ? balanceField.getText().trim() : "";
 
     String basicError = validateBasicInfo(fullName, username, email);
     if (basicError != null) {
       setMessage(basicError, true);
       return;
     }
-    setMessage("Thông tin cơ bản hợp lệ.", false);
+
+    String securityError = validatePasswordAndBalance(password, balanceText);
+    if (securityError != null) {
+      setMessage(securityError, true);
+      return;
+    }
+
+    setMessage("Đang gửi yêu cầu đăng ký tới máy chủ...", false);
   }
 
   /**
@@ -78,6 +93,22 @@ public class RegisterController {
     }
     if (!isValidEmail(email)) {
       return "Email không đúng định dạng (VD: ten@gmail.com)!";
+    }
+    return null;
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra mật khẩu tối thiểu 6 ký tự và số dư ban đầu lớn hơn 0.
+   * Lý do: Đáp ứng đúng yêu cầu bảo mật tối thiểu và định dạng tiền tệ của màn hình Đăng ký.
+   * Triển khai: Kiểm tra độ dài password >= 6 và parse số dư bằng MoneyInputFormatter.parseAmount().
+   */
+  public static String validatePasswordAndBalance(String password, String balanceText) {
+    if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+      return "Mật khẩu phải có ít nhất " + MIN_PASSWORD_LENGTH + " ký tự!";
+    }
+    BigDecimal balance = MoneyInputFormatter.parseAmount(balanceText);
+    if (balance == null || balance.compareTo(BigDecimal.ZERO) <= 0) {
+      return "Số dư ban đầu phải là số lớn hơn 0 (VD: 1,000,000)!";
     }
     return null;
   }
