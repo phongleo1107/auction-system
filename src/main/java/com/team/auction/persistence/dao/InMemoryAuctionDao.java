@@ -3,13 +3,14 @@ package com.team.auction.persistence.dao;
 import com.team.auction.model.entity.Auction;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Mục tiêu: Cài đặt lưu trữ phiên đấu giá trong bộ nhớ RAM bằng ConcurrentHashMap.
  * Lý do: Cho phép truy xuất phiên đấu giá an toàn luồng với độ trễ thấp.
- * Triển khai: TODO hoàn thiện save và findBySellerId.
+ * Triển khai: Lưu theo auctionId trong ConcurrentHashMap và lọc danh sách bất biến theo sellerId.
  */
 public class InMemoryAuctionDao implements AuctionDao {
 
@@ -18,7 +19,9 @@ public class InMemoryAuctionDao implements AuctionDao {
   /** Lưu mới hoặc cập nhật phiên đấu giá vào bộ nhớ. */
   @Override
   public void save(Auction auction) {
-    throw new UnsupportedOperationException("TODO: Lưu Auction vào InMemoryAuctionDao");
+    Objects.requireNonNull(auction, "auction không được null");
+    Objects.requireNonNull(auction.getId(), "auction.id không được null");
+    storage.put(auction.getId(), auction);
   }
 
   /** Tìm phiên đấu giá trong bộ nhớ theo mã định danh. */
@@ -30,7 +33,12 @@ public class InMemoryAuctionDao implements AuctionDao {
   /** Lọc danh sách phiên đấu giá theo mã người bán. */
   @Override
   public List<Auction> findBySellerId(String sellerId) {
-    throw new UnsupportedOperationException("TODO: Lọc Auction theo sellerId");
+    if (sellerId == null || sellerId.isBlank()) {
+      return List.of();
+    }
+    return storage.values().stream()
+        .filter(auction -> sellerId.equals(auction.getSellerId()))
+        .toList();
   }
 
   /** Trả về bản sao danh sách toàn bộ phiên đấu giá đang lưu. */
