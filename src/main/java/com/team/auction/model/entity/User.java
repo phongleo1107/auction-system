@@ -41,9 +41,17 @@ public class User extends Entity {
     this.status = UserStatus.ACTIVE;
   }
 
-  /** Kiểm tra và tạm giữ một khoản tiền từ số dư người dùng một cách an toàn luồng. */
+  /** Kiểm tra và tạm giữ một khoản tiền từ số dư người dùng một cách nguyên tử và an toàn luồng. */
   public synchronized boolean tryReserve(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Tạm giữ số dư nguyên tử trong User.tryReserve");
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException("Số tiền tạm giữ phải lớn hơn 0");
+    }
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    if (current.compareTo(amount) < 0) {
+      return false;
+    }
+    balance = current.subtract(amount);
+    return true;
   }
 
   /** Hoàn trả lại số tiền đã tạm giữ vào số dư của người dùng. */
