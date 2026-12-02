@@ -184,10 +184,42 @@ public class ProfileController {
     });
   }
 
-  /** Xử lý lưu thông tin họ tên và email cá nhân. */
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ họ tên và email rồi cập nhật vào ClientModel.
+   * Lý do: Ngăn lưu thông tin rỗng hoặc email sai định dạng trên màn hình Hồ sơ.
+   * Triển khai: Gọi validateProfileUpdate(...), cập nhật ClientModel và làm mới giao diện.
+   */
   @FXML
   public void handleSaveProfile() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    String fullName = fullNameField != null ? fullNameField.getText().trim() : "";
+    String email = emailField != null ? emailField.getText().trim() : "";
+
+    String error = validateProfileUpdate(fullName, email);
+    if (error != null) {
+      setLabelMessage(profileMessageLabel, error, true);
+      return;
+    }
+
+    ClientModel model = ClientModel.getInstance();
+    model.setFullName(fullName);
+    model.setEmail(email);
+    renderUserSummary();
+    setLabelMessage(profileMessageLabel, "Đã lưu thay đổi thông tin cá nhân.", false);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ họ tên và email khi cập nhật hồ sơ cá nhân.
+   * Lý do: Tách hàm kiểm tra thuần để tái sử dụng và viết unit test độc lập.
+   * Triển khai: Kiểm tra fullName không rỗng và email hợp lệ theo RegisterController.isValidEmail().
+   */
+  public static String validateProfileUpdate(String fullName, String email) {
+    if (fullName == null || fullName.isBlank()) {
+      return "Họ và tên không được để trống!";
+    }
+    if (!RegisterController.isValidEmail(email)) {
+      return "Email không đúng định dạng (VD: ten@gmail.com)!";
+    }
+    return null;
   }
 
   /** Gửi yêu cầu đổi mật khẩu tài khoản lên Server. */
