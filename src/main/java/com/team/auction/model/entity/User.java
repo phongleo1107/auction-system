@@ -2,6 +2,7 @@ package com.team.auction.model.entity;
 
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.enums.UserStatus;
+import com.team.auction.security.PasswordEncoder;
 import java.math.BigDecimal;
 
 /**
@@ -64,6 +65,25 @@ public class User extends Entity {
     validatePositiveAmount(amount, "Số tiền doanh thu");
     BigDecimal current = revenue != null ? revenue : BigDecimal.ZERO;
     revenue = current.add(amount);
+  }
+
+  /** Kiểm tra tài khoản hiện có đủ số dư cho một mức tiền chỉ định hay không. */
+  public synchronized boolean hasEnoughBalance(BigDecimal amount) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+      return false;
+    }
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    return current.compareTo(amount) >= 0;
+  }
+
+  /** Xác thực mật khẩu thô với salt và hash hiện tại của người dùng một cách an toàn luồng. */
+  public synchronized boolean checkPassword(String rawPassword) {
+    return PasswordEncoder.verify(rawPassword, passwordSalt, passwordHash);
+  }
+
+  /** Kiểm tra tài khoản người dùng có đang hoạt động hay không. */
+  public boolean isActive() {
+    return status == UserStatus.ACTIVE;
   }
 
   /** Kiểm tra số tiền giao dịch phải khác null và lớn hơn 0. */
@@ -170,5 +190,12 @@ public class User extends Entity {
     if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
       throw new IllegalArgumentException(fieldName + " không được âm hoặc null");
     }
+  }
+
+  /** Trả về biểu diễn chuỗi an toàn của người dùng mà không lộ hash hay salt mật khẩu. */
+  @Override
+  public String toString() {
+    return "User{id='" + id + "', username='" + username + "', role=" + role
+        + ", status=" + status + '}';
   }
 }
