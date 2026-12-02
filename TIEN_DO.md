@@ -54,7 +54,7 @@ Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và
 ### Công việc rõ ràng (Task list)
 
 - [x] Tạo các interface DAO (`UserDao`, `ItemDao`, `AuctionDao`, `BidTransactionDao`, `AutoBidDao`) và implementation `InMemory*Dao` dùng `ConcurrentHashMap`.
-- [ ] Xây dựng `UserManager`: đăng ký (kiểm tra email, mật khẩu >= 6 ký tự, trùng username/email), đăng nhập qua `PasswordEncoder`, đổi mật khẩu, nạp tiền, khóa/mở khóa tài khoản (Admin).
+- [x] Xây dựng `UserManager`: đăng ký (kiểm tra email, mật khẩu >= 6 ký tự, trùng username/email), đăng nhập qua `PasswordEncoder`, đổi mật khẩu, nạp tiền, khóa/mở khóa tài khoản (Admin).
 - [ ] Xây dựng `ItemManager`: tạo sản phẩm qua `ItemFactory`, lấy danh sách sản phẩm theo Seller.
 - [x] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
 - [ ] Xây dựng `BidManager`: đặt giá thủ công, xử lý Auto-Bid (tự nâng giá theo mức tối đa), Anti-Sniping (gia hạn phiên ở giây cuối), hoàn tiền người bị vượt giá và phát sự kiện tới `AuctionObserver`.
