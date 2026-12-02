@@ -1,8 +1,10 @@
 package com.team.auction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.model.enums.ItemCategory;
@@ -32,8 +34,8 @@ class BacklogTodoTest {
     assertNotEquals(salt1, salt2);
     String hash1 = PasswordEncoder.hash("123456", salt1);
     assertEquals(64, hash1.length());
-    assertThrows(UnsupportedOperationException.class,
-        () -> PasswordEncoder.verify("123456", salt1, hash1));
+    assertTrue(PasswordEncoder.verify("123456", salt1, hash1));
+    assertFalse(PasswordEncoder.verify("sai", salt1, hash1));
     assertThrows(UnsupportedOperationException.class, DataSeeder::run);
     assertThrows(UnsupportedOperationException.class, () ->
         ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",

@@ -9,7 +9,7 @@ import java.util.HexFormat;
 /**
  * Mục tiêu: Mã hóa và kiểm tra mật khẩu người dùng bằng thuật toán SHA-256 kèm salt ngẫu nhiên.
  * Lý do: Không lưu mật khẩu dạng văn bản thuần và tránh trùng mã băm giữa các tài khoản.
- * Triển khai: Sinh salt ngẫu nhiên 16 byte hex, băm SHA-256(salt + rawPassword); verify() sẽ hoàn thiện tiếp.
+ * Triển khai: Dùng SecureRandom sinh salt 16 byte hex, băm SHA-256(salt + rawPassword) và so khớp hằng thời gian.
  */
 public final class PasswordEncoder {
 
@@ -41,8 +41,15 @@ public final class PasswordEncoder {
     }
   }
 
-  /** Kiểm tra mật khẩu nhập vào có khớp với chuỗi băm đã lưu hay không. */
+  /** Kiểm tra mật khẩu nhập vào có khớp với chuỗi băm đã lưu bằng so sánh hằng thời gian. */
   public static boolean verify(String rawPassword, String salt, String storedHash) {
-    throw new UnsupportedOperationException("TODO: Xác thực mật khẩu với salt và hash");
+    if (rawPassword == null || salt == null || salt.isBlank()
+        || storedHash == null || storedHash.isBlank()) {
+      return false;
+    }
+    String computedHash = hash(rawPassword, salt);
+    return MessageDigest.isEqual(
+        computedHash.getBytes(StandardCharsets.UTF_8),
+        storedHash.getBytes(StandardCharsets.UTF_8));
   }
 }
