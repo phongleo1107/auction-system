@@ -43,9 +43,7 @@ public class User extends Entity {
 
   /** Kiểm tra và tạm giữ một khoản tiền từ số dư người dùng một cách nguyên tử và an toàn luồng. */
   public synchronized boolean tryReserve(BigDecimal amount) {
-    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-      throw new IllegalArgumentException("Số tiền tạm giữ phải lớn hơn 0");
-    }
+    validatePositiveAmount(amount, "Số tiền tạm giữ");
     BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
     if (current.compareTo(amount) < 0) {
       return false;
@@ -54,14 +52,25 @@ public class User extends Entity {
     return true;
   }
 
-  /** Hoàn trả lại số tiền đã tạm giữ vào số dư của người dùng. */
+  /** Hoàn trả lại số tiền đã tạm giữ vào số dư khả dụng của người dùng. */
   public synchronized void release(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Hoàn lại số dư đã tạm giữ");
+    validatePositiveAmount(amount, "Số tiền hoàn trả");
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    balance = current.add(amount);
   }
 
   /** Cộng thêm khoản tiền bán hàng vào tổng doanh thu của người bán. */
   public synchronized void addRevenue(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Cộng doanh thu cho Seller");
+    validatePositiveAmount(amount, "Số tiền doanh thu");
+    BigDecimal current = revenue != null ? revenue : BigDecimal.ZERO;
+    revenue = current.add(amount);
+  }
+
+  /** Kiểm tra số tiền giao dịch phải khác null và lớn hơn 0. */
+  private static void validatePositiveAmount(BigDecimal amount, String fieldName) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException(fieldName + " phải lớn hơn 0");
+    }
   }
 
   /** Lấy tên đăng nhập của người dùng. */
