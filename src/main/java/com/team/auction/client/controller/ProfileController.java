@@ -3,6 +3,7 @@ package com.team.auction.client.controller;
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.PasswordToggle;
 import java.io.File;
 import java.util.Locale;
 import javafx.application.Platform;
@@ -64,6 +65,9 @@ public class ProfileController {
   @FXML
   public void initialize() {
     MoneyInputFormatter.attach(topUpField);
+    PasswordToggle.bind(oldPasswordField, oldPasswordVisibleField, toggleOldPasswordButton);
+    PasswordToggle.bind(newPasswordField, newPasswordVisibleField, toggleNewPasswordButton);
+    PasswordToggle.bind(confirmPasswordField, confirmPasswordVisibleField, toggleConfirmPasswordButton);
     renderUserSummary();
     applyAvatarImage(ClientModel.getInstance().getAvatarPath());
   }
@@ -222,10 +226,44 @@ public class ProfileController {
     return null;
   }
 
-  /** Gửi yêu cầu đổi mật khẩu tài khoản lên Server. */
+  /**
+   * Mục tiêu: Kiểm tra dữ liệu nhập trên form Đổi mật khẩu trước khi gửi lên Server.
+   * Lý do: Ngăn gửi mật khẩu mới dưới 6 ký tự hoặc xác nhận không trùng khớp.
+   * Triển khai: Gọi validatePasswordChange(...) và hiển thị thông báo trên passwordMessageLabel.
+   */
   @FXML
   public void handleChangePassword() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    String oldPass = oldPasswordField != null ? oldPasswordField.getText() : "";
+    String newPass = newPasswordField != null ? newPasswordField.getText() : "";
+    String confirmPass = confirmPasswordField != null ? confirmPasswordField.getText() : "";
+
+    String error = validatePasswordChange(oldPass, newPass, confirmPass);
+    if (error != null) {
+      setLabelMessage(passwordMessageLabel, error, true);
+      return;
+    }
+    setLabelMessage(passwordMessageLabel, "Đang gửi yêu cầu đổi mật khẩu...", false);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ mật khẩu cũ, mật khẩu mới (>= 6 ký tự) và xác nhận mật khẩu.
+   * Lý do: Tách hàm kiểm tra thuần giúp tái sử dụng và dễ viết unit test.
+   * Triển khai: Kiểm tra mật khẩu cũ không rỗng, mật khẩu mới >= 6 ký tự, khác mật khẩu cũ và khớp xác nhận.
+   */
+  public static String validatePasswordChange(String oldPass, String newPass, String confirmPass) {
+    if (oldPass == null || oldPass.isEmpty()) {
+      return "Vui lòng nhập mật khẩu hiện tại!";
+    }
+    if (newPass == null || newPass.length() < 6) {
+      return "Mật khẩu mới phải có ít nhất 6 ký tự!";
+    }
+    if (newPass.equals(oldPass)) {
+      return "Mật khẩu mới phải khác mật khẩu hiện tại!";
+    }
+    if (!newPass.equals(confirmPass)) {
+      return "Xác nhận mật khẩu mới không trùng khớp!";
+    }
+    return null;
   }
 
   /** Gửi yêu cầu nạp tiền vào tài khoản lên Server. */
