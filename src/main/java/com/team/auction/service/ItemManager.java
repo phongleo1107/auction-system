@@ -3,9 +3,12 @@ package com.team.auction.service;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.exception.AuctionException;
+import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.persistence.dao.InMemoryItemDao;
 import com.team.auction.persistence.dao.ItemDao;
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +16,7 @@ import java.util.Optional;
 /**
  * Mục tiêu: Singleton quản lý nghiệp vụ sản phẩm đấu giá.
  * Lý do: Tập trung tạo sản phẩm qua ItemFactory và truy vấn sản phẩm của người bán.
- * Triển khai: TODO sử dụng ItemDao và ItemFactory.
+ * Triển khai: Dùng ItemDao và ItemFactory để validate, khởi tạo, lưu và tra cứu sản phẩm.
  */
 public final class ItemManager {
 
@@ -40,17 +43,55 @@ public final class ItemManager {
   public Item createItem(ItemCategory category, String name, String description,
       String sellerId, BigDecimal startingPrice, ItemCondition condition,
       Map<String, Object> attributes) {
-    throw new UnsupportedOperationException("TODO: Tạo Item bằng ItemFactory và lưu qua ItemDao");
+    if (name == null || name.isBlank()) {
+      throw new AuctionException("Tên sản phẩm không được để trống");
+    }
+    if (sellerId == null || sellerId.isBlank()) {
+      throw new AuctionException("Mã người bán không được để trống");
+    }
+    if (startingPrice == null || startingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new AuctionException("Giá khởi điểm phải lớn hơn 0");
+    }
+
+    ItemCategory effectiveCategory = category != null ? category : ItemCategory.OTHER;
+    ItemCondition effectiveCondition = condition != null ? condition : ItemCondition.USED;
+    String trimmedName = name.trim();
+    String normalizedDescription = description != null ? description.trim() : "";
+    String trimmedSellerId = sellerId.trim();
+    Map<String, Object> safeAttributes =
+        attributes != null ? attributes : Collections.emptyMap();
+
+    Item item = ItemFactory.createItem(
+        effectiveCategory,
+        trimmedName,
+        normalizedDescription,
+        trimmedSellerId,
+        startingPrice,
+        effectiveCondition,
+        safeAttributes);
+    itemDao.save(item);
+    return item;
   }
 
   /** Tìm kiếm thông tin sản phẩm theo mã định danh. */
   public Optional<Item> findById(String itemId) {
+    if (itemId == null || itemId.isBlank()) {
+      return Optional.empty();
+    }
     return itemDao.findById(itemId);
   }
 
   /** Lấy danh sách sản phẩm thuộc về một người bán cụ thể. */
   public List<Item> findBySellerId(String sellerId) {
-    return itemDao.findBySellerId(sellerId);
+    if (sellerId == null || sellerId.isBlank()) {
+      return List.of();
+    }
+    return itemDao.findBySellerId(sellerId.trim());
+  }
+
+  /** Lấy toàn bộ danh sách sản phẩm hiện có trong hệ thống. */
+  public List<Item> findAll() {
+    return itemDao.findAll();
   }
 
   /** Đếm tổng số sản phẩm hiện có trong hệ thống. */
