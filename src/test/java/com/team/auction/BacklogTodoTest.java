@@ -7,7 +7,6 @@ import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.security.PasswordEncoder;
-import com.team.auction.service.BidManager;
 import java.math.BigDecimal;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,5 @@ class BacklogTodoTest {
     assertThrows(UnsupportedOperationException.class, () ->
         ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
             BigDecimal.TEN, ItemCondition.NEW, Map.of()));
-    assertThrows(UnsupportedOperationException.class, () ->
-        BidManager.getInstance().getBidHistory("a1"));
   }
 }
