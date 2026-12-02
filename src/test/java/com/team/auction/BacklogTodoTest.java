@@ -1,5 +1,7 @@
 package com.team.auction;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.team.auction.bootstrap.DataSeeder;
@@ -24,7 +26,14 @@ class BacklogTodoTest {
   /** Kiểm tra các phương thức TODO ném UnsupportedOperationException trước khi hoàn thiện. */
   @Test
   void todoMethodsThrowUnsupportedUntilImplemented() {
-    assertThrows(UnsupportedOperationException.class, PasswordEncoder::generateSalt);
+    String salt1 = PasswordEncoder.generateSalt();
+    String salt2 = PasswordEncoder.generateSalt();
+    assertEquals(32, salt1.length());
+    assertNotEquals(salt1, salt2);
+    String hash1 = PasswordEncoder.hash("123456", salt1);
+    assertEquals(64, hash1.length());
+    assertThrows(UnsupportedOperationException.class,
+        () -> PasswordEncoder.verify("123456", salt1, hash1));
     assertThrows(UnsupportedOperationException.class, DataSeeder::run);
     assertThrows(UnsupportedOperationException.class, () ->
         ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
