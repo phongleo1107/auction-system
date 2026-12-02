@@ -461,16 +461,38 @@ public class ProfileController {
     worker.start();
   }
 
-  /** Điều hướng quay lại màn hình danh sách phiên đấu giá. */
+  /**
+   * Mục tiêu: Điều hướng quay lại màn hình danh sách các phiên đấu giá.
+   * Lý do: Cho phép người dùng trở về sàn đấu giá sau khi xem hoặc cập nhật hồ sơ.
+   * Triển khai: Gọi ClientApp.switchScene("auction_list.fxml").
+   */
   @FXML
   public void goBack() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientApp.switchScene("auction_list.fxml");
   }
 
-  /** Đăng xuất tài khoản và xóa phiên đăng nhập hiện tại. */
+  /**
+   * Mục tiêu: Đăng xuất tài khoản hiện tại, thông báo tới Server và xóa toàn bộ phiên cục bộ.
+   * Lý do: Đảm bảo an toàn tài khoản khi chuyển người dùng và giải phóng Socket sạch sẽ.
+   * Triển khai: Gửi LOGOUT bất đồng bộ trên luồng nền, gọi ClientModel.clearSession() rồi chuyển về login.fxml.
+   */
   @FXML
   public void handleLogout() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    Thread worker = new Thread(() -> {
+      try {
+        if (model.isConnected()) {
+          model.sendAndWait(ActionType.LOGOUT.name(), Collections.emptyMap(), 2000L);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } finally {
+        model.clearSession();
+        ClientApp.switchScene("login.fxml");
+      }
+    }, "client-logout-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /** Khóa hoặc mở lại Button an toàn trên JavaFX Application Thread. */
