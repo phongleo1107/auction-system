@@ -4,8 +4,14 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.PasswordToggle;
+import com.team.auction.protocol.ActionType;
+import com.team.auction.protocol.Response;
 import java.io.File;
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -20,10 +26,12 @@ import javafx.stage.FileChooser;
 
 /**
  * Mục tiêu: Điều khiển màn hình Hồ sơ cá nhân (profile.fxml) theo mô hình MVC phía Client.
- * Lý do: Hiển thị thông tin tài khoản (họ tên, vai trò, số dư, doanh thu) và quản lý thao tác cá nhân.
- * Triển khai: Nạp dữ liệu từ ClientModel lên giao diện qua Platform.runLater và gắn MoneyInputFormatter.
+ * Lý do: Hiển thị thông tin tài khoản, số dư, doanh thu và thực hiện đổi mật khẩu, nạp tiền qua Server JSON.
+ * Triển khai: Gọi GET_PROFILE, UPDATE_PASSWORD, TOP_UP bất đồng bộ trên luồng nền và cập nhật UI qua Platform.runLater.
  */
 public class ProfileController {
+
+  private static final long RESPONSE_TIMEOUT_MS = 5000L;
 
   @FXML private ImageView avatarImageView;
   @FXML private Label avatarInitialLabel;
@@ -59,8 +67,8 @@ public class ProfileController {
 
   /**
    * Mục tiêu: Khởi tạo màn hình Hồ sơ cá nhân sau khi FXML được nạp.
-   * Lý do: Gắn bộ định dạng tiền cho ô nạp tiền và hiển thị ngay thông tin user hiện có trong ClientModel.
-   * Triển khai: Gọi MoneyInputFormatter.attach(topUpField) và renderUserSummary().
+   * Lý do: Gắn tiện ích nhập liệu, hiển thị thông tin cục bộ ngay lập tức và đồng bộ mới nhất từ Server.
+   * Triển khai: Gắn MoneyInputFormatter, 3 PasswordToggle, renderUserSummary() và gọi fetchProfileAsync().
    */
   @FXML
   public void initialize() {
@@ -70,6 +78,73 @@ public class ProfileController {
     PasswordToggle.bind(confirmPasswordField, confirmPasswordVisibleField, toggleConfirmPasswordButton);
     renderUserSummary();
     applyAvatarImage(ClientModel.getInstance().getAvatarPath());
+    fetchProfileAsync();
+  }
+
+  /**
+   * Mục tiêu: Đồng bộ hồ sơ người dùng mới nhất từ Server qua action GET_PROFILE trên luồng nền.
+   * Lý do: Đảm bảo số dư và doanh thu trên màn hình luôn phản ánh đúng dữ liệu hiện tại của Server.
+   * Triển khai: Kiểm tra isConnected(), gửi GET_PROFILE qua ClientModel.sendAndWait() và cập nhật ClientModel.
+   */
+  private void fetchProfileAsync() {
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      return;
+    }
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.GET_PROFILE.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess() && res.getData() instanceof Map<?, ?> map) {
+          applyProfileMap(model, map);
+          renderUserSummary();
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-profile-fetch");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Áp dụng dữ liệu hồ sơ nhận từ JSON Map vào ClientModel. */
+  private void applyProfileMap(ClientModel model, Map<?, ?> map) {
+    Object fullName = map.get("fullName");
+    if (fullName != null && !fullName.toString().isBlank()) {
+      model.setFullName(fullName.toString());
+    }
+    Object email = map.get("email");
+    if (email != null && !email.toString().isBlank()) {
+      model.setEmail(email.toString());
+    }
+    Object role = map.get("role");
+    if (role != null && !role.toString().isBlank()) {
+      model.setRole(role.toString());
+    }
+    Object status = map.get("status");
+    if (status != null && !status.toString().isBlank()) {
+      model.setUserStatus(status.toString());
+    }
+    BigDecimal balance = parseBigDecimal(map.get("balance"));
+    if (balance != null) {
+      model.setBalance(balance);
+    }
+    BigDecimal revenue = parseBigDecimal(map.get("revenue"));
+    if (revenue != null) {
+      model.setRevenue(revenue);
+    }
+  }
+
+  /** Chuyển đổi an toàn giá trị số từ JSON sang BigDecimal. */
+  private BigDecimal parseBigDecimal(Object raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return new BigDecimal(raw.toString());
+    } catch (NumberFormatException e) {
+      return null;
+    }
   }
 
   /**
@@ -152,7 +227,8 @@ public class ProfileController {
     FileChooser chooser = new FileChooser();
     chooser.setTitle("Chọn ảnh đại diện");
     chooser.getExtensionFilters().add(
-        new FileChooser.ExtensionFilter("Ảnh (*.png, *.jpg, *.jpeg, *.gif)", "*.png", "*.jpg", "*.jpeg", "*.gif"));
+        new FileChooser.ExtensionFilter(
+            "Ảnh (*.png, *.jpg, *.jpeg, *.gif)", "*.png", "*.jpg", "*.jpeg", "*.gif"));
 
     File selected = chooser.showOpenDialog(ClientApp.getPrimaryStage());
     if (selected != null && selected.exists()) {
@@ -227,9 +303,9 @@ public class ProfileController {
   }
 
   /**
-   * Mục tiêu: Kiểm tra dữ liệu nhập trên form Đổi mật khẩu trước khi gửi lên Server.
-   * Lý do: Ngăn gửi mật khẩu mới dưới 6 ký tự hoặc xác nhận không trùng khớp.
-   * Triển khai: Gọi validatePasswordChange(...) và hiển thị thông báo trên passwordMessageLabel.
+   * Mục tiêu: Kiểm tra hợp lệ và gửi yêu cầu UPDATE_PASSWORD bất đồng bộ lên Server.
+   * Lý do: Cho phép người dùng đổi mật khẩu an toàn mà không làm treo giao diện JavaFX.
+   * Triển khai: Gọi validatePasswordChange(...), khóa nút tạm thời và gửi payload JSON trên luồng nền.
    */
   @FXML
   public void handleChangePassword() {
@@ -242,7 +318,56 @@ public class ProfileController {
       setLabelMessage(passwordMessageLabel, error, true);
       return;
     }
+
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(passwordMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+
+    setButtonDisabled(changePasswordButton, true);
     setLabelMessage(passwordMessageLabel, "Đang gửi yêu cầu đổi mật khẩu...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("oldPassword", oldPass);
+        payload.put("newPassword", newPass);
+
+        Response res = model.sendAndWait(ActionType.UPDATE_PASSWORD.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(passwordMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(passwordMessageLabel, "Đổi mật khẩu thành công!", false);
+          Platform.runLater(() -> {
+            if (oldPasswordField != null) {
+              oldPasswordField.clear();
+            }
+            if (newPasswordField != null) {
+              newPasswordField.clear();
+            }
+            if (confirmPasswordField != null) {
+              confirmPasswordField.clear();
+            }
+          });
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              passwordMessageLabel,
+              err != null && !err.isBlank() ? err : "Đổi mật khẩu không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(passwordMessageLabel, "Thao tác đổi mật khẩu bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(changePasswordButton, false);
+      }
+    }, "client-change-password");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /**
@@ -266,10 +391,74 @@ public class ProfileController {
     return null;
   }
 
-  /** Gửi yêu cầu nạp tiền vào tài khoản lên Server. */
+  /**
+   * Mục tiêu: Kiểm tra số tiền nạp hợp lệ (> 0) và gửi yêu cầu TOP_UP bất đồng bộ lên Server.
+   * Lý do: Cho phép người dùng nạp thêm tiền vào ví và cập nhật số dư ngay lập tức.
+   * Triển khai: Parse số tiền bằng MoneyInputFormatter, gửi TOP_UP qua ClientModel và đồng bộ số dư mới.
+   */
   @FXML
   public void handleTopUp() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    String amountText = topUpField != null ? topUpField.getText().trim() : "";
+    BigDecimal amount = MoneyInputFormatter.parseAmount(amountText);
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      setLabelMessage(topUpMessageLabel, "Số tiền nạp phải lớn hơn 0!", true);
+      return;
+    }
+
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(topUpMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+
+    setButtonDisabled(topUpButton, true);
+    setLabelMessage(topUpMessageLabel, "Đang nạp tiền...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("amount", amount);
+
+        Response res = model.sendAndWait(ActionType.TOP_UP.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(topUpMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          if (res.getData() instanceof Map<?, ?> map && map.get("balance") != null) {
+            BigDecimal updated = parseBigDecimal(map.get("balance"));
+            if (updated != null) {
+              model.setBalance(updated);
+            }
+          } else {
+            model.setBalance(model.getBalance().add(amount));
+          }
+          renderUserSummary();
+          setLabelMessage(
+              topUpMessageLabel,
+              "Nạp thành công " + MoneyInputFormatter.formatCommaVnd(amount) + "!",
+              false);
+          Platform.runLater(() -> {
+            if (topUpField != null) {
+              topUpField.clear();
+            }
+          });
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              topUpMessageLabel,
+              err != null && !err.isBlank() ? err : "Nạp tiền không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(topUpMessageLabel, "Thao tác nạp tiền bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(topUpButton, false);
+      }
+    }, "client-topup-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /** Điều hướng quay lại màn hình danh sách phiên đấu giá. */
@@ -282,6 +471,15 @@ public class ProfileController {
   @FXML
   public void handleLogout() {
     // Sẽ hoàn thiện ở bước kế tiếp
+  }
+
+  /** Khóa hoặc mở lại Button an toàn trên JavaFX Application Thread. */
+  private void setButtonDisabled(Button button, boolean disabled) {
+    Platform.runLater(() -> {
+      if (button != null) {
+        button.setDisable(disabled);
+      }
+    });
   }
 
   /**
