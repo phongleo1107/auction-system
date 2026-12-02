@@ -83,23 +83,23 @@ public class User extends Entity {
     this.username = username;
   }
 
-  /** Lấy chuỗi mật khẩu đã băm của người dùng. */
-  public String getPasswordHash() {
+  /** Lấy chuỗi mật khẩu đã băm của người dùng một cách an toàn luồng. */
+  public synchronized String getPasswordHash() {
     return passwordHash;
   }
 
-  /** Cập nhật chuỗi mật khẩu đã băm của người dùng. */
-  public void setPasswordHash(String passwordHash) {
+  /** Cập nhật chuỗi mật khẩu đã băm của người dùng một cách an toàn luồng. */
+  public synchronized void setPasswordHash(String passwordHash) {
     this.passwordHash = passwordHash;
   }
 
-  /** Lấy chuỗi salt dùng để băm mật khẩu người dùng. */
-  public String getPasswordSalt() {
+  /** Lấy chuỗi salt dùng để băm mật khẩu người dùng một cách an toàn luồng. */
+  public synchronized String getPasswordSalt() {
     return passwordSalt;
   }
 
-  /** Cập nhật chuỗi salt dùng để băm mật khẩu người dùng. */
-  public void setPasswordSalt(String passwordSalt) {
+  /** Cập nhật chuỗi salt dùng để băm mật khẩu người dùng một cách an toàn luồng. */
+  public synchronized void setPasswordSalt(String passwordSalt) {
     this.passwordSalt = passwordSalt;
   }
 
@@ -128,9 +128,9 @@ public class User extends Entity {
     return role;
   }
 
-  /** Cập nhật vai trò phân quyền của người dùng. */
+  /** Cập nhật vai trò phân quyền của người dùng (mặc định NORMAL nếu null). */
   public void setRole(Role role) {
-    this.role = role;
+    this.role = role != null ? role : Role.NORMAL;
   }
 
   /** Lấy trạng thái hoạt động hiện tại của tài khoản. */
@@ -138,9 +138,9 @@ public class User extends Entity {
     return status;
   }
 
-  /** Cập nhật trạng thái hoạt động của tài khoản. */
+  /** Cập nhật trạng thái hoạt động của tài khoản (mặc định ACTIVE nếu null). */
   public void setStatus(UserStatus status) {
-    this.status = status;
+    this.status = status != null ? status : UserStatus.ACTIVE;
   }
 
   /** Lấy số dư khả dụng hiện tại của người dùng một cách an toàn luồng. */
@@ -148,8 +148,9 @@ public class User extends Entity {
     return balance;
   }
 
-  /** Cập nhật số dư khả dụng của người dùng một cách an toàn luồng. */
+  /** Cập nhật số dư khả dụng của người dùng một cách an toàn luồng (không cho phép âm hoặc null). */
   public synchronized void setBalance(BigDecimal balance) {
+    validateNonNegativeAmount(balance, "Số dư");
     this.balance = balance;
   }
 
@@ -158,8 +159,16 @@ public class User extends Entity {
     return revenue;
   }
 
-  /** Cập nhật tổng doanh thu bán hàng của người dùng một cách an toàn luồng. */
+  /** Cập nhật tổng doanh thu bán hàng của người dùng một cách an toàn luồng (không cho phép âm hoặc null). */
   public synchronized void setRevenue(BigDecimal revenue) {
+    validateNonNegativeAmount(revenue, "Doanh thu");
     this.revenue = revenue;
+  }
+
+  /** Kiểm tra số tiền số dư/doanh thu phải khác null và không âm. */
+  private static void validateNonNegativeAmount(BigDecimal amount, String fieldName) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException(fieldName + " không được âm hoặc null");
+    }
   }
 }
