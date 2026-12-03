@@ -7,9 +7,13 @@ import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.chart.CategoryAxis;
@@ -78,6 +82,7 @@ public class BiddingController {
   protected int bidCount;
   protected String currentWinner;
   protected LocalDateTime endTime;
+  protected Timeline countdownTimeline;
 
   /**
    * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền và tải chi tiết phiên từ Server.
@@ -90,6 +95,7 @@ public class BiddingController {
     MoneyInputFormatter.attach(autoBidMaxField);
     MoneyInputFormatter.attach(autoBidStepField);
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
+    startCountdownTimer();
     loadAuctionDetailAsync();
   }
 
@@ -195,7 +201,107 @@ public class BiddingController {
           // Bỏ qua nếu URL ảnh không hợp lệ
         }
       }
+      updateStatusBadgeAndCountdown();
     });
+  }
+
+  /**
+   * Mục tiêu: Khởi chạy bộ đếm ngược mỗi 1 giây trên JavaFX Application Thread.
+   * Lý do: Cập nhật thời gian còn lại theo thời gian thực và cảnh báo đỏ trong 30 giây cuối.
+   * Triển khai: Dùng Timeline lặp vô hạn với KeyFrame 1 giây gọi updateStatusBadgeAndCountdown().
+   */
+  protected void startCountdownTimer() {
+    stopCountdownTimer();
+    countdownTimeline = new Timeline(
+        new KeyFrame(javafx.util.Duration.seconds(1), e -> updateStatusBadgeAndCountdown()));
+    countdownTimeline.setCycleCount(Timeline.INDEFINITE);
+    countdownTimeline.play();
+  }
+
+  /** Dừng bộ đếm ngược khi rời khỏi màn hình Phòng đấu giá để tránh rò rỉ tài nguyên. */
+  protected void stopCountdownTimer() {
+    if (countdownTimeline != null) {
+      countdownTimeline.stop();
+      countdownTimeline = null;
+    }
+  }
+
+  /**
+   * Mục tiêu: Cập nhật badge trạng thái phiên và đồng hồ đếm ngược trên TopBar.
+   * Lý do: Đồng bộ trực quan trạng thái phiên (đang diễn ra / đã kết thúc) và khóa nút đặt giá khi hết phiên.
+   * Triển khai: Tính số giây còn lại so với endTime, đổi CSS badge và class countdown-label/countdown-urgent.
+   */
+  protected void updateStatusBadgeAndCountdown() {
+    String statusUpper = currentStatus != null ? currentStatus.trim().toUpperCase(Locale.ROOT) : "RUNNING";
+    boolean isEnded = "FINISHED".equals(statusUpper)
+        || "PAID".equals(statusUpper)
+        || "CANCELED".equals(statusUpper)
+        || "CANCELLED".equals(statusUpper);
+
+    long remainingSeconds = -1;
+    if (endTime != null) {
+      remainingSeconds = Duration.between(LocalDateTime.now(), endTime).getSeconds();
+      if (remainingSeconds <= 0) {
+        remainingSeconds = 0;
+        if ("RUNNING".equals(statusUpper)) {
+          isEnded = true;
+          statusUpper = "FINISHED";
+        }
+      }
+    }
+
+    final boolean endedFinal = isEnded;
+    final String finalStatus = statusUpper;
+    final long finalRemaining = remainingSeconds;
+
+    Platform.runLater(() -> {
+      if (statusBadgeLabel != null) {
+        statusBadgeLabel.getStyleClass().removeAll(
+            "badge-running", "badge-pending", "badge-finished", "badge-paid", "badge-cancelled");
+        statusBadgeLabel.getStyleClass().add(AuctionCardFactory.resolveStatusBadgeClass(finalStatus));
+        statusBadgeLabel.setText(
+            "Phiên đấu giá " + AuctionCardFactory.formatStatusDisplay(finalStatus).toLowerCase(Locale.ROOT));
+      }
+
+      if (countdownLabel != null) {
+        countdownLabel.getStyleClass().removeAll("countdown-label", "countdown-urgent");
+        if (endedFinal) {
+          countdownLabel.getStyleClass().add("countdown-urgent");
+          countdownLabel.setText("Phiên đã kết thúc");
+        } else if (finalRemaining >= 0) {
+          countdownLabel.getStyleClass().add(finalRemaining <= 30 ? "countdown-urgent" : "countdown-label");
+          countdownLabel.setText(formatRemainingSeconds(finalRemaining));
+        } else {
+          countdownLabel.getStyleClass().add("countdown-label");
+          countdownLabel.setText("--:--");
+        }
+      }
+
+      if (placeBidButton != null) {
+        placeBidButton.setDisable(endedFinal);
+      }
+      if (setAutoBidButton != null) {
+        setAutoBidButton.setDisable(endedFinal);
+      }
+    });
+  }
+
+  /**
+   * Mục tiêu: Định dạng số giây còn lại thành chuỗi mm:ss hoặc HH:mm:ss.
+   * Lý do: Tách hàm thuần định dạng đồng hồ đếm ngược để dùng chung và dễ viết unit test.
+   * Triển khai: Quy đổi giờ, phút, giây và pad 2 chữ số 0.
+   */
+  public static String formatRemainingSeconds(long totalSeconds) {
+    if (totalSeconds <= 0) {
+      return "00:00";
+    }
+    long hours = totalSeconds / 3600;
+    long minutes = (totalSeconds % 3600) / 60;
+    long seconds = totalSeconds % 60;
+    if (hours > 0) {
+      return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+    }
+    return String.format("%02d:%02d", minutes, seconds);
   }
 
   /** Gửi yêu cầu đặt giá thủ công cho phiên đấu giá hiện tại. */
@@ -235,6 +341,7 @@ public class BiddingController {
    */
   @FXML
   public void goBack() {
+    stopCountdownTimer();
     ClientModel model = ClientModel.getInstance();
     if (auctionId != null && !auctionId.isBlank() && model.isConnected()) {
       Map<String, Object> payload = new HashMap<>();
