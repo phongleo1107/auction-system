@@ -128,7 +128,7 @@ auction-system/
 
 ## Danh sách các chức năng
 
-> **Trạng thái hiện tại (trên nhánh `main`):** Tầng `model/`, `config/`, `security/`, `bootstrap/` (`DataSeeder`), `persistence/dao/` (`InMemory*Dao`), `service/` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`), `protocol/` và lõi `server/` (`ClientHandler`, `Session`, `AuctionEventManager`, `JsonHelper`) đã hoàn thiện (`mvn -B test`: 44/44 test xanh). Tầng `controller/` (4 adapter), đăng ký route trong `RequestRouter` và giao diện JavaFX `client/` đang được hoàn thiện tiếp.
+> **Trạng thái hiện tại (trên nhánh `dev/phong`):** Tầng `model/`, `config/`, `security/`, `bootstrap/` (`DataSeeder`), `persistence/dao/` (`InMemory*Dao`), `service/` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`), `controller/` (`UserController`, `AuctionController`, `BidController`, `AdminController`), `protocol/` và lõi `server/` (`ClientHandler`, `Session`, `AuctionEventManager`, `JsonHelper`) đã hoàn thiện (`mvn -B clean test`: 48/48 test xanh). Đăng ký route trong `RequestRouter` và giao diện JavaFX `client/` đang được hoàn thiện tiếp.
 
 * Đăng ký / Đăng nhập / Đổi mật khẩu / Phân quyền (`NORMAL`, `ADMIN`)
 * Mã hóa mật khẩu (`SHA-256` + salt)

@@ -62,6 +62,6 @@ Luật phụ thuộc:
 - `com.team.auction.model.observer` (`AuctionObserver`): *(Đã xong)* Interface Observer cho sự kiện phiên đấu giá.
 - `com.team.auction.persistence.dao`: *(Đã xong)* Interface `*Dao` và `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
 - `com.team.auction.service` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`): *(Đã xong)* Tầng nghiệp vụ (tất cả hỗ trợ Singleton + tiêm DAO qua setter để unit test).
-- `com.team.auction.controller` (`UserController`, `AuctionController`, `BidController`, `AdminController`): *(Đang triển khai — `TODO`)* Adapter mỏng nhận `Request`, gọi `service`, trả `Response`.
+- `com.team.auction.controller` (`UserController`, `AuctionController`, `BidController`, `AdminController`, `ControllerHelper`): *(Đã xong)* Adapter mỏng nhận `Request`, xác thực `Session`, gọi `service` và trả `Response` kèm DTO an toàn (ẩn `passwordHash`/`passwordSalt`).
 - `com.team.auction.server` (`ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/*`, `observer/AuctionEventManager`): *(Đã xong phần lõi)* `Session`, `ClientHandler` (NDJSON), `AuctionEventManager` đã xong; `RequestRouter` mới đăng ký `PING` (các action còn lại chờ `controller/`), `ServerMain` chưa gọi `startLifecycleScheduler()`.
 - `com.team.auction.client` (`Launcher`, `ClientApp`, `controller/*`, `model/ClientModel`, `network/ServerConnection`, `util/*`): *(Đang triển khai trên nhánh `dev/tu`)* Giao diện JavaFX & kết nối client.
