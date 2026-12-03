@@ -3,7 +3,12 @@ package com.team.auction.client.controller;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.protocol.ActionType;
+import com.team.auction.protocol.Response;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +30,7 @@ import javafx.scene.layout.FlowPane;
 public class AuctionListController {
 
   private static final String STATUS_ALL = "ALL";
+  private static final long RESPONSE_TIMEOUT_MS = 5000L;
 
   @FXML private Label avatarInitialLabel;
   @FXML private Label userSummaryLabel;
@@ -59,8 +65,12 @@ public class AuctionListController {
    */
   @FXML
   public void initialize() {
+    if (searchField != null) {
+      searchField.textProperty().addListener((obs, oldVal, newVal) -> applyFiltersAndRender());
+    }
     renderTopBarUser();
     applyFiltersAndRender();
+    refreshAuctions();
   }
 
   /** Cập nhật thông tin tên đăng nhập, vai trò và số dư của người dùng trên TopBar. */
@@ -208,16 +218,40 @@ public class AuctionListController {
   }
 
   /**
+   * Mục tiêu: Kiểm tra một phiên đấu giá có khớp từ khóa tìm kiếm theo tên sản phẩm hoặc mã phiên hay không.
+   * Lý do: Tách hàm tìm kiếm thuần để lọc tức thì khi người dùng gõ trên thanh tìm kiếm và dễ viết unit test.
+   * Triển khai: Chuyển về chữ thường và kiểm tra contains trên auctionId, id, itemName, name, title.
+   */
+  public static boolean matchesSearchQuery(Map<String, Object> auction, String query) {
+    if (query == null || query.isBlank()) {
+      return true;
+    }
+    if (auction == null) {
+      return false;
+    }
+    String q = query.trim().toLowerCase(Locale.ROOT);
+    for (String key : Arrays.asList("itemName", "name", "title", "auctionId", "id")) {
+      Object val = auction.get(key);
+      if (val != null && val.toString().toLowerCase(Locale.ROOT).contains(q)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Mục tiêu: Áp dụng các bộ lọc hiện tại lên danh sách phiên trong ClientModel và kết xuất Card Grid.
-   * Lý do: Phản hồi ngay lập tức khi người dùng đổi bộ lọc trạng thái hoặc danh mục trên Sidebar.
-   * Triển khai: Lọc cachedAuctions theo trạng thái + danh mục và cập nhật auctionCardGrid trên JavaFX Application Thread.
+   * Lý do: Phản hồi ngay lập tức khi người dùng đổi bộ lọc trạng thái, danh mục hoặc từ khóa tìm kiếm.
+   * Triển khai: Lọc cachedAuctions theo trạng thái + danh mục + từ khóa và cập nhật auctionCardGrid trên JavaFX Application Thread.
    */
   protected void applyFiltersAndRender() {
     List<Map<String, Object>> allAuctions = ClientModel.getInstance().getCachedAuctions();
     Set<String> selectedCategories = collectSelectedCategories();
+    String query = searchField != null ? searchField.getText() : "";
     List<Map<String, Object>> filtered = allAuctions.stream()
         .filter(a -> matchesStatusFilter(a, selectedStatus))
         .filter(a -> matchesCategoryFilter(a, selectedCategories))
+        .filter(a -> matchesSearchQuery(a, query))
         .toList();
 
     Platform.runLater(() -> {
@@ -251,10 +285,86 @@ public class AuctionListController {
     applyFiltersAndRender();
   }
 
-  /** Làm mới danh sách phiên đấu giá từ Server. */
+  /**
+   * Mục tiêu: Gửi yêu cầu LIST_AUCTIONS bất đồng bộ lên Server để tải danh sách phiên mới nhất.
+   * Lý do: Thay thế hoàn toàn dữ liệu mẫu bằng dữ liệu thật từ Server mà không làm đơ giao diện.
+   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(LIST_AUCTIONS), cập nhật cache và gọi applyFiltersAndRender().
+   */
   @FXML
   public void refreshAuctions() {
-    applyFiltersAndRender();
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      Platform.runLater(() -> {
+        if (statusLabel != null) {
+          statusLabel.setText("Chưa kết nối tới máy chủ để tải danh sách phiên.");
+        }
+      });
+      return;
+    }
+
+    Platform.runLater(() -> {
+      if (refreshButton != null) {
+        refreshButton.setDisable(true);
+      }
+      if (statusLabel != null) {
+        statusLabel.setText("Đang tải danh sách phiên từ máy chủ...");
+      }
+    });
+
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.LIST_AUCTIONS.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          List<Map<String, Object>> parsed = parseAuctionList(res.getData());
+          model.setCachedAuctions(parsed);
+          applyFiltersAndRender();
+        } else {
+          String err = (res != null && res.getMessage() != null)
+              ? res.getMessage()
+              : "Không thể tải danh sách phiên từ máy chủ.";
+          Platform.runLater(() -> {
+            if (statusLabel != null) {
+              statusLabel.setText(err);
+            }
+          });
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } finally {
+        Platform.runLater(() -> {
+          if (refreshButton != null) {
+            refreshButton.setDisable(false);
+          }
+        });
+      }
+    }, "client-list-auctions-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Chuyển đổi dữ liệu phản hồi JSON từ LIST_AUCTIONS sang danh sách Map chuẩn. */
+  private List<Map<String, Object>> parseAuctionList(Object rawData) {
+    List<Map<String, Object>> result = new ArrayList<>();
+    Object listObj = rawData;
+    if (rawData instanceof Map<?, ?> wrapper && wrapper.get("auctions") instanceof List<?>) {
+      listObj = wrapper.get("auctions");
+    }
+    if (!(listObj instanceof List<?> rawList)) {
+      return result;
+    }
+    for (Object item : rawList) {
+      if (item instanceof Map<?, ?> rawMap) {
+        Map<String, Object> converted = new HashMap<>();
+        rawMap.forEach((k, v) -> {
+          if (k != null) {
+            converted.put(k.toString(), v);
+          }
+        });
+        result.add(converted);
+      }
+    }
+    return result;
   }
 
   /** Mở phòng đấu giá chi tiết cho phiên đang được chọn. */
