@@ -42,6 +42,9 @@ import javafx.scene.layout.VBox;
  */
 public class BiddingController {
 
+  protected static final String PUSH_BID_PLACED = "BID_PLACED";
+  protected static final String PUSH_AUCTION_EXTENDED = "AUCTION_EXTENDED";
+  protected static final String PUSH_AUCTION_CLOSED = "AUCTION_CLOSED";
   protected static final long RESPONSE_TIMEOUT_MS = 5000L;
   protected static final BigDecimal FORFEIT_PENALTY_RATE = new BigDecimal("0.40");
   protected static final long AUTO_PAY_WINDOW_SECONDS = 300L;
@@ -110,9 +113,135 @@ public class BiddingController {
     MoneyInputFormatter.attach(autoBidStepField);
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
     initPriceChart();
+    registerRealtimePushHandlers();
     startCountdownTimer();
     loadAuctionDetailAsync();
     loadBidHistoryAsync();
+  }
+
+  /**
+   * Mục tiêu: Đăng ký lắng nghe 3 sự kiện PUSH realtime (BID_PLACED, AUCTION_EXTENDED, AUCTION_CLOSED) từ Server.
+   * Lý do: Cập nhật ngay lập tức giá mới, biểu đồ LineChart, đồng hồ Anti-Sniping và trạng thái đóng phiên.
+   * Triển khai: Đăng ký Consumer<Response> trên ClientModel theo đúng tên action từ AuctionEventManager.
+   */
+  protected void registerRealtimePushHandlers() {
+    ClientModel model = ClientModel.getInstance();
+    model.registerPushHandler(PUSH_BID_PLACED, this::onBidPlacedPush);
+    model.registerPushHandler(PUSH_AUCTION_EXTENDED, this::onAuctionExtendedPush);
+    model.registerPushHandler(PUSH_AUCTION_CLOSED, this::onAuctionClosedPush);
+  }
+
+  /** Hủy đăng ký các hàm lắng nghe PUSH khi người dùng rời khỏi phòng đấu giá. */
+  protected void unregisterRealtimePushHandlers() {
+    ClientModel model = ClientModel.getInstance();
+    model.unregisterPushHandler(PUSH_BID_PLACED);
+    model.unregisterPushHandler(PUSH_AUCTION_EXTENDED);
+    model.unregisterPushHandler(PUSH_AUCTION_CLOSED);
+  }
+
+  /**
+   * Mục tiêu: Xử lý sự kiện đẩy BID_PLACED từ Server để cập nhật giá, người dẫn đầu, biểu đồ và lịch sử.
+   * Lý do: Mọi Client đang xem cùng phiên đều thấy giá mới ngay lập tức trên JavaFX Application Thread.
+   * Triển khai: Đối chiếu auctionId, cập nhật state, gọi appendChartPoint, prependBidHistoryEntry và cập nhật Label qua Platform.runLater.
+   */
+  protected void onBidPlacedPush(Response res) {
+    if (res == null || !(res.getData() instanceof Map<?, ?> data)) {
+      return;
+    }
+    String pushAuctionId = readString(data, "auctionId");
+    if (auctionId != null && !auctionId.isBlank() && !auctionId.equals(pushAuctionId)) {
+      return;
+    }
+
+    BigDecimal newPrice = readBigDecimal(data, "currentPrice", "amount");
+    BigDecimal bidAmount = readBigDecimal(data, "amount", "currentPrice");
+    String bidder = readString(data, "bidderName", "bidderUsername", "bidderId");
+    int totalBids = readInt(data, "totalBids", "bidCount");
+    String timeLabel = formatTimeLabel(readString(data, "bidTime", "timestamp"));
+
+    if (newPrice.compareTo(BigDecimal.ZERO) > 0) {
+      this.currentPrice = newPrice;
+    }
+    if (!bidder.isBlank()) {
+      this.currentWinner = bidder;
+    }
+    this.bidCount = totalBids > 0 ? totalBids : this.bidCount + 1;
+
+    Platform.runLater(() -> {
+      if (currentPriceLabel != null) {
+        currentPriceLabel.setText(MoneyInputFormatter.formatCommaVnd(this.currentPrice));
+      }
+      if (bidCountLabel != null) {
+        bidCountLabel.setText(String.valueOf(this.bidCount));
+      }
+      if (leaderLabel != null && !this.currentWinner.isBlank()) {
+        leaderLabel.setText(this.currentWinner);
+      }
+    });
+
+    appendChartPoint(timeLabel, bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice);
+    prependBidHistoryEntry(timeLabel, bidder, bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice);
+  }
+
+  /**
+   * Mục tiêu: Xử lý sự kiện đẩy AUCTION_EXTENDED khi phiên được gia hạn thời gian (Anti-Sniping).
+   * Lý do: Đồng bộ lại mốc endTime trên đồng hồ đếm ngược ngay lập tức.
+   * Triển khai: Parse newEndTime, cập nhật endTime, gọi updateStatusBadgeAndCountdown() và thông báo cho người dùng.
+   */
+  protected void onAuctionExtendedPush(Response res) {
+    if (res == null || !(res.getData() instanceof Map<?, ?> data)) {
+      return;
+    }
+    String pushAuctionId = readString(data, "auctionId");
+    if (auctionId != null && !auctionId.isBlank() && !auctionId.equals(pushAuctionId)) {
+      return;
+    }
+    String newEndRaw = readString(data, "newEndTime", "endTime");
+    if (!newEndRaw.isBlank()) {
+      try {
+        this.endTime = LocalDateTime.parse(newEndRaw);
+        updateStatusBadgeAndCountdown();
+        setLabelMessage(bidMessageLabel, "Phiên đấu giá vừa được gia hạn thêm thời gian!", false);
+      } catch (Exception ignored) {
+        // Bỏ qua nếu định dạng thời gian không hợp lệ
+      }
+    }
+  }
+
+  /**
+   * Mục tiêu: Xử lý sự kiện đẩy AUCTION_CLOSED khi phiên đấu giá kết thúc hoặc bị đóng.
+   * Lý do: Khóa thao tác đặt giá, cập nhật trạng thái/người thắng và bật banner thắng phiên nếu khớp user hiện tại.
+   * Triển khai: Cập nhật currentStatus, currentWinner, currentPrice rồi gọi updateStatusBadgeAndCountdown().
+   */
+  protected void onAuctionClosedPush(Response res) {
+    if (res == null || !(res.getData() instanceof Map<?, ?> data)) {
+      return;
+    }
+    String pushAuctionId = readString(data, "auctionId");
+    if (auctionId != null && !auctionId.isBlank() && !auctionId.equals(pushAuctionId)) {
+      return;
+    }
+    String status = readString(data, "status");
+    this.currentStatus = status.isBlank() ? "FINISHED" : status;
+
+    String winner = readString(data, "winnerName", "winnerId");
+    if (!winner.isBlank()) {
+      this.currentWinner = winner;
+    }
+    BigDecimal finalPrice = readBigDecimal(data, "auctionPrice", "currentPrice");
+    if (finalPrice.compareTo(BigDecimal.ZERO) > 0) {
+      this.currentPrice = finalPrice;
+    }
+
+    Platform.runLater(() -> {
+      if (currentPriceLabel != null) {
+        currentPriceLabel.setText(MoneyInputFormatter.formatCommaVnd(this.currentPrice));
+      }
+      if (leaderLabel != null && !this.currentWinner.isBlank()) {
+        leaderLabel.setText(this.currentWinner);
+      }
+    });
+    updateStatusBadgeAndCountdown();
   }
 
   /**
@@ -892,6 +1021,7 @@ public class BiddingController {
   @FXML
   public void goBack() {
     stopCountdownTimer();
+    unregisterRealtimePushHandlers();
     ClientModel model = ClientModel.getInstance();
     if (auctionId != null && !auctionId.isBlank() && model.isConnected()) {
       Map<String, Object> payload = new HashMap<>();
