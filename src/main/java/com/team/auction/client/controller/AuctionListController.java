@@ -1,5 +1,6 @@
 package com.team.auction.client.controller;
 
+import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
@@ -86,6 +87,11 @@ public class AuctionListController {
       }
       if (avatarInitialLabel != null && !uname.isBlank()) {
         avatarInitialLabel.setText(uname.substring(0, 1).toUpperCase(Locale.ROOT));
+      }
+      if (adminButton != null) {
+        boolean isAdmin = model.isAdmin();
+        adminButton.setVisible(isAdmin);
+        adminButton.setManaged(isAdmin);
       }
     });
   }
@@ -274,9 +280,17 @@ public class AuctionListController {
     });
   }
 
-  /** Mở phòng đấu giá chi tiết cho mã phiên được chọn. */
+  /**
+   * Mục tiêu: Lưu mã phiên được chọn vào ClientModel và chuyển sang Phòng đấu giá chi tiết.
+   * Lý do: Giúp BiddingController biết chính xác phiên nào cần tải dữ liệu và đăng ký nhận push realtime.
+   * Triển khai: Gọi setSelectedAuctionId(auctionId) rồi ClientApp.switchScene("bidding.fxml").
+   */
   protected void openAuctionDetail(String auctionId) {
+    if (auctionId == null || auctionId.isBlank()) {
+      return;
+    }
     ClientModel.getInstance().setSelectedAuctionId(auctionId);
+    ClientApp.switchScene("bidding.fxml");
   }
 
   /** Xử lý khi người dùng tích/bỏ tích các checkbox loại sản phẩm. */
@@ -376,27 +390,60 @@ public class AuctionListController {
     }
   }
 
-  /** Chuyển sang bảng điều khiển quản trị viên (chỉ dành cho ADMIN). */
+  /**
+   * Mục tiêu: Điều hướng sang bảng điều khiển Quản trị viên nếu tài khoản có quyền ADMIN.
+   * Lý do: Phân quyền hiển thị và truy cập giữa Normal User và Admin phía Client.
+   * Triển khai: Kiểm tra ClientModel.isAdmin() trước khi gọi ClientApp.switchScene("admin_panel.fxml").
+   */
   @FXML
   public void goToAdmin() {
-    // Sẽ hoàn thiện điều hướng ở bước kế tiếp
+    if (!ClientModel.getInstance().isAdmin()) {
+      return;
+    }
+    ClientApp.switchScene("admin_panel.fxml");
   }
 
-  /** Chuyển sang màn hình thông tin tài khoản cá nhân. */
+  /**
+   * Mục tiêu: Chuyển sang màn hình thông tin tài khoản cá nhân (profile.fxml).
+   * Lý do: Cho phép người dùng xem số dư, doanh thu, nạp tiền và đổi mật khẩu.
+   * Triển khai: Gọi ClientApp.switchScene("profile.fxml").
+   */
   @FXML
   public void goToProfile() {
-    // Sẽ hoàn thiện điều hướng ở bước kế tiếp
+    ClientApp.switchScene("profile.fxml");
   }
 
-  /** Chuyển sang màn hình tạo phiên / Dashboard người bán. */
+  /**
+   * Mục tiêu: Chuyển sang màn hình Dashboard người bán (seller_dashboard.fxml).
+   * Lý do: Cho phép người dùng thêm sản phẩm và tạo phiên đấu giá mới khi bấm "+ Tạo phiên".
+   * Triển khai: Gọi ClientApp.switchScene("seller_dashboard.fxml").
+   */
   @FXML
   public void goToSellerDashboard() {
-    // Sẽ hoàn thiện điều hướng ở bước kế tiếp
+    ClientApp.switchScene("seller_dashboard.fxml");
   }
 
-  /** Đăng xuất khỏi phiên hiện tại. */
+  /**
+   * Mục tiêu: Đăng xuất khỏi phiên hiện tại, gửi LOGOUT tới Server và xóa dữ liệu phiên cục bộ.
+   * Lý do: Giải phóng tài nguyên Socket và bảo vệ tài khoản khi rời khỏi sàn đấu giá.
+   * Triển khai: Chạy luồng nền gửi LOGOUT, gọi ClientModel.clearSession() rồi chuyển về login.fxml.
+   */
   @FXML
   public void handleLogout() {
-    // Sẽ hoàn thiện đăng xuất ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    Thread worker = new Thread(() -> {
+      try {
+        if (model.isConnected()) {
+          model.sendAndWait(ActionType.LOGOUT.name(), Collections.emptyMap(), 2000L);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } finally {
+        model.clearSession();
+        ClientApp.switchScene("login.fxml");
+      }
+    }, "client-logout-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 }
