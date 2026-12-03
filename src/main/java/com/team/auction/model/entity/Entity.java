@@ -2,6 +2,7 @@ package com.team.auction.model.entity;
 
 import com.team.auction.util.IdGenerator;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 /**
  * Mục tiêu: Lớp cơ sở trừu tượng cung cấp định danh và thời điểm tạo cho mọi thực thể.
@@ -38,5 +39,24 @@ public abstract class Entity {
   /** Lấy thời điểm khởi tạo thực thể. */
   public LocalDateTime getCreatedAt() {
     return createdAt;
+  }
+
+  /** So sánh hai thực thể cùng lớp dựa trên mã định danh id duy nhất. */
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
+    Entity other = (Entity) o;
+    return id != null && Objects.equals(id, other.id);
+  }
+
+  /** Tính mã băm nhất quán với equals dựa trên trường id của thực thể. */
+  @Override
+  public int hashCode() {
+    return Objects.hashCode(id);
   }
 }
