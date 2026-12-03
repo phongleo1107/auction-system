@@ -1,6 +1,7 @@
 package com.team.auction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +15,7 @@ import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.exception.AuctionClosedException;
 import com.team.auction.model.exception.IllegalAuctionStateException;
 import com.team.auction.model.exception.InvalidBidException;
+import com.team.auction.util.JsonHelper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
@@ -192,5 +194,50 @@ class AuctionModelTest {
     assertEquals(0, new BigDecimal("300").compareTo(auction.getCurrentPrice()));
     assertEquals("B-20", auction.getCurrentWinnerId());
     assertTrue(auction.getTotalBids() >= 1);
+  }
+
+  /** Kiểm tra Auction.extend gia hạn đúng số giây và chặn trạng thái/tham số không hợp lệ. */
+  @Test
+  @DisplayName("Gia hạn phiên RUNNING cộng đúng số giây và chặn trạng thái/giá trị không hợp lệ")
+  void testExtendAndAntiSnipingQueries() {
+    assertFalse(auction.isActive());
+    assertEquals(0L, auction.getRemainingSeconds());
+    assertThrows(IllegalAuctionStateException.class, () -> auction.extend(60));
+    assertThrows(IllegalArgumentException.class, () -> auction.extend(0));
+    assertThrows(IllegalArgumentException.class, () -> auction.extend(-5));
+
+    auction.transitionTo(AuctionStatus.RUNNING);
+    assertTrue(auction.isActive());
+    assertTrue(auction.getRemainingSeconds() > 0);
+    assertEquals(0, new BigDecimal("100").compareTo(auction.minNextBid()));
+
+    LocalDateTime beforeExtend = auction.getEndTime();
+    auction.extend(60);
+    assertEquals(beforeExtend.plusSeconds(60), auction.getEndTime());
+
+    auction.placeBid(bidder1Id, new BigDecimal("100"));
+    assertEquals(0, new BigDecimal("110").compareTo(auction.minNextBid()));
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction snipingAuction = new Auction(
+        item.getId(), sellerId, new BigDecimal("100"), new BigDecimal("10"),
+        now.minusMinutes(1), now.plusSeconds(20));
+    snipingAuction.transitionTo(AuctionStatus.RUNNING);
+    assertTrue(snipingAuction.isInSnipingWindow(30));
+    assertFalse(snipingAuction.isInSnipingWindow(0));
+  }
+
+  /** Kiểm tra Auction tuần tự hóa JSON an toàn qua JsonHelper nhờ trường lock là transient. */
+  @Test
+  @DisplayName("Auction tuần tự hóa sang JSON qua JsonHelper không lỗi reflection ReentrantLock")
+  void testAuctionJsonSerialization() {
+    auction.transitionTo(AuctionStatus.RUNNING);
+    auction.placeBid(bidder1Id, new BigDecimal("120"));
+
+    String json = JsonHelper.toJson(auction);
+    assertNotNull(json);
+    assertTrue(json.contains(auction.getId()));
+    assertTrue(json.contains("120"));
+    assertTrue(json.contains("RUNNING"));
   }
 }
