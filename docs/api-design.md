@@ -107,12 +107,31 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 
 ---
 
-## 5. Trạng thái định tuyến hiện tại (`RequestRouter`)
+## 5. Chi tiết Payload theo Action (`controller/`)
 
-| Nhóm Action | `ActionType` | Trạng thái |
-| --- | --- | --- |
-| Health check | `PING` | Đã đăng ký (`PUBLIC` → trả `"PONG"`) |
-| User (`UserController`) | `LOGIN`, `REGISTER`, `LOGOUT`, `GET_PROFILE`, `UPDATE_PASSWORD`, `TOP_UP` | `UserManager` đã xong; adapter `UserController` & route đang `TODO` |
-| Item & Auction (`AuctionController`) | `CREATE_ITEM`, `MY_ITEMS`, `LIST_AUCTIONS`, `GET_AUCTION`, `CREATE_AUCTION`, `MY_AUCTIONS`, `CLOSE_MY_AUCTION` | `ItemManager`, `AuctionManager` đã xong; adapter `AuctionController` & route đang `TODO` |
-| Bid & Watch (`BidController`) | `PLACE_BID`, `SET_AUTO_BID`, `CANCEL_AUTO_BID`, `BID_HISTORY`, `WATCH_AUCTION`, `UNWATCH_AUCTION` | `BidManager`, `AuctionEventManager` đã xong; adapter `BidController` & route đang `TODO` |
-| Admin (`AdminController`) | `LIST_USERS`, `BAN_USER`, `UNBAN_USER`, `ADMIN_CLOSE_AUCTION` | `UserManager.setBanned`, `AuctionManager.closeAuction` đã xong; adapter `AdminController` & route đang `TODO` |
+| Action | Controller | Request `data` | Response `data` |
+| --- | --- | --- | --- |
+| `PING` | `RequestRouter` | *(trống)* | `null` (`message: "PONG"`) |
+| `LOGIN` | `UserController` | `username`, `password` | Safe User (`id`, `userId`, `username`, `fullName`, `email`, `role`, `status`, `balance`, `revenue`) |
+| `REGISTER` | `UserController` | `username`, `password`, `email`, `fullName?`, `role?`, `balance?` | Safe User |
+| `LOGOUT` | `UserController` | *(trống)* | `null` (xóa `Session`) |
+| `GET_PROFILE` | `UserController` | *(trống, dùng `Session`)* | Safe User |
+| `UPDATE_PASSWORD` | `UserController` | `oldPassword`, `newPassword` | `null` |
+| `TOP_UP` | `UserController` | `amount` | Safe User (kèm `balance` mới) |
+| `CREATE_ITEM` | `AuctionController` | `name`, `startingPrice`, `category?`, `description?`, `condition?`, `attributes?` | Item DTO (`id`, `itemId`, `name`, `description`, `sellerId`, `startingPrice`, `category`, `condition`) |
+| `MY_ITEMS` | `AuctionController` | *(trống, dùng `Session`)* | `List<Item DTO>` |
+| `LIST_AUCTIONS` | `AuctionController` | `status?`, `category?`, `keyword?` | `List<Auction DTO>` (kèm `itemName`, `category`, `sellerName`, `winnerName`, `minNextBid`, `remainingSeconds`) |
+| `GET_AUCTION` | `AuctionController` | `auctionId` | Auction DTO |
+| `CREATE_AUCTION` | `AuctionController` | `itemId`, `minBidStep`, `startTime?`, `endTime?` hoặc `durationMinutes` | Auction DTO |
+| `MY_AUCTIONS` | `AuctionController` | *(trống, dùng `Session`)* | `List<Auction DTO>` |
+| `CLOSE_MY_AUCTION` | `AuctionController` | `auctionId` | Auction DTO |
+| `PLACE_BID` | `BidController` | `auctionId`, `amount` | Bid DTO (`id`, `bidId`, `auctionId`, `bidderId`, `bidderName`, `amount`, `bidTime`, `status`, `currentPrice`, `totalBids`) |
+| `SET_AUTO_BID` | `BidController` | `auctionId`, `maxAmount` | AutoBid DTO (`id`, `auctionId`, `bidderId`, `maxAmount`, `active`) |
+| `CANCEL_AUTO_BID` | `BidController` | `auctionId` | `{ "auctionId": "..." }` |
+| `BID_HISTORY` | `BidController` | `auctionId` | `List<Bid DTO>` |
+| `LIST_USERS` | `AdminController` | `keyword?` | `List<Safe User>` |
+| `BAN_USER` | `AdminController` | `userId` | Safe User |
+| `UNBAN_USER` | `AdminController` | `userId` | Safe User |
+| `ADMIN_CLOSE_AUCTION` | `AdminController` | `auctionId` | Auction DTO |
+
+> Lưu ý: Hiện tại 4 lớp `controller/` đã hoàn thiện và có unit test (`ServerControllerTest`); việc đăng ký route tương ứng trong `RequestRouter` thuộc phạm vi Server routing.
