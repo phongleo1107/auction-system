@@ -5,6 +5,7 @@ import com.team.auction.model.exception.AuctionClosedException;
 import com.team.auction.model.exception.IllegalAuctionStateException;
 import com.team.auction.model.exception.InvalidBidException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -101,6 +102,39 @@ public class Auction extends Entity {
     } finally {
       lock.unlock();
     }
+  }
+
+  /** Kiểm tra phiên đấu giá đang mở và vẫn nằm trong khung thời gian hợp lệ hay không. */
+  public boolean isActive() {
+    LocalDateTime now = LocalDateTime.now();
+    return status == AuctionStatus.RUNNING
+        && (startTime == null || !now.isBefore(startTime))
+        && (endTime == null || now.isBefore(endTime));
+  }
+
+  /** Tính số giây còn lại cho đến khi phiên đấu giá kết thúc (trả về 0 nếu không hoạt động). */
+  public long getRemainingSeconds() {
+    if (!isActive() || endTime == null) {
+      return 0;
+    }
+    long seconds = Duration.between(LocalDateTime.now(), endTime).getSeconds();
+    return Math.max(0, seconds);
+  }
+
+  /** Tính mức giá tối thiểu hợp lệ cho lượt đặt giá kế tiếp. */
+  public BigDecimal minNextBid() {
+    BigDecimal step = (minBidStep != null && minBidStep.compareTo(BigDecimal.ZERO) > 0)
+        ? minBidStep
+        : BigDecimal.ONE;
+    return (totalBids == 0) ? startingPrice : currentPrice.add(step);
+  }
+
+  /** Kiểm tra phiên đấu giá có đang nằm trong cửa sổ Anti-Sniping (những giây cuối) hay không. */
+  public boolean isInSnipingWindow(int thresholdSeconds) {
+    if (thresholdSeconds <= 0 || !isActive() || endTime == null) {
+      return false;
+    }
+    return getRemainingSeconds() <= thresholdSeconds;
   }
 
   /** Chuyển trạng thái phiên đấu giá sang trạng thái kế tiếp theo quy tắc hợp lệ. */
