@@ -1,11 +1,139 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.BorderPane?>
 
-<BorderPane prefHeight="680" prefWidth="1040"
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="760.0" prefWidth="1200.0" styleClass="content-area"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.team.auction.client.controller.SellerDashboardController">
+    <top>
+        <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="12.0">
+            <children>
+                <Button text="← Quay lại" onAction="#goBack" styleClass="btn-outline" />
+                <Label text="Dashboard người bán" styleClass="page-title" />
+                <Region HBox.hgrow="ALWAYS" />
+                <StackPane prefWidth="32.0" prefHeight="32.0" maxWidth="32.0" maxHeight="32.0"
+                           style="-fx-background-color: #e2e8f0; -fx-background-radius: 16;">
+                    <children>
+                        <Label fx:id="avatarInitialLabel" text="U"
+                               style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #475569;" />
+                    </children>
+                </StackPane>
+                <Label fx:id="sellerSummaryLabel" text="Người bán | Doanh thu: 0 VNĐ"
+                       styleClass="text-muted" />
+                <Button text="Tài khoản" onAction="#goToProfile" styleClass="btn-outline" />
+            </children>
+        </HBox>
+    </top>
+
     <center>
-        <Label text="Bảng điều khiển Người bán (TODO)" />
+        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent;">
+            <content>
+                <HBox spacing="18.0" styleClass="content-area">
+                    <padding>
+                        <Insets top="18.0" right="20.0" bottom="20.0" left="20.0" />
+                    </padding>
+                    <children>
+                        <!-- Cột trái: Form thêm sản phẩm mới (hoàn thiện ở Commit 38) -->
+                        <VBox fx:id="createItemCard" prefWidth="330.0" minWidth="300.0"
+                              spacing="10.0" styleClass="card">
+                            <children>
+                                <Label text="Thêm sản phẩm mới" styleClass="section-title" />
+                            </children>
+                        </VBox>
+
+                        <!-- Cột phải: Bảng sản phẩm, bảng phiên của tôi và form tạo phiên -->
+                        <VBox spacing="16.0" HBox.hgrow="ALWAYS">
+                            <children>
+                                <!-- Bảng 1: Sản phẩm của tôi -->
+                                <VBox spacing="8.0" styleClass="card">
+                                    <children>
+                                        <Label text="📦 Sản phẩm của tôi" styleClass="section-title" />
+                                        <TableView fx:id="myItemsTable" prefHeight="200.0">
+                                            <columns>
+                                                <TableColumn fx:id="colItemId" text="ID" prefWidth="130.0" />
+                                                <TableColumn fx:id="colItemName" text="Tên" prefWidth="180.0" />
+                                                <TableColumn fx:id="colItemCategory" text="Danh mục" prefWidth="110.0" />
+                                                <TableColumn fx:id="colItemCondition" text="Tình trạng" prefWidth="100.0" />
+                                                <TableColumn fx:id="colItemPrice" text="Giá KĐ" prefWidth="140.0" />
+                                            </columns>
+                                            <placeholder>
+                                                <Label text="Chưa có sản phẩm" styleClass="text-muted" />
+                                            </placeholder>
+                                        </TableView>
+                                    </children>
+                                </VBox>
+
+                                <!-- Bảng 2: Phiên đấu giá của tôi -->
+                                <VBox spacing="8.0" styleClass="card">
+                                    <children>
+                                        <Label text="🏛 Phiên đấu giá của tôi" styleClass="section-title" />
+                                        <TableView fx:id="myAuctionsTable" prefHeight="190.0">
+                                            <columns>
+                                                <TableColumn fx:id="colAuctionItem" text="Sản phẩm" prefWidth="280.0" />
+                                                <TableColumn fx:id="colAuctionStatus" text="Trạng thái" prefWidth="180.0" />
+                                                <TableColumn fx:id="colAuctionAction" text="Thao tác" prefWidth="140.0" />
+                                            </columns>
+                                            <placeholder>
+                                                <Label text="Chưa có phiên đấu giá nào" styleClass="text-muted" />
+                                            </placeholder>
+                                        </TableView>
+                                    </children>
+                                </VBox>
+
+                                <!-- Form 3: Tạo phiên đấu giá mới -->
+                                <VBox spacing="10.0" styleClass="card">
+                                    <children>
+                                        <Label text="⏱ Tạo phiên đấu giá" styleClass="section-title" />
+                                        <GridPane hgap="12.0" vgap="8.0">
+                                            <columnConstraints>
+                                                <ColumnConstraints minWidth="130.0" />
+                                                <ColumnConstraints hgrow="ALWAYS" />
+                                            </columnConstraints>
+                                            <children>
+                                                <Label text="Item ID:" styleClass="field-label"
+                                                       GridPane.rowIndex="0" GridPane.columnIndex="0" />
+                                                <TextField fx:id="auctionItemIdField"
+                                                           promptText="Chọn sản phẩm từ bảng trên hoặc nhập ID"
+                                                           GridPane.rowIndex="0" GridPane.columnIndex="1" />
+
+                                                <Label text="Thời gian (phút):" styleClass="field-label"
+                                                       GridPane.rowIndex="1" GridPane.columnIndex="0" />
+                                                <TextField fx:id="auctionDurationField" text="30"
+                                                           promptText="VD: 30"
+                                                           GridPane.rowIndex="1" GridPane.columnIndex="1" />
+
+                                                <Label text="Bước nhảy (VNĐ):" styleClass="field-label"
+                                                       GridPane.rowIndex="2" GridPane.columnIndex="0" />
+                                                <TextField fx:id="auctionStepField" text="500,000"
+                                                           promptText="VD: 500,000"
+                                                           GridPane.rowIndex="2" GridPane.columnIndex="1" />
+                                            </children>
+                                        </GridPane>
+                                        <Button fx:id="createAuctionButton" text="Tạo phiên đấu giá"
+                                                onAction="#handleCreateAuction" maxWidth="Infinity"
+                                                prefHeight="38.0" styleClass="btn-primary" />
+                                        <Label fx:id="auctionMessageLabel" wrapText="true" text=""
+                                               styleClass="text-error" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+                    </children>
+                </HBox>
+            </content>
+        </ScrollPane>
     </center>
 </BorderPane>
