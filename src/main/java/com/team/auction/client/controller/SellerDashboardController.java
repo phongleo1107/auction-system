@@ -514,10 +514,92 @@ public class SellerDashboardController {
     return null;
   }
 
-  /** Gửi yêu cầu tạo phiên đấu giá mới lên Server (hoàn thiện ở Commit 43). */
+  /**
+   * Mục tiêu: Kiểm tra dữ liệu nhập và gửi yêu cầu CREATE_AUCTION bất đồng bộ lên Server.
+   * Lý do: Cho phép người bán mở phiên đấu giá mới từ sản phẩm đã đăng mà không làm treo UI.
+   * Triển khai: Validate qua validateNewAuction(...), gửi payload JSON chứa itemId, durationMinutes, minBidIncrement.
+   */
   @FXML
   public void handleCreateAuction() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    String itemId = auctionItemIdField != null ? auctionItemIdField.getText().trim() : "";
+    String durationText = auctionDurationField != null ? auctionDurationField.getText().trim() : "";
+    BigDecimal step = MoneyInputFormatter.parseAmount(
+        auctionStepField != null ? auctionStepField.getText().trim() : "");
+
+    String error = validateNewAuction(itemId, durationText, step);
+    if (error != null) {
+      setLabelMessage(auctionMessageLabel, error, true);
+      return;
+    }
+
+    int durationMinutes = Integer.parseInt(durationText);
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(auctionMessageLabel, "Chưa kết nối tới máy chủ để tạo phiên đấu giá!", true);
+      return;
+    }
+
+    setButtonDisabled(createAuctionButton, true);
+    setLabelMessage(auctionMessageLabel, "Đang tạo phiên đấu giá...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("itemId", itemId);
+        payload.put("durationMinutes", durationMinutes);
+        payload.put("minBidIncrement", step);
+
+        Response res = model.sendAndWait(ActionType.CREATE_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(auctionMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(auctionMessageLabel, "✓ Đã tạo phiên đấu giá thành công!", false);
+          Platform.runLater(() -> {
+            if (auctionItemIdField != null) {
+              auctionItemIdField.clear();
+            }
+          });
+          loadMyAuctionsAsync();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              auctionMessageLabel,
+              err != null && !err.isBlank() ? err : "Tạo phiên đấu giá không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(auctionMessageLabel, "Thao tác tạo phiên bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(createAuctionButton, false);
+      }
+    }, "client-create-auction-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ mã sản phẩm, thời lượng (phút) và bước nhảy giá khi tạo phiên mới.
+   * Lý do: Tách logic kiểm tra thuần để chặn dữ liệu sai trước khi gửi mạng và dễ viết unit test.
+   * Triển khai: Kiểm tra itemId khác rỗng, thời lượng là số nguyên dương (1..10080 phút) và bước nhảy > 0.
+   */
+  public static String validateNewAuction(String itemId, String durationText, BigDecimal step) {
+    if (itemId == null || itemId.isBlank()) {
+      return "Vui lòng chọn hoặc nhập Item ID sản phẩm!";
+    }
+    if (durationText == null || !durationText.trim().matches("\\d+")) {
+      return "Thời gian phiên phải là số nguyên dương (phút)!";
+    }
+    int minutes = Integer.parseInt(durationText.trim());
+    if (minutes <= 0 || minutes > 10080) {
+      return "Thời gian phiên phải trong khoảng 1 đến 10080 phút!";
+    }
+    if (step == null || step.compareTo(BigDecimal.ZERO) <= 0) {
+      return "Bước nhảy giá phải lớn hơn 0 (VD: 500,000)!";
+    }
+    return null;
   }
 
   /**
