@@ -304,10 +304,120 @@ public class BiddingController {
     return String.format("%02d:%02d", minutes, seconds);
   }
 
-  /** Gửi yêu cầu đặt giá thủ công cho phiên đấu giá hiện tại. */
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ giá đặt thủ công, chặn người bán tự đấu giá và gửi PLACE_BID bất đồng bộ.
+   * Lý do: Ngăn đặt giá sai quy định ngay ở Client và không làm đơ giao diện khi gửi qua Socket.
+   * Triển khai: Validate qua validateManualBid(...), khóa nút Đặt giá tạm thời và gọi ClientModel.sendAndWait().
+   */
   @FXML
   public void handlePlaceBid() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    boolean selfBid = isSellerSelfBidding(
+        model.getUserId(), model.getUsername(), sellerId, sellerUsername);
+    String rawText = bidAmountField != null ? bidAmountField.getText().trim() : "";
+    BigDecimal amount = MoneyInputFormatter.parseAmount(rawText);
+
+    String error = validateManualBid(amount, currentPrice, minIncrement, selfBid);
+    if (error != null) {
+      setLabelMessage(bidMessageLabel, error, true);
+      return;
+    }
+
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      setLabelMessage(bidMessageLabel, "Chưa kết nối tới máy chủ để đặt giá!", true);
+      return;
+    }
+
+    setButtonDisabled(placeBidButton, true);
+    setLabelMessage(bidMessageLabel, "Đang gửi lệnh đặt giá...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+        payload.put("amount", amount);
+
+        Response res = model.sendAndWait(ActionType.PLACE_BID.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(bidMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(
+              bidMessageLabel,
+              "Đặt giá thành công " + MoneyInputFormatter.formatCommaVnd(amount) + "!",
+              false);
+          Platform.runLater(() -> {
+            if (bidAmountField != null) {
+              bidAmountField.clear();
+            }
+          });
+          loadAuctionDetailAsync();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              bidMessageLabel,
+              err != null && !err.isBlank() ? err : "Đặt giá không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(bidMessageLabel, "Thao tác đặt giá bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(placeBidButton, false);
+      }
+    }, "client-place-bid-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra người dùng hiện tại có phải chủ phiên đấu giá (người bán) hay không.
+   * Lý do: Ngăn người bán tự đặt giá phiên do mình tạo ra theo yêu cầu nghiệp vụ.
+   * Triển khai: So khớp userId với sellerId hoặc username với sellerUsername.
+   */
+  public static boolean isSellerSelfBidding(
+      String currentUserId, String currentUsername, String sellerId, String sellerUsername) {
+    if (currentUserId != null && !currentUserId.isBlank() && currentUserId.equals(sellerId)) {
+      return true;
+    }
+    return currentUsername != null
+        && !currentUsername.isBlank()
+        && sellerUsername != null
+        && currentUsername.equalsIgnoreCase(sellerUsername);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra tính hợp lệ của giá đặt thủ công.
+   * Lý do: Tách logic kiểm tra thuần khỏi JavaFX để đảm bảo tính đúng đắn và dễ viết unit test.
+   * Triển khai: Chặn tự đặt giá, kiểm tra số dương và đảm bảo giá đặt >= giá hiện tại + bước nhảy tối thiểu.
+   */
+  public static String validateManualBid(
+      BigDecimal amount, BigDecimal currentPrice, BigDecimal minIncrement, boolean isSelfBid) {
+    if (isSelfBid) {
+      return "Bạn không thể đấu giá phiên của chính mình!";
+    }
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      return "Vui lòng nhập số tiền đặt giá hợp lệ (> 0)!";
+    }
+    BigDecimal base = currentPrice != null ? currentPrice : BigDecimal.ZERO;
+    BigDecimal step = (minIncrement != null && minIncrement.compareTo(BigDecimal.ZERO) > 0)
+        ? minIncrement
+        : BigDecimal.ONE;
+    BigDecimal minRequired = base.add(step);
+    if (amount.compareTo(minRequired) < 0) {
+      return "Giá đặt tối thiểu phải từ " + MoneyInputFormatter.formatCommaVnd(minRequired) + "!";
+    }
+    return null;
+  }
+
+  /** Khóa hoặc mở lại Button an toàn trên JavaFX Application Thread. */
+  protected void setButtonDisabled(Button button, boolean disabled) {
+    Platform.runLater(() -> {
+      if (button != null) {
+        button.setDisable(disabled);
+      }
+    });
   }
 
   /** Gửi yêu cầu cài đặt đặt giá tự động cho phiên hiện tại. */
