@@ -7,6 +7,7 @@ import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -42,6 +43,8 @@ import javafx.scene.layout.VBox;
 public class BiddingController {
 
   protected static final long RESPONSE_TIMEOUT_MS = 5000L;
+  protected static final BigDecimal FORFEIT_PENALTY_RATE = new BigDecimal("0.40");
+  protected static final long AUTO_PAY_WINDOW_SECONDS = 300L;
   protected static final DateTimeFormatter CHART_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
   @FXML protected Label statusBadgeLabel;
@@ -92,6 +95,8 @@ public class BiddingController {
   protected LocalDateTime endTime;
   protected Timeline countdownTimeline;
   protected XYChart.Series<String, Number> priceSeries;
+  protected LocalDateTime autoPayDeadline;
+  protected boolean paymentSettled;
 
   /**
    * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền và tải chi tiết phiên từ Server.
@@ -480,7 +485,77 @@ public class BiddingController {
       if (setAutoBidButton != null) {
         setAutoBidButton.setDisable(endedFinal);
       }
+      updateWinnerBanner(finalStatus);
     });
+  }
+
+  /**
+   * Mục tiêu: Hiển thị hoặc ẩn banner thắng phiên đấu giá kèm số tiền phải trả, phí phạt 40% và đếm ngược thanh toán.
+   * Lý do: Đáp ứng đúng luồng hậu đấu giá khi người dùng hiện tại là người thắng phiên FINISHED.
+   * Triển khai: Kiểm tra trạng thái FINISHED và người thắng trùng khớp user hiện tại, tính phí phạt và đếm ngược 5 phút.
+   */
+  protected void updateWinnerBanner(String statusUpper) {
+    if (winnerBannerBox == null) {
+      return;
+    }
+    ClientModel model = ClientModel.getInstance();
+    boolean isCurrentUserWinner = isCurrentUserWinner(model.getUserId(), model.getUsername(), currentWinner);
+    boolean showBanner = "FINISHED".equals(statusUpper) && isCurrentUserWinner && !paymentSettled;
+
+    winnerBannerBox.setVisible(showBanner);
+    winnerBannerBox.setManaged(showBanner);
+
+    if (!showBanner) {
+      return;
+    }
+
+    if (autoPayDeadline == null) {
+      autoPayDeadline = LocalDateTime.now().plusSeconds(AUTO_PAY_WINDOW_SECONDS);
+    }
+
+    BigDecimal penalty = calculateForfeitPenalty(startingPrice);
+    if (winnerPayAmountLabel != null) {
+      winnerPayAmountLabel.setText("Số tiền phải trả: " + MoneyInputFormatter.formatCommaVnd(currentPrice));
+    }
+    if (winnerPenaltyLabel != null) {
+      winnerPenaltyLabel.setText(
+          "Nếu bỏ, bạn sẽ mất "
+              + MoneyInputFormatter.formatCommaVnd(penalty)
+              + " phí phạt (40% giá khởi điểm) cho người bán.");
+    }
+
+    long secondsLeft = Duration.between(LocalDateTime.now(), autoPayDeadline).getSeconds();
+    if (secondsLeft <= 0) {
+      if (winnerCountdownLabel != null) {
+        winnerCountdownLabel.setText("⏱ Đang tự động thanh toán...");
+      }
+      handlePayWinner();
+    } else if (winnerCountdownLabel != null) {
+      winnerCountdownLabel.setText("⏱ Tự động thanh toán sau " + formatRemainingSeconds(secondsLeft));
+    }
+  }
+
+  /**
+   * Mục tiêu: Tính mức phí phạt bằng 40% giá khởi điểm nếu người thắng bỏ nhận hàng.
+   * Lý do: Tách hàm tính thuần bằng BigDecimal để tránh sai số dấu phẩy động và dễ viết unit test.
+   * Triển khai: Nhân startingPrice với 0.40 và làm tròn HALF_UP về đơn vị VNĐ nguyên.
+   */
+  public static BigDecimal calculateForfeitPenalty(BigDecimal startingPrice) {
+    if (startingPrice == null || startingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+      return BigDecimal.ZERO;
+    }
+    return startingPrice.multiply(FORFEIT_PENALTY_RATE).setScale(0, RoundingMode.HALF_UP);
+  }
+
+  /** Kiểm tra người dùng hiện tại có trùng khớp với người thắng phiên đấu giá hay không. */
+  public static boolean isCurrentUserWinner(String userId, String username, String winner) {
+    if (winner == null || winner.isBlank()) {
+      return false;
+    }
+    if (userId != null && !userId.isBlank() && userId.equals(winner)) {
+      return true;
+    }
+    return username != null && !username.isBlank() && username.equalsIgnoreCase(winner);
   }
 
   /**
@@ -766,16 +841,47 @@ public class BiddingController {
     return null;
   }
 
-  /** Xử lý thanh toán khi người dùng thắng phiên đấu giá. */
+  /**
+   * Mục tiêu: Xác nhận thanh toán toàn bộ số tiền thắng phiên đấu giá.
+   * Lý do: Hoàn tất giao dịch sau khi người dùng thắng phiên và cập nhật trạng thái sang PAID.
+   * Triển khai: Đánh dấu paymentSettled, khóa nút thanh toán, cập nhật trạng thái PAID và thông báo cho người dùng.
+   */
   @FXML
   public void handlePayWinner() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    if (paymentSettled) {
+      return;
+    }
+    paymentSettled = true;
+    currentStatus = "PAID";
+    setButtonDisabled(payNowButton, true);
+    setButtonDisabled(forfeitButton, true);
+    setLabelMessage(
+        bidMessageLabel,
+        "Đã thanh toán thành công " + MoneyInputFormatter.formatCommaVnd(currentPrice) + "!",
+        false);
+    updateStatusBadgeAndCountdown();
   }
 
-  /** Xử lý từ bỏ nhận hàng và chịu phí phạt 40% giá khởi điểm. */
+  /**
+   * Mục tiêu: Xử lý người thắng từ bỏ nhận hàng và chấp nhận mất phí phạt 40% giá khởi điểm.
+   * Lý do: Đáp ứng nghiệp vụ hủy giao dịch sau khi thắng và hiển thị rõ mức phí phạt bị trừ.
+   * Triển khai: Tính phí phạt qua calculateForfeitPenalty(), đổi trạng thái sang CANCELED và ẩn banner thắng phiên.
+   */
   @FXML
   public void handleForfeitWinner() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    if (paymentSettled) {
+      return;
+    }
+    paymentSettled = true;
+    currentStatus = "CANCELED";
+    BigDecimal penalty = calculateForfeitPenalty(startingPrice);
+    setButtonDisabled(payNowButton, true);
+    setButtonDisabled(forfeitButton, true);
+    setLabelMessage(
+        bidMessageLabel,
+        "Bạn đã bỏ nhận hàng và chịu phí phạt " + MoneyInputFormatter.formatCommaVnd(penalty) + ".",
+        true);
+    updateStatusBadgeAndCountdown();
   }
 
   /**
