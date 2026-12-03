@@ -9,7 +9,9 @@ import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javafx.animation.KeyFrame;
@@ -19,6 +21,7 @@ import javafx.fxml.FXML;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -35,6 +38,7 @@ import javafx.scene.layout.VBox;
 public class BiddingController {
 
   protected static final long RESPONSE_TIMEOUT_MS = 5000L;
+  protected static final DateTimeFormatter CHART_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
   @FXML protected Label statusBadgeLabel;
   @FXML protected Label countdownLabel;
@@ -83,6 +87,7 @@ public class BiddingController {
   protected String currentWinner;
   protected LocalDateTime endTime;
   protected Timeline countdownTimeline;
+  protected XYChart.Series<String, Number> priceSeries;
 
   /**
    * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền và tải chi tiết phiên từ Server.
@@ -95,8 +100,89 @@ public class BiddingController {
     MoneyInputFormatter.attach(autoBidMaxField);
     MoneyInputFormatter.attach(autoBidStepField);
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
+    initPriceChart();
     startCountdownTimer();
     loadAuctionDetailAsync();
+  }
+
+  /**
+   * Mục tiêu: Khởi tạo chuỗi dữ liệu (Series) cho biểu đồ LineChart biến động giá theo thời gian.
+   * Lý do: Chuẩn bị sẵn Series để thêm điểm giá mới realtime mà không phải vẽ lại toàn bộ trục.
+   * Triển khai: Tạo XYChart.Series mới, tắt animation để mượt khi nhận push liên tục và gắn vào priceChart.
+   */
+  protected void initPriceChart() {
+    priceSeries = new XYChart.Series<>();
+    priceSeries.setName("Giá đấu (VNĐ)");
+    if (priceChart != null) {
+      priceChart.setAnimated(false);
+      priceChart.getData().clear();
+      priceChart.getData().add(priceSeries);
+    }
+  }
+
+  /**
+   * Mục tiêu: Thêm một điểm (thời gian, giá) mới lên LineChart an toàn trên JavaFX Application Thread.
+   * Lý do: Cập nhật ngay lập tức đường biểu đồ mỗi khi có lượt đặt giá mới từ Server.
+   * Triển khai: Chuyển BigDecimal sang double và thêm XYChart.Data vào priceSeries trong Platform.runLater().
+   */
+  protected void appendChartPoint(String timeLabel, BigDecimal price) {
+    if (price == null) {
+      return;
+    }
+    String label = (timeLabel != null && !timeLabel.isBlank())
+        ? timeLabel
+        : LocalDateTime.now().format(CHART_TIME_FORMAT);
+    Platform.runLater(() -> {
+      if (priceSeries == null) {
+        initPriceChart();
+      }
+      if (priceSeries != null) {
+        priceSeries.getData().add(new XYChart.Data<>(label, price.doubleValue()));
+      }
+    });
+  }
+
+  /**
+   * Mục tiêu: Vẽ lại toàn bộ đường biến động giá trên LineChart từ danh sách lịch sử bid.
+   * Lý do: Đồng bộ biểu đồ theo đúng thứ tự thời gian tăng dần khi vừa mở phòng đấu giá.
+   * Triển khai: Xóa các điểm cũ trên priceSeries rồi nạp lần lượt từng điểm (HH:mm:ss, amount).
+   */
+  protected void rebuildChartFromBids(List<Map<String, Object>> bidsAscending) {
+    Platform.runLater(() -> {
+      if (priceSeries == null) {
+        initPriceChart();
+      }
+      if (priceSeries == null) {
+        return;
+      }
+      priceSeries.getData().clear();
+      if (bidsAscending == null) {
+        return;
+      }
+      for (Map<String, Object> bid : bidsAscending) {
+        String timeText = formatTimeLabel(readString(bid, "timestamp", "createdAt", "time"));
+        BigDecimal amount = readBigDecimal(bid, "amount", "price");
+        if (amount.compareTo(BigDecimal.ZERO) > 0) {
+          priceSeries.getData().add(new XYChart.Data<>(timeText, amount.doubleValue()));
+        }
+      }
+    });
+  }
+
+  /**
+   * Mục tiêu: Trích xuất nhãn giờ:phút:giây (HH:mm:ss) từ chuỗi thời gian ISO-8601 hoặc văn bản.
+   * Lý do: Hiển thị trục X gọn đẹp đúng như mockup biểu đồ giá và lịch sử bid.
+   * Triển khai: Parse LocalDateTime nếu hợp lệ; nếu không, giữ chuỗi gốc hoặc lấy giờ hiện tại.
+   */
+  public static String formatTimeLabel(String rawTimestamp) {
+    if (rawTimestamp == null || rawTimestamp.isBlank()) {
+      return LocalDateTime.now().format(CHART_TIME_FORMAT);
+    }
+    try {
+      return LocalDateTime.parse(rawTimestamp.trim()).format(CHART_TIME_FORMAT);
+    } catch (Exception ignored) {
+      return rawTimestamp.trim();
+    }
   }
 
   /**
