@@ -1,28 +1,32 @@
 package com.team.auction.model.entity;
 
 import com.team.auction.model.enums.AuctionStatus;
+import com.team.auction.model.exception.AuctionClosedException;
+import com.team.auction.model.exception.IllegalAuctionStateException;
+import com.team.auction.model.exception.InvalidBidException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Mục tiêu: Đại diện cho một phiên đấu giá với đầy đủ trạng thái, giá hiện tại và khóa đồng thời.
  * Lý do: Đảm bảo đặt giá, gia hạn thời gian và chuyển trạng thái nhất quán dưới nhiều luồng.
- * Triển khai: Sử dụng ReentrantLock riêng cho từng phiên và cập nhật bất biến ngoài lock khi notify.
+ * Triển khai: Dùng ReentrantLock transient cho Gson JSON và volatile cho các trường trạng thái đọc nhanh.
  */
 public class Auction extends Entity {
 
-  private final ReentrantLock lock = new ReentrantLock();
+  private final transient ReentrantLock lock = new ReentrantLock();
   private final String itemId;
   private final String sellerId;
   private BigDecimal startingPrice;
-  private BigDecimal currentPrice;
+  private volatile BigDecimal currentPrice;
   private BigDecimal minBidStep;
-  private String currentWinnerId;
-  private int totalBids;
+  private volatile String currentWinnerId;
+  private volatile int totalBids;
   private LocalDateTime startTime;
-  private LocalDateTime endTime;
-  private AuctionStatus status;
+  private volatile LocalDateTime endTime;
+  private volatile AuctionStatus status;
 
   /** Khởi tạo phiên đấu giá mới với giá khởi điểm, bước giá, khung thời gian và trạng thái PENDING. */
   public Auction(String itemId, String sellerId, BigDecimal startingPrice,
@@ -40,17 +44,135 @@ public class Auction extends Entity {
 
   /** Thực hiện đặt giá an toàn luồng trên phiên đấu giá và trả về giao dịch đặt giá. */
   public BidTransaction placeBid(String bidderId, BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Triển khai Auction.placeBid với ReentrantLock");
+    lock.lock();
+    try {
+      if (status != AuctionStatus.RUNNING) {
+        throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
+      }
+      if (endTime != null && !LocalDateTime.now().isBefore(endTime)) {
+        status = (totalBids > 0 && currentWinnerId != null)
+            ? AuctionStatus.FINISHED
+            : AuctionStatus.CANCELED;
+        throw new AuctionClosedException("Phiên đấu giá đã hết thời gian");
+      }
+      if (bidderId == null || bidderId.isBlank()) {
+        throw new InvalidBidException("Mã người đặt giá không được để trống");
+      }
+      if (sellerId != null && sellerId.equals(bidderId)) {
+        throw new InvalidBidException("Người bán không thể tự đặt giá cho phiên của mình");
+      }
+      if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+        throw new InvalidBidException("Giá đặt phải lớn hơn 0");
+      }
+
+      BigDecimal step = (minBidStep != null && minBidStep.compareTo(BigDecimal.ZERO) > 0)
+          ? minBidStep
+          : BigDecimal.ONE;
+      BigDecimal minAllowed = (totalBids == 0) ? startingPrice : currentPrice.add(step);
+      if (amount.compareTo(minAllowed) < 0) {
+        throw new InvalidBidException(
+            "Giá đặt (" + amount + ") phải đạt tối thiểu " + minAllowed);
+      }
+
+      BidTransaction transaction = new BidTransaction(id, bidderId, amount);
+      currentPrice = amount;
+      currentWinnerId = bidderId;
+      totalBids++;
+      return transaction;
+    } finally {
+      lock.unlock();
+    }
   }
 
   /** Gia hạn thời gian kết thúc phiên thêm số giây chỉ định để chống đặt giá phút chót. */
   public void extend(int extensionSeconds) {
-    throw new UnsupportedOperationException("TODO: Gia hạn endTime trong Auction.extend");
+    if (extensionSeconds <= 0) {
+      throw new IllegalArgumentException("Thời gian gia hạn phải lớn hơn 0 giây");
+    }
+    lock.lock();
+    try {
+      if (status != AuctionStatus.RUNNING) {
+        throw new IllegalAuctionStateException(
+            "Chỉ có thể gia hạn phiên đấu giá đang ở trạng thái RUNNING (hiện tại: " + status + ")");
+      }
+      if (endTime == null) {
+        throw new IllegalAuctionStateException("Phiên đấu giá chưa có thời điểm kết thúc");
+      }
+      endTime = endTime.plusSeconds(extensionSeconds);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /** Kiểm tra phiên đấu giá đang mở và vẫn nằm trong khung thời gian hợp lệ hay không. */
+  public boolean isActive() {
+    LocalDateTime now = LocalDateTime.now();
+    return status == AuctionStatus.RUNNING
+        && (startTime == null || !now.isBefore(startTime))
+        && (endTime == null || now.isBefore(endTime));
+  }
+
+  /** Tính số giây còn lại cho đến khi phiên đấu giá kết thúc (trả về 0 nếu không hoạt động). */
+  public long getRemainingSeconds() {
+    if (!isActive() || endTime == null) {
+      return 0;
+    }
+    long seconds = Duration.between(LocalDateTime.now(), endTime).getSeconds();
+    return Math.max(0, seconds);
+  }
+
+  /** Tính mức giá tối thiểu hợp lệ cho lượt đặt giá kế tiếp. */
+  public BigDecimal minNextBid() {
+    BigDecimal step = (minBidStep != null && minBidStep.compareTo(BigDecimal.ZERO) > 0)
+        ? minBidStep
+        : BigDecimal.ONE;
+    return (totalBids == 0) ? startingPrice : currentPrice.add(step);
+  }
+
+  /** Kiểm tra phiên đấu giá có đang nằm trong cửa sổ Anti-Sniping (những giây cuối) hay không. */
+  public boolean isInSnipingWindow(int thresholdSeconds) {
+    if (thresholdSeconds <= 0 || !isActive() || endTime == null) {
+      return false;
+    }
+    return getRemainingSeconds() <= thresholdSeconds;
   }
 
   /** Chuyển trạng thái phiên đấu giá sang trạng thái kế tiếp theo quy tắc hợp lệ. */
   public void transitionTo(AuctionStatus nextStatus) {
-    throw new UnsupportedOperationException("TODO: Chuyển trạng thái Auction.transitionTo");
+    if (nextStatus == null) {
+      throw new IllegalAuctionStateException("Trạng thái phiên đấu giá không được để trống");
+    }
+    lock.lock();
+    try {
+      if (status == null) {
+        throw new IllegalAuctionStateException("Phiên đấu giá chưa có trạng thái hợp lệ");
+      }
+      if (nextStatus == status) {
+        return;
+      }
+      if (nextStatus == AuctionStatus.RUNNING
+          && endTime != null
+          && !LocalDateTime.now().isBefore(endTime)) {
+        throw new IllegalAuctionStateException("Không thể bắt đầu phiên đấu giá đã hết thời gian");
+      }
+
+      boolean validTransition = switch (status) {
+        case PENDING -> nextStatus == AuctionStatus.RUNNING || nextStatus == AuctionStatus.CANCELED;
+        case RUNNING -> nextStatus == AuctionStatus.FINISHED || nextStatus == AuctionStatus.CANCELED;
+        case FINISHED -> nextStatus == AuctionStatus.PAID;
+        case PAID, CANCELED -> false;
+      };
+      if (!validTransition) {
+        throw new IllegalAuctionStateException(
+            "Không thể chuyển trạng thái từ " + status + " sang " + nextStatus);
+      }
+      if (nextStatus == AuctionStatus.PAID && currentWinnerId == null) {
+        throw new IllegalAuctionStateException("Không thể thanh toán phiên đấu giá chưa có người thắng");
+      }
+      status = nextStatus;
+    } finally {
+      lock.unlock();
+    }
   }
 
   /** Lấy đối tượng khóa ReentrantLock dùng để đồng bộ thao tác trên phiên đấu giá. */

@@ -21,7 +21,7 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 
 - [ ] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
 - [ ] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
-- [ ] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
+- [x] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
 - [ ] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
 - [ ] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
 - [ ] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.

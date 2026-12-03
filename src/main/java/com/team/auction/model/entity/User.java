@@ -2,6 +2,7 @@ package com.team.auction.model.entity;
 
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.enums.UserStatus;
+import com.team.auction.security.PasswordEncoder;
 import java.math.BigDecimal;
 
 /**
@@ -41,19 +42,55 @@ public class User extends Entity {
     this.status = UserStatus.ACTIVE;
   }
 
-  /** Kiểm tra và tạm giữ một khoản tiền từ số dư người dùng một cách an toàn luồng. */
+  /** Kiểm tra và tạm giữ một khoản tiền từ số dư người dùng một cách nguyên tử và an toàn luồng. */
   public synchronized boolean tryReserve(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Tạm giữ số dư nguyên tử trong User.tryReserve");
+    validatePositiveAmount(amount, "Số tiền tạm giữ");
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    if (current.compareTo(amount) < 0) {
+      return false;
+    }
+    balance = current.subtract(amount);
+    return true;
   }
 
-  /** Hoàn trả lại số tiền đã tạm giữ vào số dư của người dùng. */
+  /** Hoàn trả lại số tiền đã tạm giữ vào số dư khả dụng của người dùng. */
   public synchronized void release(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Hoàn lại số dư đã tạm giữ");
+    validatePositiveAmount(amount, "Số tiền hoàn trả");
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    balance = current.add(amount);
   }
 
   /** Cộng thêm khoản tiền bán hàng vào tổng doanh thu của người bán. */
   public synchronized void addRevenue(BigDecimal amount) {
-    throw new UnsupportedOperationException("TODO: Cộng doanh thu cho Seller");
+    validatePositiveAmount(amount, "Số tiền doanh thu");
+    BigDecimal current = revenue != null ? revenue : BigDecimal.ZERO;
+    revenue = current.add(amount);
+  }
+
+  /** Kiểm tra tài khoản hiện có đủ số dư cho một mức tiền chỉ định hay không. */
+  public synchronized boolean hasEnoughBalance(BigDecimal amount) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+      return false;
+    }
+    BigDecimal current = balance != null ? balance : BigDecimal.ZERO;
+    return current.compareTo(amount) >= 0;
+  }
+
+  /** Xác thực mật khẩu thô với salt và hash hiện tại của người dùng một cách an toàn luồng. */
+  public synchronized boolean checkPassword(String rawPassword) {
+    return PasswordEncoder.verify(rawPassword, passwordSalt, passwordHash);
+  }
+
+  /** Kiểm tra tài khoản người dùng có đang hoạt động hay không. */
+  public boolean isActive() {
+    return status == UserStatus.ACTIVE;
+  }
+
+  /** Kiểm tra số tiền giao dịch phải khác null và lớn hơn 0. */
+  private static void validatePositiveAmount(BigDecimal amount, String fieldName) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException(fieldName + " phải lớn hơn 0");
+    }
   }
 
   /** Lấy tên đăng nhập của người dùng. */
@@ -66,23 +103,23 @@ public class User extends Entity {
     this.username = username;
   }
 
-  /** Lấy chuỗi mật khẩu đã băm của người dùng. */
-  public String getPasswordHash() {
+  /** Lấy chuỗi mật khẩu đã băm của người dùng một cách an toàn luồng. */
+  public synchronized String getPasswordHash() {
     return passwordHash;
   }
 
-  /** Cập nhật chuỗi mật khẩu đã băm của người dùng. */
-  public void setPasswordHash(String passwordHash) {
+  /** Cập nhật chuỗi mật khẩu đã băm của người dùng một cách an toàn luồng. */
+  public synchronized void setPasswordHash(String passwordHash) {
     this.passwordHash = passwordHash;
   }
 
-  /** Lấy chuỗi salt dùng để băm mật khẩu người dùng. */
-  public String getPasswordSalt() {
+  /** Lấy chuỗi salt dùng để băm mật khẩu người dùng một cách an toàn luồng. */
+  public synchronized String getPasswordSalt() {
     return passwordSalt;
   }
 
-  /** Cập nhật chuỗi salt dùng để băm mật khẩu người dùng. */
-  public void setPasswordSalt(String passwordSalt) {
+  /** Cập nhật chuỗi salt dùng để băm mật khẩu người dùng một cách an toàn luồng. */
+  public synchronized void setPasswordSalt(String passwordSalt) {
     this.passwordSalt = passwordSalt;
   }
 
@@ -111,9 +148,9 @@ public class User extends Entity {
     return role;
   }
 
-  /** Cập nhật vai trò phân quyền của người dùng. */
+  /** Cập nhật vai trò phân quyền của người dùng (mặc định NORMAL nếu null). */
   public void setRole(Role role) {
-    this.role = role;
+    this.role = role != null ? role : Role.NORMAL;
   }
 
   /** Lấy trạng thái hoạt động hiện tại của tài khoản. */
@@ -121,9 +158,9 @@ public class User extends Entity {
     return status;
   }
 
-  /** Cập nhật trạng thái hoạt động của tài khoản. */
+  /** Cập nhật trạng thái hoạt động của tài khoản (mặc định ACTIVE nếu null). */
   public void setStatus(UserStatus status) {
-    this.status = status;
+    this.status = status != null ? status : UserStatus.ACTIVE;
   }
 
   /** Lấy số dư khả dụng hiện tại của người dùng một cách an toàn luồng. */
@@ -131,8 +168,9 @@ public class User extends Entity {
     return balance;
   }
 
-  /** Cập nhật số dư khả dụng của người dùng một cách an toàn luồng. */
+  /** Cập nhật số dư khả dụng của người dùng một cách an toàn luồng (không cho phép âm hoặc null). */
   public synchronized void setBalance(BigDecimal balance) {
+    validateNonNegativeAmount(balance, "Số dư");
     this.balance = balance;
   }
 
@@ -141,8 +179,23 @@ public class User extends Entity {
     return revenue;
   }
 
-  /** Cập nhật tổng doanh thu bán hàng của người dùng một cách an toàn luồng. */
+  /** Cập nhật tổng doanh thu bán hàng của người dùng một cách an toàn luồng (không cho phép âm hoặc null). */
   public synchronized void setRevenue(BigDecimal revenue) {
+    validateNonNegativeAmount(revenue, "Doanh thu");
     this.revenue = revenue;
+  }
+
+  /** Kiểm tra số tiền số dư/doanh thu phải khác null và không âm. */
+  private static void validateNonNegativeAmount(BigDecimal amount, String fieldName) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException(fieldName + " không được âm hoặc null");
+    }
+  }
+
+  /** Trả về biểu diễn chuỗi an toàn của người dùng mà không lộ hash hay salt mật khẩu. */
+  @Override
+  public String toString() {
+    return "User{id='" + id + "', username='" + username + "', role=" + role
+        + ", status=" + status + '}';
   }
 }

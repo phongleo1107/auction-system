@@ -1,12 +1,22 @@
 package com.team.auction;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.bootstrap.DataSeeder;
+import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Item;
+import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.security.PasswordEncoder;
+import com.team.auction.service.AuctionManager;
+import com.team.auction.service.ItemManager;
+import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -21,10 +31,26 @@ class BacklogTodoTest {
   /** Kiểm tra các phương thức TODO ném UnsupportedOperationException trước khi hoàn thiện. */
   @Test
   void todoMethodsThrowUnsupportedUntilImplemented() {
-    assertThrows(UnsupportedOperationException.class, PasswordEncoder::generateSalt);
-    assertThrows(UnsupportedOperationException.class, DataSeeder::run);
-    assertThrows(UnsupportedOperationException.class, () ->
-        ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
-            BigDecimal.TEN, ItemCondition.NEW, Map.of()));
+    String salt1 = PasswordEncoder.generateSalt();
+    String salt2 = PasswordEncoder.generateSalt();
+    assertEquals(32, salt1.length());
+    assertNotEquals(salt1, salt2);
+    String hash1 = PasswordEncoder.hash("123456", salt1);
+    assertEquals(64, hash1.length());
+    assertTrue(PasswordEncoder.verify("123456", salt1, hash1));
+    assertFalse(PasswordEncoder.verify("sai", salt1, hash1));
+    UserManager.getInstance().reset();
+    ItemManager.getInstance().reset();
+    AuctionManager.getInstance().reset();
+    DataSeeder.run();
+    assertEquals(3, UserManager.getInstance().count());
+    assertEquals(3, ItemManager.getInstance().count());
+    assertEquals(3, AuctionManager.getInstance().count());
+    Item art = ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.NEW, Map.of());
+    assertInstanceOf(Art.class, art);
+    Item vehicle = ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.NEW, Map.of());
+    assertInstanceOf(Vehicle.class, vehicle);
   }
 }
