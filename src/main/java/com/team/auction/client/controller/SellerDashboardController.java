@@ -2,15 +2,20 @@ package com.team.auction.client.controller;
 
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
+import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.io.File;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -85,7 +90,62 @@ public class SellerDashboardController {
     }
     MoneyInputFormatter.attach(itemStartPriceField);
     MoneyInputFormatter.attach(auctionStepField);
+    configureMyItemsTable();
     renderTopBar();
+    loadMyItemsAsync();
+  }
+
+  /**
+   * Mục tiêu: Cấu hình các cột cho bảng Sản phẩm của tôi và tự điền Item ID khi người dùng chọn dòng.
+   * Lý do: Giúp người bán không phải gõ tay mã UUID dài khi tạo phiên đấu giá mới.
+   * Triển khai: Gán cellValueFactory đọc từng khóa từ Map và lắng nghe selectedItemProperty của myItemsTable.
+   */
+  protected void configureMyItemsTable() {
+    if (colItemId != null) {
+      colItemId.setCellValueFactory(c -> new SimpleStringProperty(readString(c.getValue(), "itemId", "id")));
+    }
+    if (colItemName != null) {
+      colItemName.setCellValueFactory(c -> new SimpleStringProperty(readString(c.getValue(), "name", "itemName")));
+    }
+    if (colItemCategory != null) {
+      colItemCategory.setCellValueFactory(c -> new SimpleStringProperty(
+          AuctionCardFactory.formatCategoryDisplay(readString(c.getValue(), "category"))));
+    }
+    if (colItemCondition != null) {
+      colItemCondition.setCellValueFactory(c -> new SimpleStringProperty(
+          formatConditionDisplay(readString(c.getValue(), "condition"))));
+    }
+    if (colItemPrice != null) {
+      colItemPrice.setCellValueFactory(c -> new SimpleStringProperty(
+          MoneyInputFormatter.formatCommaVnd(readBigDecimal(c.getValue(), "startingPrice"))));
+    }
+    if (myItemsTable != null) {
+      myItemsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldRow, newRow) -> {
+        if (newRow != null && auctionItemIdField != null) {
+          String id = readString(newRow, "itemId", "id");
+          if (!id.isBlank()) {
+            auctionItemIdField.setText(id);
+          }
+        }
+      });
+    }
+  }
+
+  /** Chuyển mã tình trạng sản phẩm sang nhãn tiếng Việt dễ đọc. */
+  public static String formatConditionDisplay(String condition) {
+    if (condition == null || condition.isBlank()) {
+      return "Mới";
+    }
+    switch (condition.trim().toUpperCase(Locale.ROOT)) {
+      case "NEW":
+        return "Mới";
+      case "LIKE_NEW":
+        return "Như mới";
+      case "USED":
+        return "Đã sử dụng";
+      default:
+        return condition;
+    }
   }
 
   /** Cập nhật tên người bán và tổng doanh thu trên thanh TopBar. */
@@ -230,9 +290,90 @@ public class SellerDashboardController {
     });
   }
 
-  /** Tải lại danh sách sản phẩm của tôi từ Server (hoàn thiện ở Commit 41). */
+  /**
+   * Mục tiêu: Tải danh sách sản phẩm của người bán (MY_ITEMS) từ Server trên luồng nền.
+   * Lý do: Hiển thị đầy đủ các sản phẩm đã đăng lên bảng Sản phẩm của tôi mà không chặn UI.
+   * Triển khai: Gửi MY_ITEMS qua ClientModel.sendAndWait() và nạp vào myItemsTable trên JavaFX Application Thread.
+   */
   protected void loadMyItemsAsync() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      return;
+    }
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.MY_ITEMS.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          List<Map<String, Object>> items = parseMapList(res.getData(), "items");
+          Platform.runLater(() -> {
+            if (myItemsTable != null) {
+              myItemsTable.setItems(FXCollections.observableArrayList(items));
+            }
+          });
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-my-items-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Chuyển đổi phản hồi JSON thành danh sách Map chuẩn. */
+  protected List<Map<String, Object>> parseMapList(Object rawData, String wrapperKey) {
+    Object listObj = rawData;
+    if (rawData instanceof Map<?, ?> wrapper && wrapper.get(wrapperKey) instanceof List<?>) {
+      listObj = wrapper.get(wrapperKey);
+    }
+    if (!(listObj instanceof List<?> rawList)) {
+      return Collections.emptyList();
+    }
+    List<Map<String, Object>> result = new ArrayList<>();
+    for (Object entry : rawList) {
+      if (entry instanceof Map<?, ?> map) {
+        Map<String, Object> converted = new HashMap<>();
+        map.forEach((k, v) -> {
+          if (k != null) {
+            converted.put(k.toString(), v);
+          }
+        });
+        result.add(converted);
+      }
+    }
+    return result;
+  }
+
+  /** Đọc chuỗi đầu tiên hợp lệ từ Map theo danh sách khóa ưu tiên. */
+  protected static String readString(Map<String, Object> map, String... keys) {
+    if (map == null) {
+      return "";
+    }
+    for (String key : keys) {
+      Object val = map.get(key);
+      if (val != null && !val.toString().isBlank()) {
+        return val.toString().trim();
+      }
+    }
+    return "";
+  }
+
+  /** Đọc giá trị BigDecimal từ Map theo danh sách khóa ưu tiên. */
+  protected static BigDecimal readBigDecimal(Map<String, Object> map, String... keys) {
+    if (map == null) {
+      return BigDecimal.ZERO;
+    }
+    for (String key : keys) {
+      Object val = map.get(key);
+      if (val != null) {
+        try {
+          return new BigDecimal(val.toString());
+        } catch (NumberFormatException ignored) {
+          // Thử khóa tiếp theo
+        }
+      }
+    }
+    return BigDecimal.ZERO;
   }
 
   /**
