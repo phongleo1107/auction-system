@@ -50,18 +50,18 @@ Luật phụ thuộc:
 
 ## 2. Chi tiết từng package
 
-- `com.team.auction.bootstrap` (`DataSeeder`): Insert dữ liệu mẫu (`admin`, user, item, auction) lúc server start nếu chưa có dữ liệu.
-- `com.team.auction.config` (`AppConfig`): Hằng số & cấu hình (port, anti-sniping threshold/extension).
-- `com.team.auction.protocol` (`ActionType`, `Request`, `Response`, `ResponseStatus`): Schema JSON giữa client và server.
-- `com.team.auction.security` (`PasswordEncoder`): Hash + verify mật khẩu (SHA-256 + salt).
-- `com.team.auction.util` (`AppLogger`, `IdGenerator`, `JsonHelper`, `MoneyHelper`): Helper thuần dùng chung cho cả server và client.
-- `com.team.auction.model.entity` (`Entity`, `User`, `Item`, `Electronics`, `Art`, `Vehicle`, `OtherItem`, `Auction`, `AutoBid`, `BidTransaction`): Domain objects & invariants.
-- `com.team.auction.model.enums` (`AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition`, `Role`, `UserStatus`): Enum domain.
-- `com.team.auction.model.exception`: Domain exceptions (`AuctionException` và các subclass).
-- `com.team.auction.model.factory` (`ItemFactory`): Factory Method tạo subclass `Item`.
-- `com.team.auction.model.observer` (`AuctionObserver`): Interface Observer cho sự kiện phiên đấu giá.
-- `com.team.auction.persistence.dao`: Interface `*Dao` và `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
-- `com.team.auction.service` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`): Tầng nghiệp vụ.
-- `com.team.auction.controller` (`UserController`, `AuctionController`, `BidController`, `AdminController`): Adapter mỏng nhận `Request`, gọi `service`, trả `Response`.
-- `com.team.auction.server` (`ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/*`, `observer/AuctionEventManager`): TCP JSON Server & định tuyến phân quyền.
-- `com.team.auction.client` (`Launcher`, `ClientApp`, `controller/*`, `model/ClientModel`, `network/ServerConnection`, `util/*`): Giao diện JavaFX & kết nối client.
+- `com.team.auction.bootstrap` (`DataSeeder`): *(Đã xong)* Insert dữ liệu mẫu (`admin`, `alice`, `bob`, 3 item, 3 auction) lúc server start nếu chưa có dữ liệu (idempotent).
+- `com.team.auction.config` (`AppConfig`): *(Đã xong)* Hằng số & cấu hình (`SERVER_PORT`, `SERVER_MAX_THREADS`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`, `LIFECYCLE_TICK_SECONDS`).
+- `com.team.auction.protocol` (`ActionType`, `Request`, `Response`, `ResponseStatus`): *(Đã xong)* Schema JSON giữa client và server.
+- `com.team.auction.security` (`PasswordEncoder`): *(Đã xong)* Hash + verify mật khẩu (SHA-256 + salt).
+- `com.team.auction.util` (`AppLogger`, `IdGenerator`, `JsonHelper`, `MoneyHelper`): *(Đã xong)* Helper thuần dùng chung cho cả server và client.
+- `com.team.auction.model.entity` (`Entity`, `User`, `Item`, `Electronics`, `Art`, `Vehicle`, `OtherItem`, `Auction`, `AutoBid`, `BidTransaction`): *(Đã xong)* Domain objects & invariants dùng `BigDecimal`.
+- `com.team.auction.model.enums` (`AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition`, `Role`, `UserStatus`): *(Đã xong)* Enum domain.
+- `com.team.auction.model.exception`: *(Đã xong)* Domain exceptions (`AuctionException` và các subclass).
+- `com.team.auction.model.factory` (`ItemFactory`): *(Đã xong)* Factory Method tạo subclass `Item`.
+- `com.team.auction.model.observer` (`AuctionObserver`): *(Đã xong)* Interface Observer cho sự kiện phiên đấu giá.
+- `com.team.auction.persistence.dao`: *(Đã xong)* Interface `*Dao` và `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
+- `com.team.auction.service` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`): *(Đã xong)* Tầng nghiệp vụ (tất cả hỗ trợ Singleton + tiêm DAO qua setter để unit test).
+- `com.team.auction.controller` (`UserController`, `AuctionController`, `BidController`, `AdminController`): *(Đang triển khai — `TODO`)* Adapter mỏng nhận `Request`, gọi `service`, trả `Response`.
+- `com.team.auction.server` (`ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/*`, `observer/AuctionEventManager`): *(Đã xong phần lõi)* `Session`, `ClientHandler` (NDJSON), `AuctionEventManager` đã xong; `RequestRouter` mới đăng ký `PING` (các action còn lại chờ `controller/`), `ServerMain` chưa gọi `startLifecycleScheduler()`.
+- `com.team.auction.client` (`Launcher`, `ClientApp`, `controller/*`, `model/ClientModel`, `network/ServerConnection`, `util/*`): *(Đang triển khai trên nhánh `dev/tu`)* Giao diện JavaFX & kết nối client.
