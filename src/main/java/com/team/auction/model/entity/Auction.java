@@ -11,21 +11,21 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Mục tiêu: Đại diện cho một phiên đấu giá với đầy đủ trạng thái, giá hiện tại và khóa đồng thời.
  * Lý do: Đảm bảo đặt giá, gia hạn thời gian và chuyển trạng thái nhất quán dưới nhiều luồng.
- * Triển khai: Sử dụng ReentrantLock riêng cho từng phiên và cập nhật bất biến ngoài lock khi notify.
+ * Triển khai: Dùng ReentrantLock transient cho Gson JSON và volatile cho các trường trạng thái đọc nhanh.
  */
 public class Auction extends Entity {
 
-  private final ReentrantLock lock = new ReentrantLock();
+  private final transient ReentrantLock lock = new ReentrantLock();
   private final String itemId;
   private final String sellerId;
   private BigDecimal startingPrice;
-  private BigDecimal currentPrice;
+  private volatile BigDecimal currentPrice;
   private BigDecimal minBidStep;
-  private String currentWinnerId;
-  private int totalBids;
+  private volatile String currentWinnerId;
+  private volatile int totalBids;
   private LocalDateTime startTime;
-  private LocalDateTime endTime;
-  private AuctionStatus status;
+  private volatile LocalDateTime endTime;
+  private volatile AuctionStatus status;
 
   /** Khởi tạo phiên đấu giá mới với giá khởi điểm, bước giá, khung thời gian và trạng thái PENDING. */
   public Auction(String itemId, String sellerId, BigDecimal startingPrice,
