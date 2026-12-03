@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.bootstrap.DataSeeder;
@@ -13,11 +12,9 @@ import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
-import com.team.auction.model.enums.Role;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.security.PasswordEncoder;
 import com.team.auction.service.AuctionManager;
-import com.team.auction.service.BidManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
@@ -55,9 +52,5 @@ class BacklogTodoTest {
     Item vehicle = ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.NEW, Map.of());
     assertInstanceOf(Vehicle.class, vehicle);
-    assertThrows(UnsupportedOperationException.class, () ->
-        UserManager.getInstance().register("u1", "123456", "u1@gmail.com", "U1", Role.NORMAL));
-    assertThrows(UnsupportedOperationException.class, () ->
-        BidManager.getInstance().getBidHistory("a1"));
   }
 }
