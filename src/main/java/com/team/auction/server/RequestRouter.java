@@ -2,6 +2,7 @@ package com.team.auction.server;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.team.auction.controller.AdminController;
