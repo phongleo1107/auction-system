@@ -19,16 +19,16 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 
 ### Công việc rõ ràng (Task list)
 
-- [ ] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
-- [ ] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
+- [x] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
+- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
 - [x] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
-- [ ] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
-- [ ] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
-- [ ] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
-- [ ] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`.
-- [ ] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
-- [ ] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
-- [ ] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
+- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
+- [x] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
+- [x] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
+- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`.
+- [x] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
+- [x] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
+- [x] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
 
 ### Trọng tâm vấn đáp
 
@@ -86,13 +86,13 @@ Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây d�
 
 ### Công việc rõ ràng (Task list)
 
-- [ ] Thêm `com.google.code.gson:gson` vào `pom.xml` và tạo `util/JsonHelper.java` cấu hình `Gson` (hỗ trợ `LocalDateTime`, `BigDecimal`).
-- [ ] Chuẩn hóa `protocol/`: `ActionType`, `ResponseStatus`, `Request`, `Response` dạng JSON (1 dòng JSON = 1 message trên TCP Socket).
-- [ ] Tạo `server/Session.java` lưu trạng thái đăng nhập (`userId`, `username`, `role`) gắn liền với từng `ClientHandler`; không tin `username` gửi kèm ở payload đặt giá.
+- [x] Thêm `com.google.code.gson:gson` vào `pom.xml` và tạo `util/JsonHelper.java` cấu hình `Gson` (hỗ trợ `LocalDateTime`, `BigDecimal`).
+- [x] Chuẩn hóa `protocol/`: `ActionType`, `ResponseStatus`, `Request`, `Response` dạng JSON (1 dòng JSON = 1 message trên TCP Socket).
+- [x] Tạo `server/Session.java` lưu trạng thái đăng nhập (`userId`, `username`, `role`) gắn liền với từng `ClientHandler`; không tin `username` gửi kèm ở payload đặt giá.
 - [ ] Tạo `server/command/AuthLevel.java` (`PUBLIC`, `USER`, `ADMIN`), `CommandHandler.java` và `server/RequestRouter.java` map `ActionType` → handler kèm kiểm tra quyền.
-- [ ] Cập nhật `ClientHandler.java` đọc/ghi JSON theo dòng (`BufferedReader`/`PrintWriter`), đồng bộ hóa `send(...)` và dọn dẹp observer/session khi Client ngắt kết nối.
+- [x] Cập nhật `ClientHandler.java` đọc/ghi JSON theo dòng (`BufferedReader`/`PrintWriter`), đồng bộ hóa `send(...)` và dọn dẹp observer/session khi Client ngắt kết nối.
 - [ ] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
-- [ ] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
+- [x] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
 - [ ] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
 
 ### Trọng tâm vấn đáp
@@ -118,12 +118,12 @@ Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây d�
 
 ### Công việc rõ ràng (Task list)
 
-- [ ] Xây dựng `client/network/ServerConnection.java` (1 reader thread đọc JSON từ Socket, `send()` đồng bộ) và `client/model/ClientModel.java` (cache user/auctions, đồng bộ response & đăng ký push handler).
-- [ ] Tạo `css/style.css` và các tiện ích `PasswordToggle`, `MoneyInputFormatter` (format số dư/giá theo dấu phẩy).
-- [ ] Hoàn thiện `LoginController` (`login.fxml`) và `RegisterController` (`register.fxml`): validate định dạng email, mật khẩu >= 6 ký tự, số dư > 0 và gọi `LOGIN`/`REGISTER` tới Server.
-- [ ] Tạo `ProfileController` (`profile.fxml`): hiển thị họ tên, username, vai trò, email, số dư, doanh thu và chức năng đổi mật khẩu / nạp tiền.
-- [ ] Nâng cấp `AuctionListController` (`auction_list.fxml`): bỏ dữ liệu hard-code, hiển thị danh sách phiên thật từ Server, bộ lọc theo trạng thái & loại sản phẩm, tìm kiếm theo tên/ID, nút `Tạo phiên`, `Refresh` và nút `Quản trị` (chỉ hiện với `ADMIN`).
-- [ ] Tạo `BiddingController` (`bidding.fxml`): hiển thị thông tin phiên, đếm ngược thời gian, đặt giá thủ công, cài Auto-Bid, thông báo thắng phiên, bảng lịch sử bid và `LineChart` cập nhật realtime khi nhận push từ Server.
+- [x] Xây dựng `client/network/ServerConnection.java` (1 reader thread đọc JSON từ Socket, `send()` đồng bộ) và `client/model/ClientModel.java` (cache user/auctions, đồng bộ response & đăng ký push handler).
+- [x] Tạo `css/style.css` và các tiện ích `PasswordToggle`, `MoneyInputFormatter` (format số dư/giá theo dấu phẩy).
+- [x] Hoàn thiện `LoginController` (`login.fxml`) và `RegisterController` (`register.fxml`): validate định dạng email, mật khẩu >= 6 ký tự, số dư > 0 và gọi `LOGIN`/`REGISTER` tới Server.
+- [x] Tạo `ProfileController` (`profile.fxml`): hiển thị họ tên, username, vai trò, email, số dư, doanh thu và chức năng đổi mật khẩu / nạp tiền.
+- [x] Nâng cấp `AuctionListController` (`auction_list.fxml`): bỏ dữ liệu hard-code, hiển thị danh sách phiên thật từ Server, bộ lọc theo trạng thái & loại sản phẩm, tìm kiếm theo tên/ID, nút `Tạo phiên`, `Refresh` và nút `Quản trị` (chỉ hiện với `ADMIN`).
+- [x] Tạo `BiddingController` (`bidding.fxml`): hiển thị thông tin phiên, đếm ngược thời gian, đặt giá thủ công, cài Auto-Bid, thông báo thắng phiên, bảng lịch sử bid và `LineChart` cập nhật realtime khi nhận push từ Server.
 - [ ] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
 - [ ] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
 - [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
