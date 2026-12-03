@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +19,8 @@ import java.util.Map;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.LineChart;
@@ -103,6 +107,7 @@ public class BiddingController {
     initPriceChart();
     startCountdownTimer();
     loadAuctionDetailAsync();
+    loadBidHistoryAsync();
   }
 
   /**
@@ -183,6 +188,112 @@ public class BiddingController {
     } catch (Exception ignored) {
       return rawTimestamp.trim();
     }
+  }
+
+  /**
+   * Mục tiêu: Tải danh sách lịch sử đặt giá (BID_HISTORY) từ Server trên luồng nền.
+   * Lý do: Hiển thị đầy đủ các lượt đặt giá trước đó và vẽ lại đường biểu đồ giá khi vào phòng.
+   * Triển khai: Gửi BID_HISTORY qua ClientModel.sendAndWait(), parse danh sách và gọi renderBidHistory().
+   */
+  protected void loadBidHistoryAsync() {
+    ClientModel model = ClientModel.getInstance();
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      return;
+    }
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(ActionType.BID_HISTORY.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          List<Map<String, Object>> bids = parseBidList(res.getData());
+          renderBidHistory(bids);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-bid-history-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /**
+   * Mục tiêu: Đổ danh sách lịch sử đặt giá lên ListView (mới nhất ở trên) và đồng bộ LineChart.
+   * Lý do: Người dùng dễ theo dõi lượt đặt giá mới nhất ở đầu danh sách và xu hướng tăng giá trên biểu đồ.
+   * Triển khai: Format từng dòng theo mẫu "HH:mm:ss | username | giá VNĐ", đảo ngược cho ListView và giữ tăng dần cho biểu đồ.
+   */
+  protected void renderBidHistory(List<Map<String, Object>> bidsAscending) {
+    rebuildChartFromBids(bidsAscending);
+
+    List<String> linesNewestFirst = new ArrayList<>();
+    if (bidsAscending != null) {
+      for (int i = bidsAscending.size() - 1; i >= 0; i--) {
+        Map<String, Object> bid = bidsAscending.get(i);
+        String timeText = formatTimeLabel(readString(bid, "timestamp", "createdAt", "time"));
+        String bidder = readString(bid, "bidderUsername", "username", "bidderName", "bidderId");
+        BigDecimal amount = readBigDecimal(bid, "amount", "price");
+        linesNewestFirst.add(formatBidHistoryEntry(timeText, bidder, amount));
+      }
+    }
+
+    Platform.runLater(() -> {
+      if (bidHistoryListView == null) {
+        return;
+      }
+      ObservableList<String> items = FXCollections.observableArrayList(linesNewestFirst);
+      bidHistoryListView.setItems(items);
+    });
+  }
+
+  /**
+   * Mục tiêu: Chèn ngay một dòng lịch sử đặt giá mới vào đầu ListView khi có sự kiện đặt giá realtime.
+   * Lý do: Cập nhật danh sách tức thì mà không cần gọi lại BID_HISTORY toàn bộ.
+   * Triển khai: Thêm chuỗi đã định dạng vào vị trí 0 của bidHistoryListView trên JavaFX Application Thread.
+   */
+  protected void prependBidHistoryEntry(String timeLabel, String bidder, BigDecimal amount) {
+    String entry = formatBidHistoryEntry(timeLabel, bidder, amount);
+    Platform.runLater(() -> {
+      if (bidHistoryListView != null) {
+        bidHistoryListView.getItems().add(0, entry);
+      }
+    });
+  }
+
+  /**
+   * Mục tiêu: Định dạng một dòng lịch sử đặt giá theo chuẩn "HH:mm:ss | username | số_tiền VNĐ".
+   * Lý do: Khớp đúng định dạng hiển thị trong thiết kế phòng đấu giá và dễ kiểm thử.
+   * Triển khai: Dùng MoneyInputFormatter.formatCommaVnd() nối với thời gian và tên người đặt giá.
+   */
+  public static String formatBidHistoryEntry(String timeLabel, String bidder, BigDecimal amount) {
+    String time = (timeLabel != null && !timeLabel.isBlank()) ? timeLabel.trim() : "--:--:--";
+    String user = (bidder != null && !bidder.isBlank()) ? bidder.trim() : "ẩn danh";
+    return time + " | " + user + " | " + MoneyInputFormatter.formatCommaVnd(amount);
+  }
+
+  /** Chuyển đổi dữ liệu phản hồi JSON từ BID_HISTORY sang danh sách Map chuẩn. */
+  private List<Map<String, Object>> parseBidList(Object rawData) {
+    Object listObj = rawData;
+    if (rawData instanceof Map<?, ?> wrapper && wrapper.get("bids") instanceof List<?>) {
+      listObj = wrapper.get("bids");
+    }
+    if (!(listObj instanceof List<?> rawList)) {
+      return Collections.emptyList();
+    }
+    List<Map<String, Object>> result = new ArrayList<>();
+    for (Object item : rawList) {
+      if (item instanceof Map<?, ?> rawMap) {
+        Map<String, Object> converted = new HashMap<>();
+        rawMap.forEach((k, v) -> {
+          if (k != null) {
+            converted.put(k.toString(), v);
+          }
+        });
+        result.add(converted);
+      }
+    }
+    return result;
   }
 
   /**
@@ -439,6 +550,7 @@ public class BiddingController {
             }
           });
           loadAuctionDetailAsync();
+          loadBidHistoryAsync();
         } else {
           String err = res.getMessage();
           setLabelMessage(
