@@ -3,7 +3,11 @@ package com.team.auction.client.controller;
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.protocol.ActionType;
+import com.team.auction.protocol.Response;
+import java.io.File;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import javafx.application.Platform;
@@ -16,7 +20,9 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.stage.FileChooser;
 
 /**
  * Mục tiêu: Điều khiển Bảng điều khiển Người bán (seller_dashboard.fxml).
@@ -97,22 +103,45 @@ public class SellerDashboardController {
     });
   }
 
-  /** Chọn ảnh sản phẩm từ máy tính để xem trước (hoàn thiện ở Commit 40). */
+  /**
+   * Mục tiêu: Mở hộp thoại FileChooser chọn ảnh sản phẩm từ máy tính và hiển thị ảnh xem trước.
+   * Lý do: Giúp người bán trực quan kiểm tra ảnh sản phẩm trước khi đăng lên hệ thống.
+   * Triển khai: Lọc định dạng ảnh phổ biến, lưu URI vào selectedImageUri và nạp lên itemImagePreview.
+   */
   @FXML
   public void handleChooseItemImage() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Chọn ảnh sản phẩm");
+    chooser.getExtensionFilters().add(
+        new FileChooser.ExtensionFilter(
+            "Ảnh (*.png, *.jpg, *.jpeg, *.gif)", "*.png", "*.jpg", "*.jpeg", "*.gif"));
+
+    File file = chooser.showOpenDialog(ClientApp.getPrimaryStage());
+    if (file != null && file.exists()) {
+      selectedImageUri = file.toURI().toString();
+      if (itemImagePreview != null) {
+        Image img = new Image(selectedImageUri, 60, 60, true, true);
+        if (!img.isError()) {
+          itemImagePreview.setImage(img);
+        }
+      }
+      setLabelMessage(itemMessageLabel, "Đã chọn ảnh: " + file.getName(), false);
+    }
   }
 
   /**
-   * Mục tiêu: Kiểm tra dữ liệu nhập trên form Thêm sản phẩm mới trước khi gửi lên Server.
-   * Lý do: Chặn sản phẩm thiếu tên hoặc giá khởi điểm không hợp lệ ngay tại Client.
-   * Triển khai: Gọi validateNewItem(...) và hiển thị thông báo trên itemMessageLabel.
+   * Mục tiêu: Kiểm tra dữ liệu nhập và gửi yêu cầu CREATE_ITEM bất đồng bộ lên Server.
+   * Lý do: Tạo sản phẩm mới không chặn JavaFX Application Thread và báo kết quả ngay dưới nút.
+   * Triển khai: Gọi validateNewItem(...), đóng gói payload JSON, gửi qua ClientModel và xóa trắng form khi thành công.
    */
   @FXML
   public void handleCreateItem() {
     String category = categoryComboBox != null ? categoryComboBox.getValue() : "ELECTRONICS";
     String name = itemNameField != null ? itemNameField.getText().trim() : "";
+    String description = itemDescriptionArea != null ? itemDescriptionArea.getText().trim() : "";
     String condition = conditionComboBox != null ? conditionComboBox.getValue() : "NEW";
+    String brand = itemBrandField != null ? itemBrandField.getText().trim() : "";
+    String modelAttr = itemModelField != null ? itemModelField.getText().trim() : "";
     BigDecimal startPrice = MoneyInputFormatter.parseAmount(
         itemStartPriceField != null ? itemStartPriceField.getText().trim() : "");
 
@@ -121,7 +150,89 @@ public class SellerDashboardController {
       setLabelMessage(itemMessageLabel, error, true);
       return;
     }
-    setLabelMessage(itemMessageLabel, "Thông tin sản phẩm hợp lệ.", false);
+
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(itemMessageLabel, "Chưa kết nối tới máy chủ để thêm sản phẩm!", true);
+      return;
+    }
+
+    setButtonDisabled(createItemButton, true);
+    setLabelMessage(itemMessageLabel, "Đang thêm sản phẩm...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("category", category);
+        payload.put("name", name);
+        payload.put("description", description);
+        payload.put("startingPrice", startPrice);
+        payload.put("condition", condition);
+        if (!brand.isBlank()) {
+          payload.put("brand", brand);
+        }
+        if (!modelAttr.isBlank()) {
+          payload.put("model", modelAttr);
+        }
+        if (selectedImageUri != null && !selectedImageUri.isBlank()) {
+          payload.put("imageUrl", selectedImageUri);
+        }
+
+        Response res = model.sendAndWait(ActionType.CREATE_ITEM.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(itemMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(itemMessageLabel, "✓ Đã thêm sản phẩm", false);
+          clearItemForm();
+          loadMyItemsAsync();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              itemMessageLabel,
+              err != null && !err.isBlank() ? err : "Thêm sản phẩm không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(itemMessageLabel, "Thao tác thêm sản phẩm bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(createItemButton, false);
+      }
+    }, "client-create-item-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Xóa trắng các trường nhập liệu trên form Thêm sản phẩm sau khi đăng thành công. */
+  private void clearItemForm() {
+    selectedImageUri = null;
+    Platform.runLater(() -> {
+      if (itemNameField != null) {
+        itemNameField.clear();
+      }
+      if (itemDescriptionArea != null) {
+        itemDescriptionArea.clear();
+      }
+      if (itemStartPriceField != null) {
+        itemStartPriceField.clear();
+      }
+      if (itemBrandField != null) {
+        itemBrandField.clear();
+      }
+      if (itemModelField != null) {
+        itemModelField.clear();
+      }
+      if (itemImagePreview != null) {
+        itemImagePreview.setImage(null);
+      }
+    });
+  }
+
+  /** Tải lại danh sách sản phẩm của tôi từ Server (hoàn thiện ở Commit 41). */
+  protected void loadMyItemsAsync() {
+    // Sẽ hoàn thiện ở bước kế tiếp
   }
 
   /**
