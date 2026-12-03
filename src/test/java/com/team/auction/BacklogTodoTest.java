@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.model.entity.Art;
 import com.team.auction.model.entity.Item;
+import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
@@ -43,9 +44,9 @@ class BacklogTodoTest {
     Item art = ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.NEW, Map.of());
     assertInstanceOf(Art.class, art);
-    assertThrows(UnsupportedOperationException.class, () ->
-        ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
-            BigDecimal.TEN, ItemCondition.NEW, Map.of()));
+    Item vehicle = ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.NEW, Map.of());
+    assertInstanceOf(Vehicle.class, vehicle);
     assertThrows(UnsupportedOperationException.class, () ->
         UserManager.getInstance().register("u1", "123456", "u1@gmail.com", "U1", Role.NORMAL));
     assertThrows(UnsupportedOperationException.class, () ->

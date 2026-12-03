@@ -4,6 +4,7 @@ import com.team.auction.model.entity.Art;
 import com.team.auction.model.entity.Electronics;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.OtherItem;
+import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import java.math.BigDecimal;
@@ -13,7 +14,7 @@ import java.util.Map;
 /**
  * Mục tiêu: Áp dụng Factory Method để khởi tạo đúng lớp con của Item theo danh mục.
  * Lý do: Tách logic khởi tạo sản phẩm và trích xuất thuộc tính đặc thù khỏi tầng Service.
- * Triển khai: Hỗ trợ ELECTRONICS, ART, OTHER kèm đọc thuộc tính Map an toàn; VEHICLE sẽ bổ sung tiếp.
+ * Triển khai: Phân nhánh đầy đủ theo ItemCategory tạo Electronics, Art, Vehicle hoặc OtherItem.
  */
 public final class ItemFactory {
 
@@ -66,10 +67,22 @@ public final class ItemFactory {
           readNonNegativeInt(attrs, "yearCreated",
               readNonNegativeInt(attrs, "year", currentYear)),
           readString(attrs, "medium", DEFAULT_TEXT));
+      case VEHICLE -> new Vehicle(
+          cleanName,
+          cleanDesc,
+          cleanSellerId,
+          startingPrice,
+          resolvedCondition,
+          readString(attrs, "make", readString(attrs, "brand", DEFAULT_TEXT)),
+          readString(attrs, "model", DEFAULT_TEXT),
+          readNonNegativeInt(attrs, "year", currentYear),
+          readNonNegativeInt(attrs, "mileageKm", 0));
       case OTHER -> new OtherItem(
-          cleanName, cleanDesc, cleanSellerId, startingPrice, resolvedCondition);
-      case VEHICLE -> throw new UnsupportedOperationException(
-          "TODO: Tạo Item cho danh mục VEHICLE trong ItemFactory");
+          cleanName,
+          cleanDesc,
+          cleanSellerId,
+          startingPrice,
+          resolvedCondition);
     };
   }
 
@@ -83,7 +96,7 @@ public final class ItemFactory {
     return text.isEmpty() ? defaultValue : text;
   }
 
-  /** Đọc số nguyên không âm từ map thuộc tính theo kiểu Number. */
+  /** Đọc số nguyên không âm từ map thuộc tính, hỗ trợ cả kiểu Number và String từ JSON. */
   private static int readNonNegativeInt(Map<String, Object> attrs, String key, int defaultValue) {
     Object value = attrs.get(key);
     if (value == null) {
@@ -93,7 +106,15 @@ public final class ItemFactory {
     if (value instanceof Number number) {
       parsed = number.intValue();
     } else {
-      throw new IllegalArgumentException("Thuộc tính số không hợp lệ cho " + key + ": " + value);
+      String text = value.toString().trim();
+      if (text.isEmpty()) {
+        return defaultValue;
+      }
+      try {
+        parsed = new BigDecimal(text).intValueExact();
+      } catch (NumberFormatException | ArithmeticException e) {
+        throw new IllegalArgumentException("Thuộc tính số không hợp lệ cho " + key + ": " + value);
+      }
     }
     if (parsed < 0) {
       throw new IllegalArgumentException("Thuộc tính " + key + " không được âm");
