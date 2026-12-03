@@ -2,6 +2,7 @@ package com.team.auction.client.controller;
 
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
+import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
@@ -73,10 +74,15 @@ public class AdminPanelController {
       adminUserLabel.setText(model.getUsername() + " (ADMIN)");
     }
     configureUsersTable();
+    configureAuctionsTable();
     if (userSearchField != null) {
       userSearchField.textProperty().addListener((obs, oldVal, newVal) -> renderFilteredUsers());
     }
+    if (auctionSearchField != null) {
+      auctionSearchField.textProperty().addListener((obs, oldVal, newVal) -> renderFilteredAuctions());
+    }
     handleRefreshUsers();
+    handleRefreshAuctions();
   }
 
   /**
@@ -253,10 +259,152 @@ public class AdminPanelController {
     worker.start();
   }
 
-  /** Tải lại danh sách phiên đấu giá cho màn hình quản trị (hoàn thiện ở Commit 46). */
+  /**
+   * Mục tiêu: Cấu hình 6 cột cho bảng Quản lý phiên đấu giá kèm nút Đóng phiên cưỡng bức.
+   * Lý do: Cho phép Admin theo dõi mọi phiên trên sàn và đóng cưỡng bức phiên đang mở khi cần.
+   * Triển khai: Gắn cellValueFactory cho 5 cột dữ liệu và TableCell tùy biến tạo nút "Đóng phiên".
+   */
+  protected void configureAuctionsTable() {
+    if (colAuctionId != null) {
+      colAuctionId.setCellValueFactory(c -> new SimpleStringProperty(readString(c.getValue(), "auctionId", "id")));
+    }
+    if (colAuctionItemName != null) {
+      colAuctionItemName.setCellValueFactory(
+          c -> new SimpleStringProperty(readString(c.getValue(), "itemName", "name", "title")));
+    }
+    if (colAuctionPrice != null) {
+      colAuctionPrice.setCellValueFactory(c -> new SimpleStringProperty(
+          MoneyInputFormatter.formatCommaVnd(readBigDecimal(c.getValue(), "currentPrice", "startingPrice"))));
+    }
+    if (colAuctionBids != null) {
+      colAuctionBids.setCellValueFactory(c -> new SimpleStringProperty(
+          readString(c.getValue(), "bidCount", "totalBids").isBlank()
+              ? "0"
+              : readString(c.getValue(), "bidCount", "totalBids")));
+    }
+    if (colAuctionStatus != null) {
+      colAuctionStatus.setCellValueFactory(c -> new SimpleStringProperty(
+          AuctionCardFactory.formatStatusDisplay(readString(c.getValue(), "status"))));
+    }
+    if (colAuctionAction != null) {
+      colAuctionAction.setCellFactory(col -> new TableCell<>() {
+        private final Button closeBtn = new Button("Đóng phiên");
+
+        {
+          closeBtn.getStyleClass().add("btn-outline");
+          closeBtn.setOnAction(e -> {
+            Map<String, Object> row = getTableView().getItems().get(getIndex());
+            String aucId = readString(row, "auctionId", "id");
+            if (!aucId.isBlank()) {
+              adminCloseAuctionAsync(aucId);
+            }
+          });
+        }
+
+        @Override
+        protected void updateItem(Void item, boolean empty) {
+          super.updateItem(item, empty);
+          if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+            setGraphic(null);
+            return;
+          }
+          Map<String, Object> row = getTableView().getItems().get(getIndex());
+          String st = readString(row, "status").toUpperCase(Locale.ROOT);
+          boolean canClose = "PENDING".equals(st) || "RUNNING".equals(st);
+          closeBtn.setDisable(!canClose);
+          setGraphic(closeBtn);
+        }
+      });
+    }
+  }
+
+  /**
+   * Mục tiêu: Tải danh sách toàn bộ phiên đấu giá (LIST_AUCTIONS) bất đồng bộ cho màn hình quản trị.
+   * Lý do: Đồng bộ bảng quản trị phiên đấu giá mà không làm đơ giao diện JavaFX.
+   * Triển khai: Gửi LIST_AUCTIONS qua ClientModel.sendAndWait(), lưu vào allAuctions và gọi renderFilteredAuctions().
+   */
   @FXML
   public void handleRefreshAuctions() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setStatus(auctionStatusLabel, "Chưa kết nối tới máy chủ để tải danh sách phiên đấu giá.");
+      return;
+    }
+    setButtonDisabled(refreshAuctionsButton, true);
+    setStatus(auctionStatusLabel, "Đang tải danh sách phiên đấu giá...");
+
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.LIST_AUCTIONS.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          allAuctions = parseMapList(res.getData(), "auctions");
+          renderFilteredAuctions();
+        } else {
+          String err = (res != null && res.getMessage() != null)
+              ? res.getMessage()
+              : "Không thể tải danh sách phiên đấu giá.";
+          setStatus(auctionStatusLabel, err);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } finally {
+        setButtonDisabled(refreshAuctionsButton, false);
+      }
+    }, "client-admin-list-auctions");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Lọc danh sách phiên đấu giá theo tên sản phẩm / ID và đổ vào auctionsTable. */
+  protected void renderFilteredAuctions() {
+    String query = auctionSearchField != null ? auctionSearchField.getText() : "";
+    List<Map<String, Object>> filtered = allAuctions.stream()
+        .filter(a -> AuctionListController.matchesSearchQuery(a, query))
+        .toList();
+    Platform.runLater(() -> {
+      if (auctionsTable != null) {
+        auctionsTable.setItems(FXCollections.observableArrayList(filtered));
+      }
+      if (auctionStatusLabel != null) {
+        auctionStatusLabel.setText("Đã tải " + filtered.size() + " phiên đấu giá.");
+      }
+    });
+  }
+
+  /**
+   * Mục tiêu: Gửi yêu cầu ADMIN_CLOSE_AUCTION bất đồng bộ để đóng cưỡng bức một phiên đấu giá.
+   * Lý do: Thực thi quyền can thiệp khẩn cấp của quản trị viên và làm mới bảng ngay khi thành công.
+   * Triển khai: Gửi payload chứa auctionId trên luồng nền qua ClientModel và gọi lại handleRefreshAuctions().
+   */
+  protected void adminCloseAuctionAsync(String auctionId) {
+    ClientModel model = ClientModel.getInstance();
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      return;
+    }
+    setStatus(auctionStatusLabel, "Đang đóng cưỡng bức phiên " + auctionId + "...");
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(
+            ActionType.ADMIN_CLOSE_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          handleRefreshAuctions();
+        } else {
+          String err = (res != null && res.getMessage() != null)
+              ? res.getMessage()
+              : "Không thể đóng phiên đấu giá.";
+          setStatus(auctionStatusLabel, err);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-admin-close-auction");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /**
