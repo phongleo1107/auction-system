@@ -20,8 +20,11 @@ Các cấu trúc lock-free (`ConcurrentHashMap`, `CopyOnWriteArrayList`, `Atomic
 
 ## 2. Thứ tự mua Lock chính tắc
 
-```text
-L2(User: reserver) → L1(Auction) → L2(User: prev leader) → L3(ClientHandler)
+```mermaid
+flowchart LR
+    L2A["L2: User mới\ntryReserve()"] -->|"nhả L2, vào"| L1["L1: Auction\nlock()"]
+    L1 -->|"unlock L1, sang"| L2B["L2: User cũ\nrelease()"]
+    L2B -->|"sau cùng"| L3["L3: ClientHandler\nsend()"]
 ```
 
 Quy tắc bất biến:
