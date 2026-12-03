@@ -1,9 +1,5 @@
 package com.team.auction.server;
 
-import com.team.auction.protocol.Request;
-import com.team.auction.protocol.Response;
-import com.team.auction.server.observer.AuctionEventManager;
-import com.team.auction.util.JsonHelper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -11,6 +7,11 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+
+import com.team.auction.protocol.Request;
+import com.team.auction.protocol.Response;
+import com.team.auction.server.observer.AuctionEventManager;
+import com.team.auction.util.JsonHelper;
 
 /**
  * Mục tiêu: Xử lý giao tiếp NDJSON hai chiều trên một kết nối Socket của Client.
@@ -30,6 +31,16 @@ public class ClientHandler implements Runnable {
     this.socket = socket;
     this.router = router;
     this.eventManager = eventManager;
+  }
+
+  /**
+   * Mục tiêu: Lấy phiên đăng nhập gắn với kết nối Client hiện tại.
+   * Lý do: Cung cấp thông tin xác thực cho RequestRouter kiểm tra AuthLevel.
+   * Triển khai: Trả về đối tượng session của kết nối này.
+   */
+
+  public Session getSession() {
+    return session;
   }
 
   /** Lắng nghe từng dòng JSON Request từ Client, định tuyến và gửi lại Response. */
@@ -68,11 +79,17 @@ public class ClientHandler implements Runnable {
     }
   }
 
-  /** Hủy đăng ký sự kiện và đóng kết nối Socket của Client. */
+  /**
+   * Mục tiêu: Hủy đăng ký sự kiện, xóa phiên đăng nhập và đóng kết nối Socket của Client.
+   * Lý do: Tránh rò rỉ bộ nhớ và giải phóng tài nguyên an toàn khi Client ngắt kết nối.
+   * Triển khai: Gọi unsubscribeAll(this), session.logout() và đóng socket nếu còn mở.
+   */
+
   public void close() {
     if (eventManager != null) {
       eventManager.unsubscribeAll(this);
     }
+    session.logout();
     try {
       if (!socket.isClosed()) {
         socket.close();
