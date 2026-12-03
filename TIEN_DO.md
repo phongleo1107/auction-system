@@ -89,11 +89,11 @@ Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây d�
 - [x] Thêm `com.google.code.gson:gson` vào `pom.xml` và tạo `util/JsonHelper.java` cấu hình `Gson` (hỗ trợ `LocalDateTime`, `BigDecimal`).
 - [x] Chuẩn hóa `protocol/`: `ActionType`, `ResponseStatus`, `Request`, `Response` dạng JSON (1 dòng JSON = 1 message trên TCP Socket).
 - [x] Tạo `server/Session.java` lưu trạng thái đăng nhập (`userId`, `username`, `role`) gắn liền với từng `ClientHandler`; không tin `username` gửi kèm ở payload đặt giá.
-- [ ] Tạo `server/command/AuthLevel.java` (`PUBLIC`, `USER`, `ADMIN`), `CommandHandler.java` và `server/RequestRouter.java` map `ActionType` → handler kèm kiểm tra quyền.
+- [x] Tạo `server/command/AuthLevel.java` (`PUBLIC`, `USER`, `ADMIN`), `CommandHandler.java` và `server/RequestRouter.java` map `ActionType` → handler kèm kiểm tra quyền.
 - [x] Cập nhật `ClientHandler.java` đọc/ghi JSON theo dòng (`BufferedReader`/`PrintWriter`), đồng bộ hóa `send(...)` và dọn dẹp observer/session khi Client ngắt kết nối.
-- [ ] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
+- [x] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
 - [x] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
-- [ ] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
+- [x] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
 
 ### Trọng tâm vấn đáp
 
