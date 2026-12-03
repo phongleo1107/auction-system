@@ -40,7 +40,9 @@ class BacklogTodoTest {
     assertEquals(64, hash1.length());
     assertTrue(PasswordEncoder.verify("123456", salt1, hash1));
     assertFalse(PasswordEncoder.verify("sai", salt1, hash1));
-    assertThrows(UnsupportedOperationException.class, DataSeeder::run);
+    UserManager.getInstance().reset();
+    DataSeeder.run();
+    assertEquals(3, UserManager.getInstance().count());
     Item art = ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.NEW, Map.of());
     assertInstanceOf(Art.class, art);
