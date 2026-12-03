@@ -420,16 +420,152 @@ public class BiddingController {
     });
   }
 
-  /** Gửi yêu cầu cài đặt đặt giá tự động cho phiên hiện tại. */
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ giá tối đa, bước nhảy và gửi lệnh SET_AUTO_BID bất đồng bộ lên Server.
+   * Lý do: Cho phép người đấu giá cấu hình tự động nâng giá khi bị vượt mà không cần theo dõi liên tục.
+   * Triển khai: Validate qua validateAutoBid(...), gửi payload JSON chứa auctionId, maxAmount, step trên luồng nền.
+   */
   @FXML
   public void handleSetAutoBid() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    boolean selfBid = isSellerSelfBidding(
+        model.getUserId(), model.getUsername(), sellerId, sellerUsername);
+    BigDecimal maxAmount = MoneyInputFormatter.parseAmount(
+        autoBidMaxField != null ? autoBidMaxField.getText().trim() : "");
+    BigDecimal stepAmount = MoneyInputFormatter.parseAmount(
+        autoBidStepField != null ? autoBidStepField.getText().trim() : "");
+
+    String error = validateAutoBid(maxAmount, stepAmount, currentPrice, minIncrement, selfBid);
+    if (error != null) {
+      setLabelMessage(autoBidMessageLabel, error, true);
+      return;
+    }
+
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      setLabelMessage(autoBidMessageLabel, "Chưa kết nối tới máy chủ để đăng ký Auto-Bid!", true);
+      return;
+    }
+
+    setButtonDisabled(setAutoBidButton, true);
+    setLabelMessage(autoBidMessageLabel, "Đang đăng ký Auto-Bid...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+        payload.put("maxAmount", maxAmount);
+        payload.put("step", stepAmount != null ? stepAmount : minIncrement);
+
+        Response res = model.sendAndWait(ActionType.SET_AUTO_BID.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(autoBidMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(
+              autoBidMessageLabel,
+              "Đã bật Auto-Bid tối đa " + MoneyInputFormatter.formatCommaVnd(maxAmount) + "!",
+              false);
+          Platform.runLater(() -> {
+            if (cancelAutoBidButton != null) {
+              cancelAutoBidButton.setVisible(true);
+              cancelAutoBidButton.setManaged(true);
+            }
+          });
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              autoBidMessageLabel,
+              err != null && !err.isBlank() ? err : "Đăng ký Auto-Bid không thành công!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(autoBidMessageLabel, "Thao tác đăng ký Auto-Bid bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(setAutoBidButton, false);
+      }
+    }, "client-set-autobid-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 
-  /** Huỷ cấu hình đặt giá tự động hiện tại. */
+  /**
+   * Mục tiêu: Gửi yêu cầu CANCEL_AUTO_BID bất đồng bộ để tắt chế độ tự động đặt giá.
+   * Lý do: Cho phép người dùng chủ động dừng Auto-Bid bất cứ lúc nào trong phiên.
+   * Triển khai: Chạy luồng nền gửi CANCEL_AUTO_BID qua ClientModel và ẩn nút Huỷ khi thành công.
+   */
   @FXML
   public void handleCancelAutoBid() {
-    // Sẽ hoàn thiện ở bước kế tiếp
+    ClientModel model = ClientModel.getInstance();
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      setLabelMessage(autoBidMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+
+    setButtonDisabled(cancelAutoBidButton, true);
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(ActionType.CANCEL_AUTO_BID.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          setLabelMessage(autoBidMessageLabel, "Đã huỷ Auto-Bid cho phiên này.", false);
+          Platform.runLater(() -> {
+            if (cancelAutoBidButton != null) {
+              cancelAutoBidButton.setVisible(false);
+              cancelAutoBidButton.setManaged(false);
+            }
+          });
+        } else {
+          String err = (res != null && res.getMessage() != null)
+              ? res.getMessage()
+              : "Không thể huỷ Auto-Bid!";
+          setLabelMessage(autoBidMessageLabel, err, true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } finally {
+        setButtonDisabled(cancelAutoBidButton, false);
+      }
+    }, "client-cancel-autobid-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra hợp lệ giá tối đa và bước nhảy cho cấu hình Auto-Bid.
+   * Lý do: Tách hàm kiểm tra thuần giúp đảm bảo giá tối đa cao hơn giá hiện tại và bước nhảy đủ tối thiểu.
+   * Triển khai: Chặn tự đặt giá, kiểm tra maxAmount > currentPrice và step >= minIncrement nếu người dùng có nhập.
+   */
+  public static String validateAutoBid(
+      BigDecimal maxAmount,
+      BigDecimal stepAmount,
+      BigDecimal currentPrice,
+      BigDecimal minIncrement,
+      boolean isSelfBid) {
+    if (isSelfBid) {
+      return "Bạn không thể bật Auto-Bid cho phiên của chính mình!";
+    }
+    if (maxAmount == null || maxAmount.compareTo(BigDecimal.ZERO) <= 0) {
+      return "Vui lòng nhập giá tối đa hợp lệ (> 0)!";
+    }
+    BigDecimal base = currentPrice != null ? currentPrice : BigDecimal.ZERO;
+    if (maxAmount.compareTo(base) <= 0) {
+      return "Giá tối đa phải lớn hơn giá hiện tại (" + MoneyInputFormatter.formatCommaVnd(base) + ")!";
+    }
+    if (stepAmount != null) {
+      if (stepAmount.compareTo(BigDecimal.ZERO) <= 0) {
+        return "Bước nhảy phải lớn hơn 0!";
+      }
+      if (minIncrement != null
+          && minIncrement.compareTo(BigDecimal.ZERO) > 0
+          && stepAmount.compareTo(minIncrement) < 0) {
+        return "Bước nhảy tối thiểu là " + MoneyInputFormatter.formatCommaVnd(minIncrement) + "!";
+      }
+    }
+    return null;
   }
 
   /** Xử lý thanh toán khi người dùng thắng phiên đấu giá. */
