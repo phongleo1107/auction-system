@@ -5,12 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
-import com.team.auction.model.enums.Role;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.security.PasswordEncoder;
-import com.team.auction.service.AuctionManager;
-import com.team.auction.service.BidManager;
-import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -30,11 +26,5 @@ class BacklogTodoTest {
     assertThrows(UnsupportedOperationException.class, () ->
         ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
             BigDecimal.TEN, ItemCondition.NEW, Map.of()));
-    assertThrows(UnsupportedOperationException.class, () ->
-        UserManager.getInstance().register("u1", "123456", "u1@gmail.com", "U1", Role.NORMAL));
-    assertThrows(UnsupportedOperationException.class, () ->
-        AuctionManager.getInstance().listAuctions(null, null, null));
-    assertThrows(UnsupportedOperationException.class, () ->
-        BidManager.getInstance().getBidHistory("a1"));
   }
 }
