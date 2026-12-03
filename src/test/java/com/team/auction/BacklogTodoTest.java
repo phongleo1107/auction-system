@@ -16,7 +16,9 @@ import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.security.PasswordEncoder;
+import com.team.auction.service.AuctionManager;
 import com.team.auction.service.BidManager;
+import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -41,8 +43,12 @@ class BacklogTodoTest {
     assertTrue(PasswordEncoder.verify("123456", salt1, hash1));
     assertFalse(PasswordEncoder.verify("sai", salt1, hash1));
     UserManager.getInstance().reset();
+    ItemManager.getInstance().reset();
+    AuctionManager.getInstance().reset();
     DataSeeder.run();
     assertEquals(3, UserManager.getInstance().count());
+    assertEquals(3, ItemManager.getInstance().count());
+    assertEquals(3, AuctionManager.getInstance().count());
     Item art = ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.NEW, Map.of());
     assertInstanceOf(Art.class, art);

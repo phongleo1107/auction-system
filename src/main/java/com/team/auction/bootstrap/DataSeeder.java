@@ -11,18 +11,20 @@ import com.team.auction.persistence.dao.InMemoryUserDao;
 import com.team.auction.persistence.dao.ItemDao;
 import com.team.auction.persistence.dao.UserDao;
 import com.team.auction.security.PasswordEncoder;
+import com.team.auction.service.AuctionManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import com.team.auction.util.AppLogger;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
 /**
  * Mục tiêu: Khởi tạo dữ liệu mẫu khi Server bắt đầu chạy với bộ nhớ In-Memory trống.
- * Lý do: Giúp demo ngay tài khoản mẫu và 3 sản phẩm thuộc 3 danh mục Electronics, Art, Vehicle.
- * Triển khai: Đảm bảo idempotent theo UserManager.count(), nạp user và item; phiên mẫu sẽ bổ sung tiếp.
+ * Lý do: Giúp demo ngay tài khoản admin, alice, bob, 3 sản phẩm thuộc 3 danh mục và 3 phiên đấu giá mẫu.
+ * Triển khai: Đảm bảo idempotent theo UserManager.count(), nạp user, item và 3 phiên (2 RUNNING, 1 PENDING).
  */
 public final class DataSeeder {
 
@@ -44,11 +46,13 @@ public final class DataSeeder {
 
     LOGGER.info("Bắt đầu nạp dữ liệu mẫu cho hệ thống đấu giá...");
     Map<String, User> users = seedUsers(userManager);
-    seedItems(ItemManager.getInstance(), users.get("alice"));
+    Map<String, Item> items = seedItems(ItemManager.getInstance(), users.get("alice"));
+    seedAuctions(AuctionManager.getInstance(), users.get("alice"), items);
     LOGGER.info(() -> String.format(
-        "Đã nạp xong dữ liệu mẫu: %d user, %d item",
+        "Đã nạp xong dữ liệu mẫu: %d user, %d item, %d auction",
         userManager.count(),
-        ItemManager.getInstance().count()));
+        ItemManager.getInstance().count(),
+        AuctionManager.getInstance().count()));
   }
 
   /** Nạp 3 tài khoản mẫu (admin, alice, bob) kèm mật khẩu đã băm và số dư ban đầu. */
@@ -126,6 +130,33 @@ public final class DataSeeder {
     seeded.put("painting", painting);
     seeded.put("car", car);
     return seeded;
+  }
+
+  /** Tạo các phiên đấu giá mẫu gồm 2 phiên đang chạy (RUNNING) và 1 phiên sắp diễn ra (PENDING). */
+  private static void seedAuctions(AuctionManager auctionManager, User seller,
+      Map<String, Item> items) {
+    LocalDateTime now = LocalDateTime.now();
+
+    auctionManager.createAuction(
+        items.get("phone").getId(),
+        seller.getId(),
+        new BigDecimal("500000"),
+        now.minusMinutes(1),
+        now.plusMinutes(30));
+
+    auctionManager.createAuction(
+        items.get("painting").getId(),
+        seller.getId(),
+        new BigDecimal("100000"),
+        now.minusMinutes(1),
+        now.plusMinutes(20));
+
+    auctionManager.createAuction(
+        items.get("car").getId(),
+        seller.getId(),
+        new BigDecimal("5000000"),
+        now.plusMinutes(5),
+        now.plusMinutes(60));
   }
 
   /** Tạo đối tượng User hoàn chỉnh với mật khẩu đã băm kèm salt ngẫu nhiên và số dư ban đầu. */
