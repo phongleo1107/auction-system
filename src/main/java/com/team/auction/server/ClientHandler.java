@@ -59,7 +59,7 @@ public class ClientHandler implements Runnable {
         }
         try {
           Request req = JsonHelper.fromJson(line, Request.class);
-          Response res = router.route(req, session);
+          Response res = router.route(req, this, eventManager);
           send(res);
         } catch (Exception e) {
           send(Response.error("UNKNOWN", "Lỗi parse: " + e.getMessage(), null));
