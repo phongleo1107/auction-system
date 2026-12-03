@@ -20,8 +20,17 @@ public class BidTransaction extends Entity {
   /** Khởi tạo giao dịch đặt giá mới với thời điểm hiện tại và trạng thái hợp lệ. */
   public BidTransaction(String auctionId, String bidderId, BigDecimal amount) {
     super();
-    this.auctionId = auctionId;
-    this.bidderId = bidderId;
+    if (auctionId == null || auctionId.isBlank()) {
+      throw new IllegalArgumentException("Mã phiên đấu giá không được để trống");
+    }
+    if (bidderId == null || bidderId.isBlank()) {
+      throw new IllegalArgumentException("Mã người đặt giá không được để trống");
+    }
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException("Số tiền đặt giá phải lớn hơn 0");
+    }
+    this.auctionId = auctionId.trim();
+    this.bidderId = bidderId.trim();
     this.amount = amount;
     this.bidTime = LocalDateTime.now();
     this.status = BidStatus.VALID;
@@ -52,8 +61,11 @@ public class BidTransaction extends Entity {
     return status;
   }
 
-  /** Cập nhật trạng thái cho lượt đặt giá. */
+  /** Cập nhật trạng thái cho lượt đặt giá (không cho phép null). */
   public void setStatus(BidStatus status) {
+    if (status == null) {
+      throw new IllegalArgumentException("Trạng thái lượt đặt giá không được để trống");
+    }
     this.status = status;
   }
 }

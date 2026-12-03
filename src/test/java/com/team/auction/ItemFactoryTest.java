@@ -1,0 +1,117 @@
+package com.team.auction;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Item;
+import com.team.auction.model.entity.OtherItem;
+import com.team.auction.model.entity.Vehicle;
+import com.team.auction.model.enums.ItemCategory;
+import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.factory.ItemFactory;
+import java.math.BigDecimal;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Mục tiêu: Kiểm thử đơn vị cho ItemFactory trên đầy đủ 4 danh mục và các biên dữ liệu đầu vào.
+ * Lý do: Xác nhận Factory Method tạo đúng lớp con, ép kiểu thuộc tính an toàn và chặn dữ liệu sai.
+ * Triển khai: Kiểm tra Electronics, Art, Vehicle, OtherItem, giá trị mặc định và các ngoại lệ IllegalArgumentException.
+ */
+class ItemFactoryTest {
+
+  /** Kiểm tra tạo đúng Electronics, Art, Vehicle với thuộc tính kiểu Number và String từ JSON. */
+  @Test
+  @DisplayName("ItemFactory tạo đúng Electronics, Art, Vehicle kèm thuộc tính chi tiết")
+  void testCreateSpecializedCategories() {
+    Item electronics = ItemFactory.createItem(
+        ItemCategory.ELECTRONICS,
+        "  iPhone 15 Pro  ",
+        " Fullbox ",
+        "seller-1",
+        new BigDecimal("25000000"),
+        ItemCondition.NEW,
+        Map.of("brand", "Apple", "model", "15 Pro", "warrantyMonths", "12"));
+    Electronics eItem = assertInstanceOf(Electronics.class, electronics);
+    assertEquals("iPhone 15 Pro", eItem.getName());
+    assertEquals("Fullbox", eItem.getDescription());
+    assertEquals("Apple", eItem.getBrand());
+    assertEquals("15 Pro", eItem.getModel());
+    assertEquals(12, eItem.getWarrantyMonths());
+
+    Item art = ItemFactory.createItem(
+        ItemCategory.ART,
+        "Hà Nội phố",
+        "Sơn dầu",
+        "seller-1",
+        new BigDecimal("3000000"),
+        ItemCondition.USED,
+        Map.of("artist", "Bùi Xuân Phái", "yearCreated", 1985, "medium", "Canvas"));
+    Art aItem = assertInstanceOf(Art.class, art);
+    assertEquals("Bùi Xuân Phái", aItem.getArtist());
+    assertEquals(1985, aItem.getYearCreated());
+    assertEquals("Canvas", aItem.getMedium());
+
+    Item vehicle = ItemFactory.createItem(
+        ItemCategory.VEHICLE,
+        "Toyota Camry",
+        "Một đời chủ",
+        "seller-1",
+        new BigDecimal("950000000"),
+        ItemCondition.LIKE_NEW,
+        Map.of("make", "Toyota", "model", "2.5Q", "year", "2022", "mileageKm", 15000));
+    Vehicle vItem = assertInstanceOf(Vehicle.class, vehicle);
+    assertEquals("Toyota", vItem.getMake());
+    assertEquals("2.5Q", vItem.getModel());
+    assertEquals(2022, vItem.getYear());
+    assertEquals(15000, vItem.getMileageKm());
+  }
+
+  /** Kiểm tra tạo OtherItem và áp dụng giá trị mặc định khi description, condition hoặc attributes null. */
+  @Test
+  @DisplayName("ItemFactory tạo OtherItem và gán giá trị mặc định an toàn khi thiếu tham số tùy chọn")
+  void testCreateOtherItemAndDefaults() {
+    Item other = ItemFactory.createItem(
+        ItemCategory.OTHER,
+        "Đồng hồ cổ",
+        null,
+        "seller-2",
+        new BigDecimal("500000"),
+        null,
+        null);
+    assertInstanceOf(OtherItem.class, other);
+    assertEquals("", other.getDescription());
+    assertEquals(ItemCondition.NEW, other.getCondition());
+
+    Electronics fallbackElectronics = assertInstanceOf(Electronics.class,
+        ItemFactory.createItem(
+            ItemCategory.ELECTRONICS, "Laptop", "Desc", "seller-2",
+            new BigDecimal("1000000"), ItemCondition.USED, Map.of()));
+    assertEquals("Chưa rõ", fallbackElectronics.getBrand());
+    assertEquals(0, fallbackElectronics.getWarrantyMonths());
+  }
+
+  /** Kiểm tra các trường hợp đầu vào không hợp lệ đều ném IllegalArgumentException. */
+  @Test
+  @DisplayName("ItemFactory ném IllegalArgumentException với tham số hoặc thuộc tính số sai")
+  void testInvalidInputsThrowIllegalArgumentException() {
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        null, "A", "B", "s1", BigDecimal.TEN, ItemCondition.NEW, Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        ItemCategory.OTHER, "  ", "B", "s1", BigDecimal.TEN, ItemCondition.NEW, Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        ItemCategory.OTHER, "A", "B", "", BigDecimal.TEN, ItemCondition.NEW, Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        ItemCategory.OTHER, "A", "B", "s1", BigDecimal.ZERO, ItemCondition.NEW, Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        ItemCategory.ELECTRONICS, "A", "B", "s1", BigDecimal.TEN, ItemCondition.NEW,
+        Map.of("warrantyMonths", -3)));
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
+        ItemCategory.VEHICLE, "A", "B", "s1", BigDecimal.TEN, ItemCondition.NEW,
+        Map.of("mileageKm", "abc")));
+  }
+}

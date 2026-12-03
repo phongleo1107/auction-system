@@ -11,14 +11,23 @@ public class AutoBid extends Entity {
 
   private final String auctionId;
   private final String bidderId;
-  private BigDecimal maxAmount;
-  private boolean active;
+  private volatile BigDecimal maxAmount;
+  private volatile boolean active;
 
   /** Khởi tạo cấu hình đặt giá tự động cho người mua tại một phiên đấu giá. */
   public AutoBid(String auctionId, String bidderId, BigDecimal maxAmount) {
     super();
-    this.auctionId = auctionId;
-    this.bidderId = bidderId;
+    if (auctionId == null || auctionId.isBlank()) {
+      throw new IllegalArgumentException("Mã phiên đấu giá không được để trống");
+    }
+    if (bidderId == null || bidderId.isBlank()) {
+      throw new IllegalArgumentException("Mã người đặt giá không được để trống");
+    }
+    if (maxAmount == null || maxAmount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException("Mức giá tối đa phải lớn hơn 0");
+    }
+    this.auctionId = auctionId.trim();
+    this.bidderId = bidderId.trim();
     this.maxAmount = maxAmount;
     this.active = true;
   }
@@ -38,8 +47,11 @@ public class AutoBid extends Entity {
     return maxAmount;
   }
 
-  /** Cập nhật mức giá tối đa cho cấu hình đặt giá tự động. */
+  /** Cập nhật mức giá tối đa cho cấu hình đặt giá tự động (phải lớn hơn 0). */
   public void setMaxAmount(BigDecimal maxAmount) {
+    if (maxAmount == null || maxAmount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException("Mức giá tối đa phải lớn hơn 0");
+    }
     this.maxAmount = maxAmount;
   }
 
