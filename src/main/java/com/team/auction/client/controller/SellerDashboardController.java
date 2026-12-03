@@ -21,6 +21,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -91,8 +92,10 @@ public class SellerDashboardController {
     MoneyInputFormatter.attach(itemStartPriceField);
     MoneyInputFormatter.attach(auctionStepField);
     configureMyItemsTable();
+    configureMyAuctionsTable();
     renderTopBar();
     loadMyItemsAsync();
+    loadMyAuctionsAsync();
   }
 
   /**
@@ -129,6 +132,119 @@ public class SellerDashboardController {
         }
       });
     }
+  }
+
+  /**
+   * Mục tiêu: Cấu hình các cột cho bảng Phiên đấu giá của tôi kèm nút Đóng phiên ở cột Thao tác.
+   * Lý do: Cho phép người bán theo dõi trạng thái phiên của mình và chủ động đóng phiên đang mở.
+   * Triển khai: Dùng TableCell tùy biến tạo Button "Đóng", vô hiệu hóa nếu phiên đã kết thúc/hủy.
+   */
+  protected void configureMyAuctionsTable() {
+    if (colAuctionItem != null) {
+      colAuctionItem.setCellValueFactory(
+          c -> new SimpleStringProperty(readString(c.getValue(), "itemName", "name", "auctionId", "id")));
+    }
+    if (colAuctionStatus != null) {
+      colAuctionStatus.setCellValueFactory(c -> new SimpleStringProperty(
+          AuctionCardFactory.formatStatusDisplay(readString(c.getValue(), "status"))));
+    }
+    if (colAuctionAction != null) {
+      colAuctionAction.setCellFactory(col -> new TableCell<>() {
+        private final Button closeBtn = new Button("Đóng");
+
+        {
+          closeBtn.getStyleClass().add("btn-outline");
+          closeBtn.setOnAction(e -> {
+            Map<String, Object> row = getTableView().getItems().get(getIndex());
+            String aucId = readString(row, "auctionId", "id");
+            if (!aucId.isBlank()) {
+              closeMyAuctionAsync(aucId);
+            }
+          });
+        }
+
+        @Override
+        protected void updateItem(Void item, boolean empty) {
+          super.updateItem(item, empty);
+          if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+            setGraphic(null);
+            return;
+          }
+          Map<String, Object> row = getTableView().getItems().get(getIndex());
+          String st = readString(row, "status").toUpperCase(Locale.ROOT);
+          boolean canClose = "PENDING".equals(st) || "RUNNING".equals(st);
+          closeBtn.setDisable(!canClose);
+          setGraphic(closeBtn);
+        }
+      });
+    }
+  }
+
+  /**
+   * Mục tiêu: Tải danh sách phiên đấu giá của người bán (MY_AUCTIONS) từ Server trên luồng nền.
+   * Lý do: Đồng bộ bảng Phiên đấu giá của tôi mà không làm đơ giao diện JavaFX.
+   * Triển khai: Gửi MY_AUCTIONS qua ClientModel.sendAndWait() và đổ dữ liệu vào myAuctionsTable.
+   */
+  protected void loadMyAuctionsAsync() {
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      return;
+    }
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.MY_AUCTIONS.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          List<Map<String, Object>> auctions = parseMapList(res.getData(), "auctions");
+          Platform.runLater(() -> {
+            if (myAuctionsTable != null) {
+              myAuctionsTable.setItems(FXCollections.observableArrayList(auctions));
+            }
+          });
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-my-auctions-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /**
+   * Mục tiêu: Gửi yêu cầu CLOSE_MY_AUCTION bất đồng bộ để đóng một phiên đấu giá do người bán tạo.
+   * Lý do: Cho phép người bán kết thúc sớm phiên đấu giá và tự tải lại bảng ngay khi thành công.
+   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(CLOSE_MY_AUCTION), báo trạng thái và làm mới bảng.
+   */
+  protected void closeMyAuctionAsync(String auctionId) {
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(auctionMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+    setLabelMessage(auctionMessageLabel, "Đang đóng phiên đấu giá...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(
+            ActionType.CLOSE_MY_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res != null && res.isSuccess()) {
+          setLabelMessage(auctionMessageLabel, "Đã đóng phiên đấu giá thành công!", false);
+          loadMyAuctionsAsync();
+        } else {
+          String err = (res != null && res.getMessage() != null)
+              ? res.getMessage()
+              : "Không thể đóng phiên đấu giá!";
+          setLabelMessage(auctionMessageLabel, err, true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "client-close-my-auction-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /** Chuyển mã tình trạng sản phẩm sang nhãn tiếng Việt dễ đọc. */
