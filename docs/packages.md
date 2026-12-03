@@ -6,37 +6,16 @@ Tài liệu mô tả vai trò từng package trong `src/main/java/com/team/aucti
 
 ## 1. Sơ đồ phụ thuộc (cho phép)
 
-```text
-       ┌────────────┐
-       │ bootstrap  │  seed dữ liệu mẫu lúc start
-       └─────┬──────┘
-             ▼
-   ┌──────────────────┐        ┌──────────────────┐
-   │      server      │◄──────►│      client      │
-   │ (ClientHandler,  │protocol│ (JavaFX UI +     │
-   │  RequestRouter)  │ (JSON) │  ServerConnection)│
-   └────┬─────────────┘        └────┬─────────────┘
-        │                            │
-        ▼                            ▼
-   ┌──────────┐                ┌──────────────┐
-   │controller│                │ client.model │
-   └────┬─────┘                └──────────────┘
-        ▼
-   ┌──────────┐
-   │ service  │
-   └────┬─────┘
-        ▼
-   ┌──────────┐   ┌────────────┐   ┌──────────┐
-   │  model   │◄──│persistence │   │ protocol │
-   │  (entity,│   │   (dao)    │   │ (Request,│
-   │  enums,  │   └────────────┘   │ Response,│
-   │  excep…) │                    │ Action)  │
-   └──────────┘                    └──────────┘
-        ▲
-        │
-   ┌──────────┐   ┌──────────┐   ┌──────────┐
-   │ security │   │  config  │   │   util   │
-   └──────────┘   └──────────┘   └──────────┘
+```mermaid
+flowchart TB
+    BS["bootstrap"] -->|"seed"| SV["service"]
+    SV_NET["server"] <-->|"JSON"| CL["client"]
+    SV_NET -->|"điều phối"| CT["controller"]
+    CT -->|"gọi"| SV
+    SV -->|"truy vấn"| PS["persistence.dao"]
+    PS -->|"trả về"| MD["model"]
+    SV -->|"dùng"| MD
+    SV & CL & CT -->|"dùng chung"| LEAF["Leaf: protocol, security, config, util"]
 ```
 
 Luật phụ thuộc:
@@ -48,7 +27,43 @@ Luật phụ thuộc:
 
 ---
 
-## 2. Chi tiết từng package
+## 2. Sơ đồ quan hệ Class theo tầng
+
+### Server, Controller, Service & DAO
+
+```mermaid
+flowchart LR
+    SM["ServerMain"] -->|"nhận kết nối"| CH["ClientHandler"]
+    CH -->|"định tuyến"| RR["RequestRouter"]
+    RR -->|"gọi"| CT["Controllers\n(User, Auction, Bid, Admin)"]
+
+    CT -->|"gọi"| UM["UserManager"]
+    CT -->|"gọi"| IM["ItemManager"]
+    CT -->|"gọi"| AM["AuctionManager"]
+    CT -->|"gọi"| BM["BidManager"]
+
+    UM -->|"lưu"| UDAO["UserDao"]
+    IM -->|"lưu"| IDAO["ItemDao"]
+    AM -->|"lưu"| ADAO["AuctionDao"]
+    BM -->|"lưu"| BDAO["BidTransactionDao / AutoBidDao"]
+
+    AM & BM -.->|"notify"| AEM["AuctionEventManager"]
+    AEM -->|"push"| CH
+```
+
+### Client JavaFX
+
+```mermaid
+flowchart LR
+    APP["ClientApp"] -->|"mở màn hình"| UI["7 FXML Controllers"]
+    UI -->|"đọc/ghi state"| CM["ClientModel"]
+    CM -->|"gửi/nhận"| SC["ServerConnection"]
+    SC <-->|"NDJSON"| PR["protocol"]
+```
+
+---
+
+## 3. Chi tiết từng package
 
 - `com.team.auction.bootstrap` (`DataSeeder`): *(Đã xong)* Insert dữ liệu mẫu (`admin`, `alice`, `bob`, 3 item, 3 auction) lúc server start nếu chưa có dữ liệu (idempotent).
 - `com.team.auction.config` (`AppConfig`): *(Đã xong)* Hằng số & cấu hình (`SERVER_PORT`, `SERVER_MAX_THREADS`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`, `LIFECYCLE_TICK_SECONDS`).
