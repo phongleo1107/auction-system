@@ -1,10 +1,17 @@
 package com.team.auction.bootstrap;
 
+import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.User;
+import com.team.auction.model.enums.ItemCategory;
+import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
+import com.team.auction.model.factory.ItemFactory;
+import com.team.auction.persistence.dao.InMemoryItemDao;
 import com.team.auction.persistence.dao.InMemoryUserDao;
+import com.team.auction.persistence.dao.ItemDao;
 import com.team.auction.persistence.dao.UserDao;
 import com.team.auction.security.PasswordEncoder;
+import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import com.team.auction.util.AppLogger;
 import java.math.BigDecimal;
@@ -14,8 +21,8 @@ import java.util.logging.Logger;
 
 /**
  * Mục tiêu: Khởi tạo dữ liệu mẫu khi Server bắt đầu chạy với bộ nhớ In-Memory trống.
- * Lý do: Giúp demo ngay tài khoản admin, alice, bob kèm mật khẩu đã băm và số dư ban đầu.
- * Triển khai: Đảm bảo idempotent theo UserManager.count(); phần nạp item và phiên mẫu sẽ bổ sung tiếp.
+ * Lý do: Giúp demo ngay tài khoản mẫu và 3 sản phẩm thuộc 3 danh mục Electronics, Art, Vehicle.
+ * Triển khai: Đảm bảo idempotent theo UserManager.count(), nạp user và item; phiên mẫu sẽ bổ sung tiếp.
  */
 public final class DataSeeder {
 
@@ -35,9 +42,13 @@ public final class DataSeeder {
       return;
     }
 
-    LOGGER.info("Bắt đầu nạp tài khoản mẫu cho hệ thống đấu giá...");
-    seedUsers(userManager);
-    LOGGER.info(() -> String.format("Đã nạp xong %d tài khoản mẫu", userManager.count()));
+    LOGGER.info("Bắt đầu nạp dữ liệu mẫu cho hệ thống đấu giá...");
+    Map<String, User> users = seedUsers(userManager);
+    seedItems(ItemManager.getInstance(), users.get("alice"));
+    LOGGER.info(() -> String.format(
+        "Đã nạp xong dữ liệu mẫu: %d user, %d item",
+        userManager.count(),
+        ItemManager.getInstance().count()));
   }
 
   /** Nạp 3 tài khoản mẫu (admin, alice, bob) kèm mật khẩu đã băm và số dư ban đầu. */
@@ -60,6 +71,60 @@ public final class DataSeeder {
     seeded.put("admin", admin);
     seeded.put("alice", alice);
     seeded.put("bob", bob);
+    return seeded;
+  }
+
+  /** Nạp 3 sản phẩm mẫu thuộc 3 lớp con Electronics, Art và Vehicle cho người bán alice. */
+  private static Map<String, Item> seedItems(ItemManager itemManager, User seller) {
+    Map<String, Object> phoneAttrs = Map.of(
+        "brand", "Apple",
+        "model", "iPhone 15 Pro Max",
+        "warrantyMonths", 12);
+    Map<String, Object> artAttrs = Map.of(
+        "artist", "Bùi Xuân Phái",
+        "yearCreated", 1985,
+        "medium", "Sơn dầu trên canvas");
+    Map<String, Object> carAttrs = Map.of(
+        "make", "Toyota",
+        "model", "Camry 2.5Q",
+        "year", 2022,
+        "mileageKm", 15000);
+
+    Item phone = ItemFactory.createItem(
+        ItemCategory.ELECTRONICS,
+        "iPhone 15 Pro Max 256GB",
+        "Máy chính hãng, fullbox, bảo hành 12 tháng",
+        seller.getId(),
+        new BigDecimal("25000000"),
+        ItemCondition.NEW,
+        phoneAttrs);
+    Item painting = ItemFactory.createItem(
+        ItemCategory.ART,
+        "Tranh sơn dầu Hà Nội phố",
+        "Tác phẩm sơn dầu kích thước 80x120cm",
+        seller.getId(),
+        new BigDecimal("3000000"),
+        ItemCondition.USED,
+        artAttrs);
+    Item car = ItemFactory.createItem(
+        ItemCategory.VEHICLE,
+        "Toyota Camry 2.5Q 2022",
+        "Xe một đời chủ, đi 15.000 km, bảo dưỡng đầy đủ",
+        seller.getId(),
+        new BigDecimal("950000000"),
+        ItemCondition.USED,
+        carAttrs);
+
+    ItemDao itemDao = new InMemoryItemDao();
+    itemDao.save(phone);
+    itemDao.save(painting);
+    itemDao.save(car);
+    itemManager.setItemDao(itemDao);
+
+    Map<String, Item> seeded = new HashMap<>();
+    seeded.put("phone", phone);
+    seeded.put("painting", painting);
+    seeded.put("car", car);
     return seeded;
   }
 
