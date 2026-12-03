@@ -46,7 +46,7 @@ Online Auction System là hệ thống đấu giá trực tuyến được xây 
 
 ### Cách 1: Chạy trực tiếp bằng Maven (Khuyên dùng khi dev)
 
-1. **Khởi động Server** (cổng `8888` mặc định, tự seed dữ liệu mẫu khi chạy):
+1. **Khởi động Server** (cổng `8888` mặc định, có thể đổi qua biến môi trường `SERVER_PORT`; tự seed dữ liệu mẫu khi chạy):
    ```bash
    mvn exec:java
    ```
@@ -127,6 +127,8 @@ auction-system/
 ---
 
 ## Danh sách các chức năng
+
+> **Trạng thái hiện tại (trên nhánh `main`):** Tầng `model/`, `config/`, `security/`, `bootstrap/` (`DataSeeder`), `persistence/dao/` (`InMemory*Dao`), `service/` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`), `protocol/` và lõi `server/` (`ClientHandler`, `Session`, `AuctionEventManager`, `JsonHelper`) đã hoàn thiện (`mvn -B test`: 44/44 test xanh). Tầng `controller/` (4 adapter), đăng ký route trong `RequestRouter` và giao diện JavaFX `client/` đang được hoàn thiện tiếp.
 
 * Đăng ký / Đăng nhập / Đổi mật khẩu / Phân quyền (`NORMAL`, `ADMIN`)
 * Mã hóa mật khẩu (`SHA-256` + salt)

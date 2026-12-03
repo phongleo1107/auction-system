@@ -50,3 +50,69 @@ Mỗi `ClientHandler` giữ một `Session` (`userId`, `username`, `role`). `Req
 | `PUBLIC` | Không cần đăng nhập | `PING`, `LOGIN`, `REGISTER`, `LIST_AUCTIONS`, `GET_AUCTION`, `BID_HISTORY`, `WATCH_AUCTION`, `UNWATCH_AUCTION` |
 | `USER` | Đã đăng nhập | `LOGOUT`, `GET_PROFILE`, `UPDATE_PASSWORD`, `TOP_UP`, `CREATE_ITEM`, `MY_ITEMS`, `CREATE_AUCTION`, `MY_AUCTIONS`, `CLOSE_MY_AUCTION`, `PLACE_BID`, `SET_AUTO_BID`, `CANCEL_AUTO_BID` |
 | `ADMIN` | Đăng nhập + `Role.ADMIN` | `LIST_USERS`, `BAN_USER`, `UNBAN_USER`, `ADMIN_CLOSE_AUCTION` |
+
+---
+
+## 4. Push Events Realtime (`AuctionEventManager`)
+
+Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `AuctionObserver` để broadcast `Response` có `status = "PUSH"` (không có `requestId`) tới các `ClientHandler` đang subscribe phiên đó:
+
+### `BID_PLACED`
+```json
+{
+  "action": "BID_PLACED",
+  "status": "PUSH",
+  "message": "Có lượt đặt giá mới",
+  "data": {
+    "auctionId": "uuid",
+    "bidId": "uuid",
+    "bidderId": "uuid",
+    "bidderName": "bob",
+    "amount": 1500000,
+    "currentPrice": 1500000,
+    "totalBids": 4,
+    "bidTime": "2026-12-03T17:00:00"
+  }
+}
+```
+
+### `AUCTION_EXTENDED` (Anti-Sniping)
+```json
+{
+  "action": "AUCTION_EXTENDED",
+  "status": "PUSH",
+  "message": "Phiên đấu giá đã được gia hạn",
+  "data": {
+    "auctionId": "uuid",
+    "newEndTime": "2026-12-03T17:01:00"
+  }
+}
+```
+
+### `AUCTION_CLOSED`
+```json
+{
+  "action": "AUCTION_CLOSED",
+  "status": "PUSH",
+  "message": "Phiên đấu giá đã kết thúc",
+  "data": {
+    "auctionId": "uuid",
+    "status": "FINISHED",
+    "winnerId": "uuid",
+    "auctionPrice": 1500000,
+    "winnerName": "bob"
+  }
+}
+```
+
+---
+
+## 5. Trạng thái định tuyến hiện tại (`RequestRouter`)
+
+| Nhóm Action | `ActionType` | Trạng thái |
+| --- | --- | --- |
+| Health check | `PING` | Đã đăng ký (`PUBLIC` → trả `"PONG"`) |
+| User (`UserController`) | `LOGIN`, `REGISTER`, `LOGOUT`, `GET_PROFILE`, `UPDATE_PASSWORD`, `TOP_UP` | `UserManager` đã xong; adapter `UserController` & route đang `TODO` |
+| Item & Auction (`AuctionController`) | `CREATE_ITEM`, `MY_ITEMS`, `LIST_AUCTIONS`, `GET_AUCTION`, `CREATE_AUCTION`, `MY_AUCTIONS`, `CLOSE_MY_AUCTION` | `ItemManager`, `AuctionManager` đã xong; adapter `AuctionController` & route đang `TODO` |
+| Bid & Watch (`BidController`) | `PLACE_BID`, `SET_AUTO_BID`, `CANCEL_AUTO_BID`, `BID_HISTORY`, `WATCH_AUCTION`, `UNWATCH_AUCTION` | `BidManager`, `AuctionEventManager` đã xong; adapter `BidController` & route đang `TODO` |
+| Admin (`AdminController`) | `LIST_USERS`, `BAN_USER`, `UNBAN_USER`, `ADMIN_CLOSE_AUCTION` | `UserManager.setBanned`, `AuctionManager.closeAuction` đã xong; adapter `AdminController` & route đang `TODO` |
