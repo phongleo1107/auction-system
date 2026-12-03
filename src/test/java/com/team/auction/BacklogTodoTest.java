@@ -2,11 +2,14 @@ package com.team.auction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.bootstrap.DataSeeder;
+import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Item;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
@@ -37,8 +40,11 @@ class BacklogTodoTest {
     assertTrue(PasswordEncoder.verify("123456", salt1, hash1));
     assertFalse(PasswordEncoder.verify("sai", salt1, hash1));
     assertThrows(UnsupportedOperationException.class, DataSeeder::run);
+    Item art = ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.NEW, Map.of());
+    assertInstanceOf(Art.class, art);
     assertThrows(UnsupportedOperationException.class, () ->
-        ItemFactory.createItem(ItemCategory.ART, "Tranh", "Mô tả", "s1",
+        ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
             BigDecimal.TEN, ItemCondition.NEW, Map.of()));
     assertThrows(UnsupportedOperationException.class, () ->
         UserManager.getInstance().register("u1", "123456", "u1@gmail.com", "U1", Role.NORMAL));
