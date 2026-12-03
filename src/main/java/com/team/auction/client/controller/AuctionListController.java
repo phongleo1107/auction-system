@@ -4,9 +4,11 @@ import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -160,14 +162,62 @@ public class AuctionListController {
   }
 
   /**
+   * Mục tiêu: Gom tập hợp các mã danh mục sản phẩm đang được người dùng tích chọn.
+   * Lý do: Hỗ trợ lọc đa chọn trên 6 checkbox loại sản phẩm ở Sidebar.
+   * Triển khai: Kiểm tra từng CheckBox; nếu không tích ô nào thì trả về tập rỗng (nghĩa là hiện tất cả).
+   */
+  private Set<String> collectSelectedCategories() {
+    Set<String> categories = new HashSet<>();
+    if (cbElectronics != null && cbElectronics.isSelected()) {
+      categories.add("ELECTRONICS");
+    }
+    if (cbArt != null && cbArt.isSelected()) {
+      categories.add("ART");
+    }
+    if (cbVehicle != null && cbVehicle.isSelected()) {
+      categories.add("VEHICLE");
+    }
+    if (cbFashion != null && cbFashion.isSelected()) {
+      categories.add("FASHION");
+    }
+    if (cbCollectible != null && cbCollectible.isSelected()) {
+      categories.add("COLLECTIBLE");
+    }
+    if (cbOther != null && cbOther.isSelected()) {
+      categories.add("OTHER");
+    }
+    return categories;
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra một phiên đấu giá có thuộc tập danh mục đang lọc hay không.
+   * Lý do: Tách hàm lọc thuần để kết hợp cùng bộ lọc trạng thái và dễ viết unit test.
+   * Triển khai: Nếu tập selectedCategories rỗng thì khớp tất cả; ngược lại so khớp mã category/itemCategory.
+   */
+  public static boolean matchesCategoryFilter(
+      Map<String, Object> auction, Set<String> selectedCategories) {
+    if (selectedCategories == null || selectedCategories.isEmpty()) {
+      return true;
+    }
+    if (auction == null) {
+      return false;
+    }
+    Object raw = auction.get("category") != null ? auction.get("category") : auction.get("itemCategory");
+    String actual = raw != null ? raw.toString().trim().toUpperCase(Locale.ROOT) : "OTHER";
+    return selectedCategories.contains(actual);
+  }
+
+  /**
    * Mục tiêu: Áp dụng các bộ lọc hiện tại lên danh sách phiên trong ClientModel và kết xuất Card Grid.
-   * Lý do: Phản hồi ngay lập tức khi người dùng đổi bộ lọc trên Sidebar mà không cần gọi lại Server.
-   * Triển khai: Lọc danh sách cachedAuctions và cập nhật auctionCardGrid trên JavaFX Application Thread.
+   * Lý do: Phản hồi ngay lập tức khi người dùng đổi bộ lọc trạng thái hoặc danh mục trên Sidebar.
+   * Triển khai: Lọc cachedAuctions theo trạng thái + danh mục và cập nhật auctionCardGrid trên JavaFX Application Thread.
    */
   protected void applyFiltersAndRender() {
     List<Map<String, Object>> allAuctions = ClientModel.getInstance().getCachedAuctions();
+    Set<String> selectedCategories = collectSelectedCategories();
     List<Map<String, Object>> filtered = allAuctions.stream()
         .filter(a -> matchesStatusFilter(a, selectedStatus))
+        .filter(a -> matchesCategoryFilter(a, selectedCategories))
         .toList();
 
     Platform.runLater(() -> {
