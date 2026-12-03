@@ -85,7 +85,22 @@ public class Auction extends Entity {
 
   /** Gia hạn thời gian kết thúc phiên thêm số giây chỉ định để chống đặt giá phút chót. */
   public void extend(int extensionSeconds) {
-    throw new UnsupportedOperationException("TODO: Gia hạn endTime trong Auction.extend");
+    if (extensionSeconds <= 0) {
+      throw new IllegalArgumentException("Thời gian gia hạn phải lớn hơn 0 giây");
+    }
+    lock.lock();
+    try {
+      if (status != AuctionStatus.RUNNING) {
+        throw new IllegalAuctionStateException(
+            "Chỉ có thể gia hạn phiên đấu giá đang ở trạng thái RUNNING (hiện tại: " + status + ")");
+      }
+      if (endTime == null) {
+        throw new IllegalAuctionStateException("Phiên đấu giá chưa có thời điểm kết thúc");
+      }
+      endTime = endTime.plusSeconds(extensionSeconds);
+    } finally {
+      lock.unlock();
+    }
   }
 
   /** Chuyển trạng thái phiên đấu giá sang trạng thái kế tiếp theo quy tắc hợp lệ. */
