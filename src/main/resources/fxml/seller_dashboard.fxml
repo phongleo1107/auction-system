@@ -2,11 +2,14 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -46,11 +49,86 @@
                         <Insets top="18.0" right="20.0" bottom="20.0" left="20.0" />
                     </padding>
                     <children>
-                        <!-- Cột trái: Form thêm sản phẩm mới (hoàn thiện ở Commit 38) -->
+                        <!-- Cột trái: Form thêm sản phẩm mới -->
                         <VBox fx:id="createItemCard" prefWidth="330.0" minWidth="300.0"
                               spacing="10.0" styleClass="card">
                             <children>
                                 <Label text="Thêm sản phẩm mới" styleClass="section-title" />
+
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Danh mục:" styleClass="field-label" />
+                                        <ComboBox fx:id="categoryComboBox" maxWidth="Infinity" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Tên sản phẩm:" styleClass="field-label" />
+                                        <TextField fx:id="itemNameField" promptText="Nhập tên sản phẩm" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Mô tả:" styleClass="field-label" />
+                                        <TextArea fx:id="itemDescriptionArea" prefRowCount="3" wrapText="true"
+                                                  promptText="Mô tả chi tiết sản phẩm..." />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Giá khởi điểm (VNĐ):" styleClass="field-label" />
+                                        <TextField fx:id="itemStartPriceField" promptText="VD: 1,000,000" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Tình trạng:" styleClass="field-label" />
+                                        <ComboBox fx:id="conditionComboBox" maxWidth="Infinity" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="6.0">
+                                    <children>
+                                        <Label text="Thuộc tính (tuỳ chọn):" styleClass="field-label" />
+                                        <TextField fx:id="itemBrandField" promptText="Hãng / Tác giả" />
+                                        <TextField fx:id="itemModelField" promptText="Model / Năm" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="6.0">
+                                    <children>
+                                        <Label text="Ảnh sản phẩm:" styleClass="field-label" />
+                                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                            <children>
+                                                <StackPane prefWidth="64.0" prefHeight="64.0"
+                                                           maxWidth="64.0" maxHeight="64.0"
+                                                           style="-fx-background-color: #e2e8f0; -fx-background-radius: 6;">
+                                                    <children>
+                                                        <ImageView fx:id="itemImagePreview" fitWidth="60.0"
+                                                                   fitHeight="60.0" preserveRatio="true" />
+                                                    </children>
+                                                </StackPane>
+                                                <Button text="Chọn ảnh..." onAction="#handleChooseItemImage"
+                                                        styleClass="btn-outline" />
+                                            </children>
+                                        </HBox>
+                                    </children>
+                                </VBox>
+
+                                <Button fx:id="createItemButton" text="Thêm sản phẩm"
+                                        onAction="#handleCreateItem" maxWidth="Infinity"
+                                        prefHeight="38.0" styleClass="btn-primary">
+                                    <VBox.margin>
+                                        <Insets top="4.0" />
+                                    </VBox.margin>
+                                </Button>
+
+                                <Label fx:id="itemMessageLabel" wrapText="true" text=""
+                                       styleClass="text-error" />
                             </children>
                         </VBox>
 
