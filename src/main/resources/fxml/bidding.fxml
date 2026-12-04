@@ -164,12 +164,14 @@
                                                 <TextField fx:id="autoBidMaxField" promptText="Giá tối đa"
                                                            HBox.hgrow="ALWAYS" />
                                                 <TextField fx:id="autoBidStepField" promptText="Bước nhảy"
-                                                           prefWidth="130.0" />
+                                                           prefWidth="110.0" />
                                                 <Button fx:id="setAutoBidButton" text="Đăng ký"
                                                         onAction="#handleSetAutoBid"
+                                                        minWidth="-Infinity"
                                                         styleClass="btn-outline" />
                                                 <Button fx:id="cancelAutoBidButton" text="Huỷ"
                                                         onAction="#handleCancelAutoBid"
+                                                        minWidth="-Infinity"
                                                         styleClass="btn-outline"
                                                         visible="false" managed="false" />
                                             </children>
