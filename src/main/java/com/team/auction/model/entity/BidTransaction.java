@@ -15,7 +15,7 @@ public class BidTransaction extends Entity {
   private final String bidderId;
   private final BigDecimal amount;
   private final LocalDateTime bidTime;
-  private BidStatus status;
+  private volatile BidStatus status;
 
   /** Khởi tạo giao dịch đặt giá mới với thời điểm hiện tại và trạng thái hợp lệ. */
   public BidTransaction(String auctionId, String bidderId, BigDecimal amount) {

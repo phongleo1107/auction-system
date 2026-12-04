@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class AuctionExisted extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ trùng phiên đấu giá với thông điệp lỗi. */
   public AuctionExisted(String message) {
     super(message);

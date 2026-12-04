@@ -76,10 +76,11 @@ class AuctionModelTest {
     assertEquals(bidder1Id, auction.getCurrentWinnerId());
     assertEquals(1, auction.getTotalBids());
 
-    BidTransaction tx2 = auction.placeBid(bidder2Id, new BigDecimal("220"));
+    BidTransaction tx2 = auction.placeBid("  " + bidder2Id + "  ", new BigDecimal("220"));
     assertNotNull(tx2);
     assertEquals(0, new BigDecimal("220").compareTo(auction.getCurrentPrice()));
     assertEquals(bidder2Id, auction.getCurrentWinnerId());
+    assertEquals(bidder2Id, tx2.getBidderId());
     assertEquals(2, auction.getTotalBids());
   }
 
@@ -96,6 +97,7 @@ class AuctionModelTest {
     assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, new BigDecimal("-50")));
     assertThrows(InvalidBidException.class, () -> auction.placeBid(bidder2Id, null));
     assertThrows(InvalidBidException.class, () -> auction.placeBid(sellerId, new BigDecimal("200")));
+    assertThrows(InvalidBidException.class, () -> auction.placeBid("  " + sellerId + "  ", new BigDecimal("200")));
     assertThrows(InvalidBidException.class, () -> auction.placeBid(null, new BigDecimal("200")));
     assertThrows(InvalidBidException.class, () -> auction.placeBid("   ", new BigDecimal("200")));
 
@@ -227,10 +229,12 @@ class AuctionModelTest {
     assertFalse(snipingAuction.isInSnipingWindow(0));
   }
 
-  /** Kiểm tra Auction tuần tự hóa JSON an toàn qua JsonHelper nhờ trường lock là transient. */
+  /** Kiểm tra Auction tuần tự và giải tuần tự JSON an toàn qua JsonHelper mà không lỗi khóa ReentrantLock. */
   @Test
-  @DisplayName("Auction tuần tự hóa sang JSON qua JsonHelper không lỗi reflection ReentrantLock")
+  @DisplayName("Auction tuần tự và giải tuần tự JSON qua JsonHelper vẫn giữ khóa ReentrantLock hoạt động")
   void testAuctionJsonSerialization() {
+    assertThrows(IllegalAuctionStateException.class, () -> auction.setStatus(null));
+
     auction.transitionTo(AuctionStatus.RUNNING);
     auction.placeBid(bidder1Id, new BigDecimal("120"));
 
@@ -239,5 +243,16 @@ class AuctionModelTest {
     assertTrue(json.contains(auction.getId()));
     assertTrue(json.contains("120"));
     assertTrue(json.contains("RUNNING"));
+
+    Auction deserialized = JsonHelper.fromJson(json, Auction.class);
+    assertNotNull(deserialized);
+    assertEquals(auction.getId(), deserialized.getId());
+    assertEquals(0, new BigDecimal("120").compareTo(deserialized.getCurrentPrice()));
+    assertEquals(bidder1Id, deserialized.getCurrentWinnerId());
+    assertEquals(AuctionStatus.RUNNING, deserialized.getStatus());
+    assertNotNull(deserialized.getLock());
+    LocalDateTime endBefore = deserialized.getEndTime();
+    deserialized.extend(30);
+    assertEquals(endBefore.plusSeconds(30), deserialized.getEndTime());
   }
 }

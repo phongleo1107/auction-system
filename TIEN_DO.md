@@ -20,15 +20,23 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 ### Công việc rõ ràng (Task list)
 
 - [x] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
-- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
-- [x] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
-- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
+- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)`, `release(BigDecimal)` và `addRevenue(BigDecimal)` an toàn luồng.
+- [x] Hoàn thiện `Auction` (`placeBid(...)`, `transitionTo(...)`, `extend(int)`, `minNextBid()`, `isActive()`, `getRemainingSeconds()`, `isInSnipingWindow(int)`, khóa `ReentrantLock` `transient` an toàn khi giải tuần tự JSON) kiểm tra trạng thái phiên, bước giá tối thiểu, chặn người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, tổng lượt bid.
+- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException` (đầy đủ `serialVersionUID`).
 - [x] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
 - [x] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
-- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`.
+- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SERVER_MAX_THREADS`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`, `LIFECYCLE_TICK_SECONDS`.
 - [x] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
 - [x] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
-- [x] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
+- [x] Viết/cập nhật unit test và integration test cho tầng `model/`, `config/`, `security/` và `bootstrap/` (`PasswordEncoderTest`, `UserWalletTest`, `EntityIdentityTest`, `ItemFactoryTest`, `AuctionModelTest`, `BidAndAutoBidTest`, `DataSeederTest`, `AuctionLifecycleIntegrationTest`).
+
+> **Tổng kết Mục 1:** Hoàn thành 10/10 hạng mục, chuẩn hóa Javadoc tiếng Việt (Mục tiêu – Lý do – Triển khai), 0 cảnh báo `javac --release 17 -Xlint:all -Werror`.
+
+### Cần sửa
+
+- [x] **[P1 - Cao] [Đồng thời] `User.status` không `volatile`:** Đã thêm `volatile` cho `status`, `role`, `email`, `username`, `fullName` trong `User.java` (PR #66).
+- [ ] **[P1 - Cao] [Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
+- [ ] **[P2 - Trung bình] [Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
 
 ### Trọng tâm vấn đáp
 
@@ -59,9 +67,20 @@ Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và
 - [x] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
 - [x] Xây dựng `BidManager`: đặt giá thủ công, xử lý Auto-Bid (tự nâng giá theo mức tối đa), Anti-Sniping (gia hạn phiên ở giây cuối), hoàn tiền người bị vượt giá và phát sự kiện tới `AuctionObserver`.
 - [x] Tạo lớp adapter `controller/` (`UserController`, `AuctionController`, `BidController`, `AdminController`) chuyển `Request` → gọi `service/` → trả `Response`.
-- [ ] Bổ sung `org.mockito:mockito-core` vào `pom.xml`; viết unit test cho `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và kịch bản nhiều luồng đặt giá đồng thời.
-- [ ] Chạy `mvn -B test`, đảm bảo toàn bộ test xanh và không còn test `TODO`.
+- [x] Bổ sung `org.mockito:mockito-core` vào `pom.xml`; viết unit test cho `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và kịch bản nhiều luồng đặt giá đồng thời.
+- [x] Chạy `mvn -B test`, đảm bảo toàn bộ test xanh và không còn test `TODO`.
 - [x] Cập nhật `README.md` (mô tả, công nghệ, hướng dẫn chạy Server/Client, danh sách chức năng) và tài liệu trong `docs/` (sơ đồ package, API protocol).
+
+### Cần sửa
+
+- [ ] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự đăng ký `ADMIN`:** `UserController.register` đang đọc `role` từ payload (route `PUBLIC`). Bỏ qua `role` ở `REGISTER`, luôn tạo `Role.NORMAL`; cập nhật `docs/api-design.md` và test.
+- [ ] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự cấp tiền lúc đăng ký:** `balance` lấy từ payload không giới hạn. Bỏ hoặc đặt trần rõ ràng cho `balance` ban đầu và `TOP_UP`; ghi chú trong docs nếu giữ cho mục đích demo.
+- [ ] **[P1 - Cao] [Bug] Khóa tài khoản ở tầng nghiệp vụ:** khi `UserManager.setBanned(userId, true)` thành công, tắt toàn bộ `AutoBid` active của user (thêm `AutoBidDao.deactivateAllByBidder(bidderId)` + `BidManager.cancelAllAutoBids(bidderId)`); chặn `BANNED` ở `TOP_UP`, `CREATE_ITEM`, `CREATE_AUCTION`, `CLOSE_MY_AUCTION`; chốt với nhóm cách xử lý bid đang dẫn đầu của user bị khóa (giữ bid hay hủy bid và hoàn tiền `release`). Bổ sung test trong `UserManagerTest`, `BidManagerTest`, `ServerControllerTest`.
+- [ ] **[P1 - Cao] [Đồng thời] Ghi lịch sử bid ngoài khóa `L1`:** trong `BidManager.executeSingleBid`, `markPreviousBidsOutbid`, `bidDao.save`, `notifyBidPlaced` chạy sau khi nhả `L1` nên 2 bid sát nhau có thể lưu sai thứ tự/`OUTBID`. Đảm bảo thứ tự ghi tuần tự theo thứ tự `placeBid` (không vi phạm `docs/lock-ordering.md`) và truyền snapshot giá của đúng bid vào `AuctionObserver`. Thêm test đồng thời kiểm tra `OUTBID` đúng 1 bid `VALID`.
+- [ ] **[P1 - Cao] [Đồng thời] `AuctionManager.createAuction` kiểm tra trùng rồi mới lưu, không có khóa:** 2 request đồng thời cho cùng `itemId` có thể tạo 2 phiên `PENDING`/`RUNNING`. Bọc bước kiểm tra + `auctionDao.save` bằng khóa chung (hoặc theo `itemId`) và thêm test đa luồng.
+- [ ] **[P2 - Trung bình] [Bug] Nâng giá của chính người dẫn đầu:** `tryReserve(amount)` giữ toàn bộ giá mới nên số dư đủ phần chênh vẫn bị từ chối. Chỉ giữ phần chênh khi `bidderId` đang dẫn đầu.
+- [ ] **[P2 - Trung bình] [Hợp đồng] Key payload Client–Server:** `CREATE_ITEM` đọc `attributes` nhưng Client gửi `brand`/`model`/`imageUrl` ở mức ngoài (đang bị bỏ); `SET_AUTO_BID` Client gửi `step` Server không đọc; `minBidStep` đã sửa phía `SellerDashboardController` (`CREATE_AUCTION`). Chốt hợp đồng với Nguyễn Đình Tú, cập nhật `ControllerHelper`, `docs/api-design.md` và thêm test hợp đồng payload cho `AuctionController`/`BidController`.
+- [ ] **[P3 - Thấp] [Tài liệu] `docs/packages.md`:** sửa dòng "`ServerMain` chưa gọi `startLifecycleScheduler()`" (code đã gọi) và cập nhật sơ đồ nếu thêm hàm mới.
 
 ### Trọng tâm vấn đáp
 
@@ -95,6 +114,13 @@ Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây d�
 - [x] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
 - [x] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
 
+### Cần sửa
+
+- [ ] **[P0 - Nghiêm trọng] [Bug] User bị khóa vẫn giữ `Session`:** trong `RequestRouter.route(Request, Session)`, với route `USER`/`ADMIN` tra lại `UserManager.findById(session.getUserId())`; nếu `UserStatus.BANNED` thì `session.logout()` và trả `Response.error(..., "Tài khoản đã bị khóa")`. Khi `BAN_USER` thành công, tìm các `ClientHandler` có `Session.userId` trùng, đẩy push `FORCE_LOGOUT` (thêm vào `ActionType`, ghi vào `docs/api-design.md`), xóa `Session` và hủy subscribe `AuctionEventManager`. Bổ sung kịch bản vào `NetworkTest`.
+- [ ] **[P1 - Cao] [Realtime] Push `BID_PLACED` dùng giá lúc gửi:** `AuctionEventManager.onBidPlaced` đọc `auction.getCurrentPrice()` ngoài khóa nên có thể lệch `amount` của bid. Dùng snapshot từ Phong/Toàn và đảm bảo Client nhận push đúng thứ tự.
+- [ ] **[P1 - Cao] [Đồng thời] `ClientHandler.out` không `volatile`:** `send()` từ luồng observer có thể thấy `out == null` và bỏ push. `PrintWriter` nuốt lỗi gửi nên Client chết không bị loại khỏi subscriber; kiểm tra `checkError()`/đóng kết nối và gọi `unsubscribeAll`. Giới hạn độ dài dòng NDJSON đọc vào.
+- [ ] **[P2 - Trung bình] [Server] Giới hạn 32 Client:** `Executors.newFixedThreadPool(SERVER_MAX_THREADS)` mỗi kết nối chiếm 1 luồng nên Client thứ 33 trở đi xếp hàng vô hạn, nhánh từ chối không bao giờ chạy. Chuyển sang giải pháp không chặn luồng theo kết nối (hoặc trả `ERROR` rõ ràng khi hết chỗ) và test mở nhiều kết nối.
+
 ### Trọng tâm vấn đáp
 
 - Vì sao chuyển từ `ObjectInputStream`/`ObjectOutputStream` sang JSON (`Gson`) qua TCP Socket.
@@ -127,6 +153,15 @@ Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây d�
 - [x] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
 - [x] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
 - [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
+
+### Cần sửa
+
+- [ ] **[P1 - Cao] [UI] Phòng đấu giá hiển thị sai (`BiddingController`, `bidding.fxml`):**
+  - `Bước nhảy tối thiểu` luôn `0 VNĐ` vì Client đọc key `minBidIncrement` trong khi Server trả `minBidStep`; đọc đúng `minBidStep`. Hệ quả: `validateManualBid` rơi về bước 1 VNĐ và báo sai kiểu `Giá đặt tối thiểu phải từ 14,000,001 VNĐ!` khi giá hiện tại đã `20,000,000 VNĐ`; dùng `minNextBid` Server trả làm mức tối thiểu.
+  - Xóa/cập nhật thông báo lỗi cũ của ô đặt giá khi nhận push `BID_PLACED`.
+  - Biểu đồ giá: `CategoryAxis` nhãn giờ theo giây nên nhiều bid cùng giây dồn thành một cột dọc, và 2 Client mở cùng phiên vẽ khác nhau. Đổi sang trục số thứ tự bid hoặc `NumberAxis` theo thời gian, và nạp lại lịch sử bằng `BID_HISTORY` khi mở phòng.
+- [ ] **[P1 - Cao] [UI] Xử lý `FORCE_LOGOUT` (Server do Vũ Hoàng Anh phát):** `ClientModel` xóa user, hiện `Tài khoản đã bị khóa` và quay về `login.fxml`; vô hiệu hóa form đặt giá/Auto-Bid khi tài khoản bị khóa.
+- [ ] **[P2 - Trung bình] [Hợp đồng] Payload Client:** `CREATE_ITEM` đưa `brand`, `model` vào `attributes` (hoặc theo hợp đồng chốt với Lê Hải Phong); bỏ/đổi `imageUrl` nếu Server chưa hỗ trợ; `SET_AUTO_BID` bỏ `step` hoặc dùng theo hợp đồng mới.
 
 ### Trọng tâm vấn đáp
 

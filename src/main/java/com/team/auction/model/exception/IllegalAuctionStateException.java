@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class IllegalAuctionStateException extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ sai trạng thái phiên đấu giá với thông điệp lỗi. */
   public IllegalAuctionStateException(String message) {
     super(message);

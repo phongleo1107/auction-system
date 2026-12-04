@@ -517,7 +517,7 @@ public class SellerDashboardController {
   /**
    * Mục tiêu: Kiểm tra dữ liệu nhập và gửi yêu cầu CREATE_AUCTION bất đồng bộ lên Server.
    * Lý do: Cho phép người bán mở phiên đấu giá mới từ sản phẩm đã đăng mà không làm treo UI.
-   * Triển khai: Validate qua validateNewAuction(...), gửi payload JSON chứa itemId, durationMinutes, minBidIncrement.
+   * Triển khai: Validate qua validateNewAuction(...), gửi payload JSON chứa itemId, durationMinutes, minBidStep.
    */
   @FXML
   public void handleCreateAuction() {
@@ -547,7 +547,7 @@ public class SellerDashboardController {
         Map<String, Object> payload = new HashMap<>();
         payload.put("itemId", itemId);
         payload.put("durationMinutes", durationMinutes);
-        payload.put("minBidIncrement", step);
+        payload.put("minBidStep", step);
 
         Response res = model.sendAndWait(ActionType.CREATE_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
         if (res == null) {

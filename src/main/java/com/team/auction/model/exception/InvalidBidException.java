@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class InvalidBidException extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ giá đặt không hợp lệ với thông điệp lỗi. */
   public InvalidBidException(String message) {
     super(message);
