@@ -547,10 +547,12 @@ public class BiddingController {
       if (leaderLabel != null) {
         leaderLabel.setText(currentWinner.isBlank() ? "Chưa có" : currentWinner);
       }
-      if (itemImageView != null && !imageUrl.isBlank()) {
+      String resolvedImage = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemName, category);
+      if (itemImageView != null && !resolvedImage.isBlank()) {
         try {
-          Image img = new Image(imageUrl, 320, 172, true, true, true);
+          Image img = new Image(resolvedImage, 0, 0, true, true, false);
           if (!img.isError()) {
+            itemImageView.setSmooth(true);
             itemImageView.setImage(img);
           }
         } catch (IllegalArgumentException ignored) {
