@@ -30,6 +30,12 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 - [x] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
 - [x] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
 
+### Cần sửa
+
+- [ ] **[Đồng thời] `User.status` không `volatile`:** `BidManager` đọc `getStatus()` không đồng bộ nên luồng đặt giá có thể chưa thấy trạng thái `BANNED` mới. Khai báo `volatile` (hoặc đọc/ghi trong `synchronized`) cho `status`, kiểm tra `role`/`email` tương tự.
+- [ ] **[Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
+- [ ] **[Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
+
 ### Trọng tâm vấn đáp
 
 - Quan hệ kế thừa giữa `Entity`, `User`, `Item` và cách áp dụng Factory Method, Observer Pattern.
@@ -63,6 +69,17 @@ Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và
 - [x] Chạy `mvn -B test`, đảm bảo toàn bộ test xanh và không còn test `TODO`.
 - [x] Cập nhật `README.md` (mô tả, công nghệ, hướng dẫn chạy Server/Client, danh sách chức năng) và tài liệu trong `docs/` (sơ đồ package, API protocol).
 
+### Cần sửa
+
+- [ ] **[Bảo mật] Chặn tự đăng ký `ADMIN`:** `UserController.register` đang đọc `role` từ payload (route `PUBLIC`). Bỏ qua `role` ở `REGISTER`, luôn tạo `Role.NORMAL`; cập nhật `docs/api-design.md` và test.
+- [ ] **[Bảo mật] Chặn tự cấp tiền lúc đăng ký:** `balance` lấy từ payload không giới hạn. Bỏ hoặc đặt trần rõ ràng cho `balance` ban đầu và `TOP_UP`; ghi chú trong docs nếu giữ cho mục đích demo.
+- [ ] **[Bug] Khóa tài khoản ở tầng nghiệp vụ:** khi `UserManager.setBanned(userId, true)` thành công, tắt toàn bộ `AutoBid` active của user (thêm `AutoBidDao.deactivateAllByBidder(bidderId)` + `BidManager.cancelAllAutoBids(bidderId)`); chặn `BANNED` ở `TOP_UP`, `CREATE_ITEM`, `CREATE_AUCTION`, `CLOSE_MY_AUCTION`; chốt với nhóm cách xử lý bid đang dẫn đầu của user bị khóa (giữ bid hay hủy bid và hoàn tiền `release`). Bổ sung test trong `UserManagerTest`, `BidManagerTest`, `ServerControllerTest`.
+- [ ] **[Đồng thời] Ghi lịch sử bid ngoài khóa `L1`:** trong `BidManager.executeSingleBid`, `markPreviousBidsOutbid`, `bidDao.save`, `notifyBidPlaced` chạy sau khi nhả `L1` nên 2 bid sát nhau có thể lưu sai thứ tự/`OUTBID`. Đảm bảo thứ tự ghi tuần tự theo thứ tự `placeBid` (không vi phạm `docs/lock-ordering.md`) và truyền snapshot giá của đúng bid vào `AuctionObserver`. Thêm test đồng thời kiểm tra `OUTBID` đúng 1 bid `VALID`.
+- [ ] **[Đồng thời] `AuctionManager.createAuction` kiểm tra trùng rồi mới lưu, không có khóa:** 2 request đồng thời cho cùng `itemId` có thể tạo 2 phiên `PENDING`/`RUNNING`. Bọc bước kiểm tra + `auctionDao.save` bằng khóa chung (hoặc theo `itemId`) và thêm test đa luồng.
+- [ ] **[Bug] Nâng giá của chính người dẫn đầu:** `tryReserve(amount)` giữ toàn bộ giá mới nên số dư đủ phần chênh vẫn bị từ chối. Chỉ giữ phần chênh khi `bidderId` đang dẫn đầu.
+- [ ] **[Hợp đồng] Key payload Client–Server:** `CREATE_ITEM` đọc `attributes` nhưng Client gửi `brand`/`model`/`imageUrl` ở mức ngoài (đang bị bỏ); `SET_AUTO_BID` Client gửi `step` Server không đọc; `minBidStep` đã sửa phía `SellerDashboardController` (`CREATE_AUCTION`). Chốt hợp đồng với Nguyễn Đình Tú, cập nhật `ControllerHelper`, `docs/api-design.md` và thêm test hợp đồng payload cho `AuctionController`/`BidController`.
+- [ ] **[Tài liệu] `docs/packages.md`:** sửa dòng "`ServerMain` chưa gọi `startLifecycleScheduler()`" (code đã gọi) và cập nhật sơ đồ nếu thêm hàm mới.
+
 ### Trọng tâm vấn đáp
 
 - Thiết kế phân tầng `Controller → Service → DAO` và lợi ích của `InMemory*Dao` khi cần nâng cấp lên DB thật.
@@ -94,6 +111,13 @@ Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây d�
 - [x] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
 - [x] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
 - [x] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
+
+### Cần sửa
+
+- [ ] **[Bug] User bị khóa vẫn giữ `Session`:** trong `RequestRouter.route(Request, Session)`, với route `USER`/`ADMIN` tra lại `UserManager.findById(session.getUserId())`; nếu `UserStatus.BANNED` thì `session.logout()` và trả `Response.error(..., "Tài khoản đã bị khóa")`. Khi `BAN_USER` thành công, tìm các `ClientHandler` có `Session.userId` trùng, đẩy push `FORCE_LOGOUT` (thêm vào `ActionType`, ghi vào `docs/api-design.md`), xóa `Session` và hủy subscribe `AuctionEventManager`. Bổ sung kịch bản vào `NetworkTest`.
+- [ ] **[Server] Giới hạn 32 Client:** `Executors.newFixedThreadPool(SERVER_MAX_THREADS)` mỗi kết nối chiếm 1 luồng nên Client thứ 33 trở đi xếp hàng vô hạn, nhánh từ chối không bao giờ chạy. Chuyển sang giải pháp không chặn luồng theo kết nối (hoặc trả `ERROR` rõ ràng khi hết chỗ) và test mở nhiều kết nối.
+- [ ] **[Đồng thời] `ClientHandler.out` không `volatile`:** `send()` từ luồng observer có thể thấy `out == null` và bỏ push. `PrintWriter` nuốt lỗi gửi nên Client chết không bị loại khỏi subscriber; kiểm tra `checkError()`/đóng kết nối và gọi `unsubscribeAll`. Giới hạn độ dài dòng NDJSON đọc vào.
+- [ ] **[Realtime] Push `BID_PLACED` dùng giá lúc gửi:** `AuctionEventManager.onBidPlaced` đọc `auction.getCurrentPrice()` ngoài khóa nên có thể lệch `amount` của bid. Dùng snapshot từ Phong/Toàn và đảm bảo Client nhận push đúng thứ tự.
 
 ### Trọng tâm vấn đáp
 
@@ -127,6 +151,15 @@ Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây d�
 - [x] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
 - [x] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
 - [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
+
+### Cần sửa
+
+- [ ] **[UI] Phòng đấu giá hiển thị sai (`BiddingController`, `bidding.fxml`):**
+  - `Bước nhảy tối thiểu` luôn `0 VNĐ` vì Client đọc key `minBidIncrement` trong khi Server trả `minBidStep`; đọc đúng `minBidStep`. Hệ quả: `validateManualBid` rơi về bước 1 VNĐ và báo sai kiểu `Giá đặt tối thiểu phải từ 14,000,001 VNĐ!` khi giá hiện tại đã `20,000,000 VNĐ`; dùng `minNextBid` Server trả làm mức tối thiểu.
+  - Xóa/cập nhật thông báo lỗi cũ của ô đặt giá khi nhận push `BID_PLACED`.
+  - Biểu đồ giá: `CategoryAxis` nhãn giờ theo giây nên nhiều bid cùng giây dồn thành một cột dọc, và 2 Client mở cùng phiên vẽ khác nhau. Đổi sang trục số thứ tự bid hoặc `NumberAxis` theo thời gian, và nạp lại lịch sử bằng `BID_HISTORY` khi mở phòng.
+- [ ] **[UI] Xử lý `FORCE_LOGOUT` (Server do Vũ Hoàng Anh phát):** `ClientModel` xóa user, hiện `Tài khoản đã bị khóa` và quay về `login.fxml`; vô hiệu hóa form đặt giá/Auto-Bid khi tài khoản bị khóa.
+- [ ] **[Hợp đồng] Payload Client:** `CREATE_ITEM` đưa `brand`, `model` vào `attributes` (hoặc theo hợp đồng chốt với Lê Hải Phong); bỏ/đổi `imageUrl` nếu Server chưa hỗ trợ; `SET_AUTO_BID` bỏ `step` hoặc dùng theo hợp đồng mới.
 
 ### Trọng tâm vấn đáp
 
