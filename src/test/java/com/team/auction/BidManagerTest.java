@@ -227,6 +227,71 @@ class BidManagerTest {
     assertEquals(0, expectedTotal.compareTo(totalRemainingBalance));
   }
 
+  /** Kiểm tra nhiều luồng đặt giá + Auto-Bid đồng thời dùng Entity User/Auction thật không deadlock và bảo toàn số dư. */
+  @Test
+  @DisplayName("Đặt giá + Auto-Bid đồng thời với Entity thật: không deadlock, bảo toàn số dư ví")
+  void testConcurrentManualAndAutoBidWithRealEntities() throws InterruptedException {
+    User seller = userManager.register("realSeller", "pass123", "rs@test.com", "Seller", Role.NORMAL);
+    int bidderCount = 10;
+    BigDecimal initialBalance = new BigDecimal("50000");
+    User[] bidders = new User[bidderCount];
+    for (int i = 0; i < bidderCount; i++) {
+      bidders[i] = userManager.register(
+          "realBidder" + i, "pass123", "rb" + i + "@test.com", "Bidder " + i, Role.NORMAL);
+      userManager.topUp(bidders[i].getId(), initialBalance);
+    }
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction(
+        "real-item-1", seller.getId(), new BigDecimal("1000"), new BigDecimal("100"),
+        now.minusMinutes(1), now.plusMinutes(5));
+    auction.setStatus(AuctionStatus.RUNNING);
+    auctionDao.save(auction);
+
+    ExecutorService executor = Executors.newFixedThreadPool(bidderCount);
+    CountDownLatch start = new CountDownLatch(1);
+    CountDownLatch done = new CountDownLatch(bidderCount);
+
+    for (int i = 0; i < bidderCount; i++) {
+      final int idx = i;
+      final User bidder = bidders[i];
+      executor.submit(() -> {
+        try {
+          start.await();
+          if (idx % 3 == 0) {
+            bidManager.setAutoBid(
+                auction.getId(), bidder.getId(), BigDecimal.valueOf(2000L + idx * 500L));
+          } else {
+            bidManager.placeBid(
+                auction.getId(), bidder.getId(), BigDecimal.valueOf(1000L + (idx + 1L) * 300L));
+          }
+        } catch (InvalidBidException | InsufficientBalanceException ignored) {
+          // Chấp nhận từ chối hợp lệ khi giá đã bị luồng khác đẩy cao hơn.
+        } catch (InterruptedException ignored) {
+          Thread.currentThread().interrupt();
+        } finally {
+          done.countDown();
+        }
+      });
+    }
+
+    start.countDown();
+    assertTrue(done.await(5, TimeUnit.SECONDS));
+    executor.shutdown();
+
+    assertTrue(auction.getTotalBids() >= 1);
+    assertEquals(auction.getTotalBids(), bidManager.getBidHistory(auction.getId()).size());
+
+    BigDecimal totalRemaining = BigDecimal.ZERO;
+    for (User bidder : bidders) {
+      totalRemaining = totalRemaining.add(bidder.getBalance());
+    }
+    BigDecimal expectedTotal = initialBalance
+        .multiply(BigDecimal.valueOf(bidderCount))
+        .subtract(auction.getCurrentPrice());
+    assertEquals(0, expectedTotal.compareTo(totalRemaining));
+  }
+
   /** Tạo và lưu một người dùng test với số dư khởi tạo. */
   private TestUser createUser(String username, String balance) {
     TestUser user = new TestUser(username, new BigDecimal(balance));
