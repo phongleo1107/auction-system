@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public class Auction extends Entity {
 
-  private final transient ReentrantLock lock = new ReentrantLock();
+  private transient volatile ReentrantLock lock = new ReentrantLock();
   private final String itemId;
   private final String sellerId;
   private BigDecimal startingPrice;
@@ -32,8 +32,8 @@ public class Auction extends Entity {
   public Auction(String itemId, String sellerId, BigDecimal startingPrice,
       BigDecimal minBidStep, LocalDateTime startTime, LocalDateTime endTime) {
     super();
-    this.itemId = itemId;
-    this.sellerId = sellerId;
+    this.itemId = itemId != null ? itemId.trim() : null;
+    this.sellerId = sellerId != null ? sellerId.trim() : null;
     this.startingPrice = startingPrice;
     this.currentPrice = startingPrice;
     this.minBidStep = minBidStep;
@@ -44,7 +44,8 @@ public class Auction extends Entity {
 
   /** Thực hiện đặt giá an toàn luồng trên phiên đấu giá và trả về giao dịch đặt giá. */
   public BidTransaction placeBid(String bidderId, BigDecimal amount) {
-    lock.lock();
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
     try {
       if (status != AuctionStatus.RUNNING) {
         throw new AuctionClosedException("Phiên đấu giá không ở trạng thái RUNNING");
@@ -58,7 +59,8 @@ public class Auction extends Entity {
       if (bidderId == null || bidderId.isBlank()) {
         throw new InvalidBidException("Mã người đặt giá không được để trống");
       }
-      if (sellerId != null && sellerId.equals(bidderId)) {
+      String cleanBidderId = bidderId.trim();
+      if (sellerId != null && sellerId.trim().equals(cleanBidderId)) {
         throw new InvalidBidException("Người bán không thể tự đặt giá cho phiên của mình");
       }
       if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -74,13 +76,13 @@ public class Auction extends Entity {
             "Giá đặt (" + amount + ") phải đạt tối thiểu " + minAllowed);
       }
 
-      BidTransaction transaction = new BidTransaction(id, bidderId, amount);
+      BidTransaction transaction = new BidTransaction(id, cleanBidderId, amount);
       currentPrice = amount;
-      currentWinnerId = bidderId;
+      currentWinnerId = cleanBidderId;
       totalBids++;
       return transaction;
     } finally {
-      lock.unlock();
+      auctionLock.unlock();
     }
   }
 
@@ -89,7 +91,8 @@ public class Auction extends Entity {
     if (extensionSeconds <= 0) {
       throw new IllegalArgumentException("Thời gian gia hạn phải lớn hơn 0 giây");
     }
-    lock.lock();
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
     try {
       if (status != AuctionStatus.RUNNING) {
         throw new IllegalAuctionStateException(
@@ -100,7 +103,7 @@ public class Auction extends Entity {
       }
       endTime = endTime.plusSeconds(extensionSeconds);
     } finally {
-      lock.unlock();
+      auctionLock.unlock();
     }
   }
 
@@ -142,7 +145,8 @@ public class Auction extends Entity {
     if (nextStatus == null) {
       throw new IllegalAuctionStateException("Trạng thái phiên đấu giá không được để trống");
     }
-    lock.lock();
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
     try {
       if (status == null) {
         throw new IllegalAuctionStateException("Phiên đấu giá chưa có trạng thái hợp lệ");
@@ -171,13 +175,23 @@ public class Auction extends Entity {
       }
       status = nextStatus;
     } finally {
-      lock.unlock();
+      auctionLock.unlock();
     }
   }
 
-  /** Lấy đối tượng khóa ReentrantLock dùng để đồng bộ thao tác trên phiên đấu giá. */
+  /** Lấy khóa ReentrantLock đồng bộ phiên (tự khởi tạo lại nếu đối tượng được giải tuần tự từ JSON). */
   public ReentrantLock getLock() {
-    return lock;
+    ReentrantLock local = lock;
+    if (local == null) {
+      synchronized (this) {
+        local = lock;
+        if (local == null) {
+          local = new ReentrantLock();
+          lock = local;
+        }
+      }
+    }
+    return local;
   }
 
   /** Lấy mã sản phẩm đang được đem ra đấu giá. */
@@ -230,8 +244,17 @@ public class Auction extends Entity {
     return status;
   }
 
-  /** Cập nhật trạng thái hiện tại của phiên đấu giá. */
+  /** Cập nhật trạng thái hiện tại của phiên đấu giá một cách an toàn luồng (không cho phép null). */
   public void setStatus(AuctionStatus status) {
-    this.status = status;
+    if (status == null) {
+      throw new IllegalAuctionStateException("Trạng thái phiên đấu giá không được để trống");
+    }
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
+    try {
+      this.status = status;
+    } finally {
+      auctionLock.unlock();
+    }
   }
 }
