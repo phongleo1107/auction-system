@@ -49,7 +49,7 @@ public class UserController {
     }
   }
 
-  /** Xử lý yêu cầu đăng ký tài khoản người dùng mới. */
+  /** Mục tiêu: Đăng ký tài khoản thường mới. Lý do: Payload công khai không được tự cấp quyền quản trị hoặc số dư lớn. Triển khai: Bỏ qua role, chỉ cho số dư khởi tạo tối đa 100.000 rồi tạo Role.NORMAL. */
   public Response register(Request request) {
     String action = ActionType.REGISTER.name();
     String requestId = ControllerHelper.requestId(request);
@@ -59,12 +59,14 @@ public class UserController {
       String password = ControllerHelper.getRequiredString(data, "password", "password");
       String email = ControllerHelper.getRequiredString(data, "email", "email");
       String fullName = ControllerHelper.getOptionalString(data, "fullName");
-      Role role = ControllerHelper.getOptionalEnum(data, "role", Role.class);
       BigDecimal initialBalance = ControllerHelper.getOptionalBigDecimal(data, "balance");
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) < 0) {
         throw new IllegalArgumentException("Số dư ban đầu không được âm");
       }
-      User user = userManager.register(username, password, email, fullName, role);
+      if (initialBalance != null && initialBalance.compareTo(new BigDecimal("100000")) > 0) {
+        throw new IllegalArgumentException("Số dư ban đầu không được vượt quá 100000");
+      }
+      User user = userManager.register(username, password, email, fullName, Role.NORMAL);
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) > 0) {
         userManager.topUp(user.getId(), initialBalance);
       }
@@ -116,7 +118,7 @@ public class UserController {
     }
   }
 
-  /** Xử lý yêu cầu nạp thêm tiền vào số dư tài khoản. */
+  /** Mục tiêu: Nạp tiền qua API cho tài khoản đang hoạt động. Lý do: Chặn nạp tiền tài khoản bị khóa và giới hạn giao dịch công khai. Triển khai: Giới hạn mỗi lần nạp tối đa 100.000 rồi gọi UserManager. */
   public Response topUp(Request request, Session session) {
     String action = ActionType.TOP_UP.name();
     String requestId = ControllerHelper.requestId(request);
@@ -124,6 +126,9 @@ public class UserController {
       String userId = ControllerHelper.requireAuthenticatedUserId(session);
       Map<String, Object> data = ControllerHelper.dataOf(request);
       BigDecimal amount = ControllerHelper.getRequiredBigDecimal(data, "amount", "amount");
+      if (amount.compareTo(new BigDecimal("100000")) > 0) {
+        throw new IllegalArgumentException("Mỗi lần nạp không được vượt quá 100000");
+      }
       userManager.topUp(userId, amount);
       User updated = userManager.findById(userId)
           .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + userId));

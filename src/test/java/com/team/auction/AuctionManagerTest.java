@@ -35,6 +35,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -129,6 +134,53 @@ class AuctionManagerTest {
         now.minusMinutes(10), now.minusMinutes(1));
     assertEquals(AuctionStatus.CANCELED, canceled.getStatus());
     assertEquals(3, auctionManager.count());
+
+    seller.setStatus(com.team.auction.model.enums.UserStatus.BANNED);
+    assertThrows(AuthenticationException.class, () -> auctionManager.createAuction(
+        itemPast.getId(), seller.getId(), new BigDecimal("20"),
+        now.plusMinutes(1), now.plusMinutes(10)));
+  }
+
+  /** Kiểm tra hai request đồng thời cho cùng sản phẩm chỉ tạo được một phiên active. */
+  @Test
+  @DisplayName("createAuction đồng thời: chỉ một request tạo phiên cho cùng sản phẩm")
+  void testConcurrentCreateAuctionForSameItem() throws InterruptedException {
+    User seller = userManager.register("raceSeller", "pass123", "race@test.com", "Seller", Role.NORMAL);
+    Item item = itemManager.createItem(ItemCategory.OTHER, "Item", "", seller.getId(),
+        new BigDecimal("100"), ItemCondition.NEW, Map.of());
+    LocalDateTime startTime = LocalDateTime.now().plusMinutes(1);
+    AtomicInteger created = new AtomicInteger();
+    AtomicInteger existed = new AtomicInteger();
+    CountDownLatch ready = new CountDownLatch(2);
+    CountDownLatch start = new CountDownLatch(1);
+    CountDownLatch done = new CountDownLatch(2);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+
+    for (int i = 0; i < 2; i++) {
+      executor.submit(() -> {
+        ready.countDown();
+        try {
+          start.await();
+          auctionManager.createAuction(item.getId(), seller.getId(), BigDecimal.TEN,
+              startTime, startTime.plusMinutes(10));
+          created.incrementAndGet();
+        } catch (AuctionExisted expected) {
+          existed.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+        } finally {
+          done.countDown();
+        }
+      });
+    }
+    assertTrue(ready.await(5, TimeUnit.SECONDS));
+    start.countDown();
+    assertTrue(done.await(5, TimeUnit.SECONDS));
+    executor.shutdownNow();
+
+    assertEquals(1, created.get());
+    assertEquals(1, existed.get());
+    assertEquals(1, auctionManager.count());
   }
 
   /** Kiểm tra lọc phiên theo trạng thái, danh mục, từ khóa và lấy danh sách phiên theo Seller. */

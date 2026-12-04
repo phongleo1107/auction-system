@@ -165,6 +165,10 @@ class UserManagerTest {
     executor.shutdown();
 
     assertEquals(0, new BigDecimal("16000").compareTo(alice.getBalance()));
+
+    userManager.setBanned(alice.getId(), true);
+    assertThrows(AuthenticationException.class,
+        () -> userManager.topUp(alice.getId(), BigDecimal.ONE));
   }
 
   /** Kiểm tra không cho phép khóa tài khoản có vai trò ADMIN. */
