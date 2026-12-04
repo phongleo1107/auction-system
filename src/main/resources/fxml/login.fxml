@@ -19,9 +19,9 @@
     <children>
         <VBox alignment="CENTER" maxWidth="380.0" spacing="16.0" styleClass="auth-card">
             <children>
-                <ImageView fitHeight="90.0" fitWidth="90.0" pickOnBounds="true" preserveRatio="true" smooth="true">
+                <ImageView fitHeight="110.0" fitWidth="110.0" pickOnBounds="true" preserveRatio="true" smooth="true">
                     <image>
-                        <Image url="@../images/uet_logo.jpg" />
+                        <Image url="@../images/uet_logo.png" />
                     </image>
                 </ImageView>
                 <Label text="Login" styleClass="auth-title" />
