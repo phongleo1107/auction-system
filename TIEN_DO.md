@@ -20,15 +20,17 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 ### Công việc rõ ràng (Task list)
 
 - [x] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
-- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)` và `refund`/`addRevenue` an toàn luồng.
-- [x] Hoàn thiện `Auction.placeBid(...)` kiểm tra trạng thái phiên, bước giá tối thiểu, không cho người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, lịch sử bid.
-- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException`.
+- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)`, `release(BigDecimal)` và `addRevenue(BigDecimal)` an toàn luồng.
+- [x] Hoàn thiện `Auction` (`placeBid(...)`, `transitionTo(...)`, `extend(int)`, `minNextBid()`, `isActive()`, `getRemainingSeconds()`, `isInSnipingWindow(int)`, khóa `ReentrantLock` `transient` an toàn khi giải tuần tự JSON) kiểm tra trạng thái phiên, bước giá tối thiểu, chặn người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, tổng lượt bid.
+- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException` (đầy đủ `serialVersionUID`).
 - [x] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
 - [x] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
-- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`.
+- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SERVER_MAX_THREADS`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`, `LIFECYCLE_TICK_SECONDS`.
 - [x] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
 - [x] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
-- [x] Viết/cập nhật unit test cho tầng `model/`, `PasswordEncoder` và `DataSeeder`.
+- [x] Viết/cập nhật unit test và integration test cho tầng `model/`, `config/`, `security/` và `bootstrap/` (`PasswordEncoderTest`, `UserWalletTest`, `EntityIdentityTest`, `ItemFactoryTest`, `AuctionModelTest`, `BidAndAutoBidTest`, `DataSeederTest`, `AuctionLifecycleIntegrationTest`).
+
+> **Tổng kết Mục 1:** Hoàn thành 10/10 hạng mục, chuẩn hóa Javadoc tiếng Việt (Mục tiêu – Lý do – Triển khai), 0 cảnh báo `javac --release 17 -Xlint:all -Werror`.
 
 ### Trọng tâm vấn đáp
 

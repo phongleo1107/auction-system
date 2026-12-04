@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class UserNotFoundException extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ không tìm thấy người dùng với thông điệp lỗi. */
   public UserNotFoundException(String message) {
     super(message);
