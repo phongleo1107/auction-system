@@ -30,8 +30,8 @@ public final class DataSeeder {
   /** Ngăn khởi tạo trực tiếp lớp tiện ích nạp dữ liệu mẫu. */
   private DataSeeder() {}
 
-  /** Chạy quy trình nạp dữ liệu mẫu khi khởi động Server (an toàn khi gọi nhiều lần). */
-  public static void run() {
+  /** Chạy quy trình nạp dữ liệu mẫu khi khởi động Server (an toàn luồng và idempotent khi gọi lặp lại). */
+  public static synchronized void run() {
     UserManager userManager = UserManager.getInstance();
     if (userManager.count() > 0) {
       LOGGER.info("Bỏ qua DataSeeder vì hệ thống đã có dữ liệu người dùng");

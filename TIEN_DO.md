@@ -21,7 +21,7 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 
 - [x] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
 - [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)`, `release(BigDecimal)` và `addRevenue(BigDecimal)` an toàn luồng.
-- [x] Hoàn thiện mô hình `Auction` (`ReentrantLock` `transient`, `extend(int)`, `minNextBid()`, `isActive()`, `getRemainingSeconds()`, `isInSnipingWindow(int)`) hỗ trợ đặt giá đồng bộ, kiểm tra trạng thái phiên và Anti-Sniping.
+- [x] Hoàn thiện `Auction` (`placeBid(...)`, `transitionTo(...)`, `extend(int)`, `minNextBid()`, `isActive()`, `getRemainingSeconds()`, `isInSnipingWindow(int)`, khóa `ReentrantLock` `transient` an toàn khi giải tuần tự JSON) kiểm tra trạng thái phiên, bước giá tối thiểu, chặn người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, tổng lượt bid.
 - [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException` (đầy đủ `serialVersionUID`).
 - [x] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
 - [x] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.

@@ -12,13 +12,13 @@ import java.math.BigDecimal;
  */
 public class User extends Entity {
 
-  private String username;
+  private volatile String username;
   private String passwordHash;
   private String passwordSalt;
-  private String email;
-  private String fullName;
-  private Role role;
-  private UserStatus status;
+  private volatile String email;
+  private volatile String fullName;
+  private volatile Role role;
+  private volatile UserStatus status;
   private BigDecimal balance = BigDecimal.ZERO;
   private BigDecimal revenue = BigDecimal.ZERO;
 
