@@ -2,9 +2,12 @@ package com.team.auction.controller;
 
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.Item;
+import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.AuctionStatus;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.enums.UserStatus;
+import com.team.auction.model.exception.AuthenticationException;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Request;
 import com.team.auction.protocol.Response;
@@ -15,6 +18,7 @@ import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -41,12 +45,13 @@ public class AuctionController {
     this.userManager = userManager;
   }
 
-  /** Xử lý yêu cầu tạo mới sản phẩm đấu giá. */
+  /** Mục tiêu: Tạo sản phẩm cho người bán đang hoạt động. Lý do: Chặn tài khoản bị khóa và hỗ trợ payload Client cũ. Triển khai: Kiểm tra User, ghép fallback brand/model vào attributes rồi gọi ItemManager. */
   public Response createItem(Request request, Session session) {
     String action = ActionType.CREATE_ITEM.name();
     String requestId = ControllerHelper.requestId(request);
     try {
       String sellerId = ControllerHelper.requireAuthenticatedUserId(session);
+      requireActiveSeller(sellerId);
       Map<String, Object> data = ControllerHelper.dataOf(request);
       ItemCategory category = ControllerHelper.getOptionalEnum(data, "category", ItemCategory.class);
       String name = ControllerHelper.getRequiredString(data, "name", "name");
@@ -55,7 +60,12 @@ public class AuctionController {
           data, "startingPrice", "startingPrice");
       ItemCondition condition = ControllerHelper.getOptionalEnum(
           data, "condition", ItemCondition.class);
-      Map<String, Object> attributes = ControllerHelper.getOptionalMap(data, "attributes");
+      Map<String, Object> attributes = new HashMap<>(ControllerHelper.getOptionalMap(data, "attributes"));
+      for (String key : List.of("brand", "model")) {
+        if (!attributes.containsKey(key) && data.containsKey(key)) {
+          attributes.put(key, data.get(key));
+        }
+      }
       Item item = itemManager.createItem(category, name, description, sellerId,
           startingPrice, condition, attributes);
       return Response.success(action, "Tạo sản phẩm thành công",
@@ -160,12 +170,13 @@ public class AuctionController {
     }
   }
 
-  /** Xử lý yêu cầu đóng phiên đấu giá thuộc sở hữu của người bán hiện tại. */
+  /** Mục tiêu: Đóng phiên của người bán đang hoạt động. Lý do: Tài khoản bị khóa không thể quản lý phiên. Triển khai: Kiểm tra trạng thái người bán trước khi gọi AuctionManager. */
   public Response closeMyAuction(Request request, Session session) {
     String action = ActionType.CLOSE_MY_AUCTION.name();
     String requestId = ControllerHelper.requestId(request);
     try {
       String sellerId = ControllerHelper.requireAuthenticatedUserId(session);
+      requireActiveSeller(sellerId);
       Map<String, Object> data = ControllerHelper.dataOf(request);
       String auctionId = ControllerHelper.getRequiredString(data, "auctionId", "auctionId");
       auctionManager.closeAuction(auctionId, sellerId, false);
@@ -175,6 +186,15 @@ public class AuctionController {
       return Response.success(action, "Đóng phiên đấu giá thành công", result, requestId);
     } catch (Exception e) {
       return Response.error(action, ControllerHelper.errorMessage(e), requestId);
+    }
+  }
+
+  /** Mục tiêu: Xác nhận người bán được phép thao tác. Lý do: Tài khoản bị khóa không thể quản lý sản phẩm hoặc phiên. Triển khai: Tải User và từ chối trạng thái BANNED. */
+  private void requireActiveSeller(String sellerId) {
+    User seller = userManager.findById(sellerId)
+        .orElseThrow(() -> new AuthenticationException("Không tìm thấy người dùng"));
+    if (seller.getStatus() == UserStatus.BANNED) {
+      throw new AuthenticationException("Tài khoản đã bị khóa");
     }
   }
 }

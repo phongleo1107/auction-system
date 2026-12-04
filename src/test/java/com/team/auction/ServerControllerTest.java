@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,12 +76,18 @@ class ServerControllerTest {
     assertFalse(loginData.containsKey("passwordHash"));
     assertFalse(loginData.containsKey("passwordSalt"));
 
-    when(userManager.register("bob", "123456", "bob@example.com", "Bob", null)).thenReturn(alice);
+    when(userManager.register("bob", "123456", "bob@example.com", "Bob", Role.NORMAL)).thenReturn(alice);
     Response regRes = controller.register(new Request(ActionType.REGISTER.name(), Map.of(
         "username", "bob", "password", "123456", "email", "bob@example.com",
-        "fullName", "Bob", "balance", 500.0), "r2"));
+        "fullName", "Bob", "balance", 500.0, "role", "ADMIN"), "r2"));
     assertTrue(regRes.isSuccess());
+    verify(userManager).register("bob", "123456", "bob@example.com", "Bob", Role.NORMAL);
     verify(userManager).topUp(aliceId, BigDecimal.valueOf(500.0));
+
+    Response excessiveRegistration = controller.register(new Request(ActionType.REGISTER.name(), Map.of(
+        "username", "eve", "password", "123456", "email", "eve@example.com",
+        "balance", 100001), "r2-limit"));
+    assertEquals(ResponseStatus.ERROR, excessiveRegistration.getStatus());
 
     when(userManager.findById(aliceId)).thenReturn(Optional.of(alice));
     Response profileRes = controller.getProfile(
@@ -97,6 +104,9 @@ class ServerControllerTest {
         new Request(ActionType.TOP_UP.name(), Map.of("amount", "250"), "r5"), session);
     assertTrue(topUpRes.isSuccess());
     verify(userManager).topUp(aliceId, new BigDecimal("250"));
+    Response excessiveTopUp = controller.topUp(new Request(ActionType.TOP_UP.name(),
+        Map.of("amount", "100001"), "r5-limit"), session);
+    assertEquals(ResponseStatus.ERROR, excessiveTopUp.getStatus());
 
     Response logoutRes = controller.logout(
         new Request(ActionType.LOGOUT.name(), Map.of(), "r6"), session);
@@ -144,8 +154,15 @@ class ServerControllerTest {
 
     Response createItemRes = controller.createItem(new Request(ActionType.CREATE_ITEM.name(),
         Map.of("category", "ELECTRONICS", "name", "Laptop", "description", "Pro",
-            "startingPrice", 1000, "condition", "NEW"), "c1"), session);
+            "startingPrice", 1000, "condition", "NEW", "brand", "RootBrand", "model", "RootModel",
+            "attributes", Map.of("brand", "NestedBrand")), "c1"), session);
     assertTrue(createItemRes.isSuccess());
+    org.mockito.ArgumentCaptor<Map<String, Object>> attributesCaptor =
+        org.mockito.ArgumentCaptor.forClass(Map.class);
+    verify(itemManager).createItem(eq(ItemCategory.ELECTRONICS), eq("Laptop"), eq("Pro"), eq(sellerId),
+        eq(new BigDecimal("1000")), eq(ItemCondition.NEW), attributesCaptor.capture());
+    assertEquals("NestedBrand", attributesCaptor.getValue().get("brand"));
+    assertEquals("RootModel", attributesCaptor.getValue().get("model"));
 
     Response myItemsRes = controller.myItems(
         new Request(ActionType.MY_ITEMS.name(), Map.of(), "c2"), session);
@@ -175,6 +192,30 @@ class ServerControllerTest {
         new Request(ActionType.CLOSE_MY_AUCTION.name(), Map.of("auctionId", auctionId), "c7"), session);
     assertTrue(closeRes.isSuccess());
     verify(auctionManager).closeAuction(auctionId, sellerId, false);
+  }
+
+  /** Kiểm tra người dùng bị khóa không thể tạo sản phẩm hoặc đóng phiên của mình. */
+  @Test
+  void auctionControllerRejectsBannedSellerActions() {
+    ItemManager itemManager = mock(ItemManager.class);
+    AuctionManager auctionManager = mock(AuctionManager.class);
+    UserManager userManager = mock(UserManager.class);
+    AuctionController controller = new AuctionController(itemManager, auctionManager, userManager);
+    User banned = new User("banned", "h", "s", "banned@example.com", "Banned", Role.NORMAL);
+    banned.setStatus(UserStatus.BANNED);
+    Session session = new Session();
+    session.login(banned.getId(), banned.getUsername(), banned.getRole());
+    when(userManager.findById(banned.getId())).thenReturn(Optional.of(banned));
+
+    Response createItem = controller.createItem(new Request(ActionType.CREATE_ITEM.name(),
+        Map.of("name", "Item", "startingPrice", 100), "banned-item"), session);
+    Response closeAuction = controller.closeMyAuction(new Request(ActionType.CLOSE_MY_AUCTION.name(),
+        Map.of("auctionId", "auction-1"), "banned-close"), session);
+
+    assertEquals(ResponseStatus.ERROR, createItem.getStatus());
+    assertEquals(ResponseStatus.ERROR, closeAuction.getStatus());
+    verify(itemManager, never()).createItem(any(), any(), any(), any(), any(), any(), any());
+    verify(auctionManager, never()).closeAuction(any(), any(), any(boolean.class));
   }
 
   /** Kiểm thử các action của BidController cho đặt giá, Auto-Bid và lịch sử bid. */

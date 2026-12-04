@@ -216,6 +216,15 @@ class BidManagerTest {
     assertTrue(accepted.get() >= 1);
     assertEquals(accepted.get(), auction.getTotalBids());
     assertEquals(accepted.get(), bidManager.getBidHistory(auction.getId()).size());
+    List<BidTransaction> history = bidManager.getBidHistory(auction.getId());
+    List<BidTransaction> validBids = history.stream()
+        .filter(bid -> bid.getStatus() == BidStatus.VALID)
+        .toList();
+    assertEquals(1, validBids.size());
+    assertEquals(auction.getCurrentWinnerId(), validBids.get(0).getBidderId());
+    assertEquals(0, auction.getCurrentPrice().compareTo(validBids.get(0).getAmount()));
+    assertTrue(history.stream().filter(bid -> bid != validBids.get(0))
+        .allMatch(bid -> bid.getStatus() == BidStatus.OUTBID));
 
     BigDecimal totalRemainingBalance = BigDecimal.ZERO;
     for (TestUser bidder : bidders) {
@@ -225,6 +234,25 @@ class BidManagerTest {
         .multiply(BigDecimal.valueOf(bidderCount))
         .subtract(auction.getCurrentPrice());
     assertEquals(0, expectedTotal.compareTo(totalRemainingBalance));
+  }
+
+  /** Kiểm tra người đang dẫn đầu chỉ cần tạm giữ phần tăng thêm khi tự nâng giá. */
+  @Test
+  @DisplayName("placeBid: người dẫn đầu tự nâng giá chỉ giữ phần chênh lệch")
+  void testLeaderRaisesOwnBidUsingOnlyDifference() {
+    TestUser seller = createUser("seller", "0");
+    TestUser alice = createUser("alice", "110");
+    TestAuction auction = createRunningAuction(seller.getId(), "100", "10", 300);
+
+    bidManager.placeBid(auction.getId(), alice.getId(), new BigDecimal("100"));
+    BidTransaction raised = bidManager.placeBid(
+        auction.getId(), alice.getId(), new BigDecimal("110"));
+
+    assertEquals(0, BigDecimal.ZERO.compareTo(alice.getBalance()));
+    assertEquals(alice.getId(), auction.getCurrentWinnerId());
+    assertEquals(0, new BigDecimal("110").compareTo(auction.getCurrentPrice()));
+    assertEquals(BidStatus.OUTBID, bidManager.getBidHistory(auction.getId()).get(0).getStatus());
+    assertEquals(BidStatus.VALID, raised.getStatus());
   }
 
   /** Kiểm tra nhiều luồng đặt giá + Auto-Bid đồng thời dùng Entity User/Auction thật không deadlock và bảo toàn số dư. */
@@ -290,6 +318,29 @@ class BidManagerTest {
         .multiply(BigDecimal.valueOf(bidderCount))
         .subtract(auction.getCurrentPrice());
     assertEquals(0, expectedTotal.compareTo(totalRemaining));
+  }
+
+  /** Kiểm tra người đang dẫn đầu đặt lại giá <= giá hiện tại vẫn ném InvalidBidException (không lỗi release(0)). */
+  @Test
+  @DisplayName("Người dẫn đầu đặt giá không hợp lệ: ném InvalidBidException và giữ nguyên số dư")
+  void testCurrentLeaderInvalidBidDoesNotFailOnZeroRelease() {
+    User seller = userManager.register("leaderSeller", "pass123", "ls@test.com", "Seller", Role.NORMAL);
+    User alice = userManager.register("leaderAlice", "pass123", "la@test.com", "Alice", Role.NORMAL);
+    userManager.topUp(alice.getId(), new BigDecimal("500"));
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction(
+        "item-zero-release", seller.getId(), new BigDecimal("100"), new BigDecimal("20"),
+        now.minusMinutes(1), now.plusMinutes(5));
+    auction.setStatus(AuctionStatus.RUNNING);
+    auctionDao.save(auction);
+
+    bidManager.placeBid(auction.getId(), alice.getId(), new BigDecimal("100"));
+    assertEquals(0, new BigDecimal("400").compareTo(alice.getBalance()));
+
+    assertThrows(InvalidBidException.class,
+        () -> bidManager.placeBid(auction.getId(), alice.getId(), new BigDecimal("100")));
+    assertEquals(0, new BigDecimal("400").compareTo(alice.getBalance()));
   }
 
   /** Tạo và lưu một người dùng test với số dư khởi tạo. */

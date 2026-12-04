@@ -73,14 +73,14 @@ Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và
 
 ### Cần sửa
 
-- [ ] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự đăng ký `ADMIN`:** `UserController.register` đang đọc `role` từ payload (route `PUBLIC`). Bỏ qua `role` ở `REGISTER`, luôn tạo `Role.NORMAL`; cập nhật `docs/api-design.md` và test.
-- [ ] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự cấp tiền lúc đăng ký:** `balance` lấy từ payload không giới hạn. Bỏ hoặc đặt trần rõ ràng cho `balance` ban đầu và `TOP_UP`; ghi chú trong docs nếu giữ cho mục đích demo.
-- [ ] **[P1 - Cao] [Bug] Khóa tài khoản ở tầng nghiệp vụ:** khi `UserManager.setBanned(userId, true)` thành công, tắt toàn bộ `AutoBid` active của user (thêm `AutoBidDao.deactivateAllByBidder(bidderId)` + `BidManager.cancelAllAutoBids(bidderId)`); chặn `BANNED` ở `TOP_UP`, `CREATE_ITEM`, `CREATE_AUCTION`, `CLOSE_MY_AUCTION`; chốt với nhóm cách xử lý bid đang dẫn đầu của user bị khóa (giữ bid hay hủy bid và hoàn tiền `release`). Bổ sung test trong `UserManagerTest`, `BidManagerTest`, `ServerControllerTest`.
-- [ ] **[P1 - Cao] [Đồng thời] Ghi lịch sử bid ngoài khóa `L1`:** trong `BidManager.executeSingleBid`, `markPreviousBidsOutbid`, `bidDao.save`, `notifyBidPlaced` chạy sau khi nhả `L1` nên 2 bid sát nhau có thể lưu sai thứ tự/`OUTBID`. Đảm bảo thứ tự ghi tuần tự theo thứ tự `placeBid` (không vi phạm `docs/lock-ordering.md`) và truyền snapshot giá của đúng bid vào `AuctionObserver`. Thêm test đồng thời kiểm tra `OUTBID` đúng 1 bid `VALID`.
-- [ ] **[P1 - Cao] [Đồng thời] `AuctionManager.createAuction` kiểm tra trùng rồi mới lưu, không có khóa:** 2 request đồng thời cho cùng `itemId` có thể tạo 2 phiên `PENDING`/`RUNNING`. Bọc bước kiểm tra + `auctionDao.save` bằng khóa chung (hoặc theo `itemId`) và thêm test đa luồng.
-- [ ] **[P2 - Trung bình] [Bug] Nâng giá của chính người dẫn đầu:** `tryReserve(amount)` giữ toàn bộ giá mới nên số dư đủ phần chênh vẫn bị từ chối. Chỉ giữ phần chênh khi `bidderId` đang dẫn đầu.
-- [ ] **[P2 - Trung bình] [Hợp đồng] Key payload Client–Server:** `CREATE_ITEM` đọc `attributes` nhưng Client gửi `brand`/`model`/`imageUrl` ở mức ngoài (đang bị bỏ); `SET_AUTO_BID` Client gửi `step` Server không đọc; `minBidStep` đã sửa phía `SellerDashboardController` (`CREATE_AUCTION`). Chốt hợp đồng với Nguyễn Đình Tú, cập nhật `ControllerHelper`, `docs/api-design.md` và thêm test hợp đồng payload cho `AuctionController`/`BidController`.
-- [ ] **[P3 - Thấp] [Tài liệu] `docs/packages.md`:** sửa dòng "`ServerMain` chưa gọi `startLifecycleScheduler()`" (code đã gọi) và cập nhật sơ đồ nếu thêm hàm mới.
+- [x] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự đăng ký `ADMIN`:** `UserController.register` bỏ qua `role`, luôn tạo `Role.NORMAL`; đã cập nhật `docs/api-design.md` và test.
+- [x] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự cấp tiền lúc đăng ký:** giới hạn số dư khởi tạo và mỗi lần `TOP_UP` tối đa 100.000; đã ghi quy tắc trong docs.
+- [x] **[P1 - Cao] [Bug] Khóa tài khoản ở tầng nghiệp vụ:** khi khóa user, tắt toàn bộ Auto-Bid; chặn `BANNED` ở nạp tiền, tạo sản phẩm, tạo phiên và đóng phiên.
+- [x] **[P1 - Cao] [Đồng thời] Ghi lịch sử bid tuần tự:** đánh dấu bid cũ và lưu bid mới trong L1; nhả L1 trước khi gọi Observer. Test đồng thời xác nhận chỉ bid dẫn đầu còn `VALID`.
+- [x] **[P1 - Cao] [Đồng thời] Chống tạo phiên trùng:** khóa theo `itemId` bao quanh kiểm tra trạng thái và lưu; đã có test đa luồng.
+- [x] **[P2 - Trung bình] [Bug] Nâng giá của chính người dẫn đầu:** chỉ tạm giữ phần chênh và giữ nguyên khoản đang tạm giữ.
+- [x] **[P2 - Trung bình] [Hợp đồng] Key payload Client–Server:** `CREATE_ITEM` fallback `brand`/`model` từ root khi `attributes` thiếu khóa; đã tài liệu hóa các thuộc tính theo danh mục và thêm test hợp đồng.
+- [x] **[P3 - Thấp] [Tài liệu] `docs/packages.md`:** cập nhật ghi chú scheduler đã khởi động từ `ServerMain`.
 
 ### Trọng tâm vấn đáp
 

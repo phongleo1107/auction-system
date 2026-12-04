@@ -132,21 +132,23 @@ public final class UserManager {
     userDao.save(user);
   }
 
-  /** Nạp thêm tiền vào số dư tài khoản của người dùng. */
+  /** Mục tiêu: Nạp tiền vào tài khoản đang hoạt động. Lý do: Tài khoản bị khóa không được thay đổi số dư. Triển khai: Kiểm tra trạng thái rồi cập nhật dưới monitor User. */
   public void topUp(String userId, BigDecimal amount) {
     if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new AuctionException("Số tiền nạp phải lớn hơn 0");
     }
-
     User user = requireUser(userId);
     synchronized (user) {
+      if (user.getStatus() == UserStatus.BANNED) {
+        throw new AuthenticationException("Tài khoản đã bị khóa");
+      }
       BigDecimal current = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
       user.setBalance(current.add(amount));
     }
     userDao.save(user);
   }
 
-  /** Khóa hoặc mở khóa tài khoản người dùng theo yêu cầu quản trị viên. */
+  /** Mục tiêu: Khóa hoặc mở khóa tài khoản. Lý do: Tài khoản bị khóa không được tiếp tục tự động đặt giá. Triển khai: Cập nhật trạng thái dưới monitor User, lưu, rồi hủy Auto-Bid sau khi nhả monitor. */
   public void setBanned(String userId, boolean banned) {
     User user = requireUser(userId);
     if (banned && user.getRole() == Role.ADMIN) {
@@ -156,6 +158,9 @@ public final class UserManager {
       user.setStatus(banned ? UserStatus.BANNED : UserStatus.ACTIVE);
     }
     userDao.save(user);
+    if (banned) {
+      BidManager.getInstance().cancelAllAutoBids(userId);
+    }
   }
 
   /** Tìm kiếm thông tin người dùng theo mã định danh. */

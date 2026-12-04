@@ -151,5 +151,10 @@ class InMemoryDaoTest {
     List<AutoBid> afterDeactivate = dao.findActiveByAuctionId("auc-1");
     assertEquals(1, afterDeactivate.size());
     assertEquals("b2", afterDeactivate.get(0).getBidderId());
+
+    dao.save(new AutoBid("auc-2", "b1", new BigDecimal("700")));
+    dao.deactivateAllByBidder("b1");
+    assertTrue(dao.findActiveByAuctionId("auc-2").isEmpty());
+    assertEquals("b2", dao.findActiveByAuctionId("auc-1").get(0).getBidderId());
   }
 }
