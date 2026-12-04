@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class InsufficientBalanceException extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ thiếu số dư tài khoản với thông điệp lỗi. */
   public InsufficientBalanceException(String message) {
     super(message);

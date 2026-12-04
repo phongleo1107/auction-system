@@ -7,6 +7,8 @@ package com.team.auction.model.exception;
  */
 public class AuthenticationException extends AuctionException {
 
+  private static final long serialVersionUID = 1L;
+
   /** Khởi tạo ngoại lệ xác thực hoặc phân quyền với thông điệp lỗi. */
   public AuthenticationException(String message) {
     super(message);
