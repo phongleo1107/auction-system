@@ -1,9 +1,226 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER" prefHeight="520" prefWidth="640" spacing="12"
-      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.team.auction.client.controller.ProfileController">
-    <Label text="Hồ sơ cá nhân (TODO)" />
-</VBox>
+<BorderPane prefHeight="760.0" prefWidth="1200.0" styleClass="content-area"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.team.auction.client.controller.ProfileController">
+    <top>
+        <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="12.0">
+            <children>
+                <Button text="← Quay lại" onAction="#goBack" styleClass="btn-outline" />
+                <Label text="Tài khoản của tôi" styleClass="page-title" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Button text="Đăng xuất" onAction="#handleLogout" styleClass="btn-outline" />
+            </children>
+        </HBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent;">
+            <content>
+                <HBox spacing="20.0" styleClass="content-area">
+                    <padding>
+                        <Insets top="20.0" right="24.0" bottom="24.0" left="24.0" />
+                    </padding>
+                    <children>
+                        <!-- Cột trái: Thông tin tài khoản & Nạp tiền -->
+                        <VBox prefWidth="320.0" minWidth="280.0" spacing="14.0" styleClass="card">
+                            <children>
+                                <Label text="Thông tin tài khoản" styleClass="section-title" />
+
+                                <VBox alignment="CENTER" spacing="10.0">
+                                    <children>
+                                        <StackPane prefWidth="96.0" prefHeight="96.0" maxWidth="96.0" maxHeight="96.0"
+                                                   style="-fx-background-color: #e2e8f0; -fx-background-radius: 48;">
+                                            <children>
+                                                <Label fx:id="avatarInitialLabel" text="U"
+                                                       style="-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: #475569;" />
+                                                <ImageView fx:id="avatarImageView" fitWidth="96.0" fitHeight="96.0"
+                                                           preserveRatio="true" pickOnBounds="true" />
+                                            </children>
+                                        </StackPane>
+                                        <Button text="Đổi ảnh đại diện" onAction="#handleChangeAvatar"
+                                                styleClass="btn-outline" />
+                                    </children>
+                                </VBox>
+
+                                <Separator />
+
+                                <GridPane hgap="10.0" vgap="8.0">
+                                    <columnConstraints>
+                                        <ColumnConstraints minWidth="95.0" />
+                                        <ColumnConstraints hgrow="ALWAYS" />
+                                    </columnConstraints>
+                                    <children>
+                                        <Label text="Tên đăng nhập:" styleClass="text-muted"
+                                               GridPane.rowIndex="0" GridPane.columnIndex="0" />
+                                        <Label fx:id="usernameLabel" text="-" style="-fx-font-weight: bold;"
+                                               GridPane.rowIndex="0" GridPane.columnIndex="1" />
+
+                                        <Label text="Vai trò:" styleClass="text-muted"
+                                               GridPane.rowIndex="1" GridPane.columnIndex="0" />
+                                        <Label fx:id="roleLabel" text="-"
+                                               GridPane.rowIndex="1" GridPane.columnIndex="1" />
+
+                                        <Label text="Trạng thái:" styleClass="text-muted"
+                                               GridPane.rowIndex="2" GridPane.columnIndex="0" />
+                                        <Label fx:id="statusLabel" text="Đang hoạt động"
+                                               GridPane.rowIndex="2" GridPane.columnIndex="1" />
+
+                                        <Label text="Số dư:" styleClass="text-muted"
+                                               GridPane.rowIndex="3" GridPane.columnIndex="0" />
+                                        <Label fx:id="balanceLabel" text="0 VNĐ" styleClass="text-price"
+                                               GridPane.rowIndex="3" GridPane.columnIndex="1" />
+
+                                        <Label text="Doanh thu:" styleClass="text-muted"
+                                               GridPane.rowIndex="4" GridPane.columnIndex="0" />
+                                        <Label fx:id="revenueLabel" text="0 VNĐ" styleClass="text-price"
+                                               GridPane.rowIndex="4" GridPane.columnIndex="1" />
+                                    </children>
+                                </GridPane>
+
+                                <Separator />
+
+                                <VBox spacing="8.0">
+                                    <children>
+                                        <Label text="Nạp tiền vào ví" styleClass="field-label" />
+                                        <HBox spacing="8.0">
+                                            <children>
+                                                <TextField fx:id="topUpField" promptText="VD: 1,000,000"
+                                                           HBox.hgrow="ALWAYS" />
+                                                <Button fx:id="topUpButton" text="Nạp tiền"
+                                                        onAction="#handleTopUp" styleClass="btn-primary" />
+                                            </children>
+                                        </HBox>
+                                        <Label fx:id="topUpMessageLabel" wrapText="true" text=""
+                                               styleClass="text-error" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+
+                        <!-- Cột phải: Sửa thông tin & Đổi mật khẩu -->
+                        <VBox spacing="18.0" HBox.hgrow="ALWAYS">
+                            <children>
+                                <!-- Card 1: Sửa thông tin -->
+                                <VBox spacing="12.0" styleClass="card">
+                                    <children>
+                                        <Label text="Sửa thông tin" styleClass="section-title" />
+
+                                        <VBox spacing="5.0">
+                                            <children>
+                                                <Label text="Họ và tên" styleClass="field-label" />
+                                                <TextField fx:id="fullNameField" promptText="Nhập họ và tên" />
+                                            </children>
+                                        </VBox>
+
+                                        <VBox spacing="5.0">
+                                            <children>
+                                                <Label text="Email" styleClass="field-label" />
+                                                <TextField fx:id="emailField" promptText="***@gmail.com" />
+                                            </children>
+                                        </VBox>
+
+                                        <Button fx:id="saveProfileButton" text="Lưu thay đổi"
+                                                onAction="#handleSaveProfile" maxWidth="Infinity"
+                                                prefHeight="38.0" styleClass="btn-primary" />
+
+                                        <Label fx:id="profileMessageLabel" wrapText="true" text=""
+                                               styleClass="text-error" />
+                                    </children>
+                                </VBox>
+
+                                <!-- Card 2: Đổi mật khẩu -->
+                                <VBox spacing="12.0" styleClass="card">
+                                    <children>
+                                        <Label text="Đổi mật khẩu" styleClass="section-title" />
+
+                                        <VBox spacing="5.0">
+                                            <children>
+                                                <Label text="Mật khẩu cũ" styleClass="field-label" />
+                                                <HBox styleClass="password-box" alignment="CENTER_LEFT">
+                                                    <children>
+                                                        <PasswordField fx:id="oldPasswordField"
+                                                                       promptText="Nhập mật khẩu hiện tại"
+                                                                       HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="oldPasswordVisibleField"
+                                                                   promptText="Nhập mật khẩu hiện tại"
+                                                                   managed="false" visible="false"
+                                                                   HBox.hgrow="ALWAYS" />
+                                                        <ToggleButton fx:id="toggleOldPasswordButton" text="👁"
+                                                                      styleClass="btn-icon" focusTraversable="false" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <VBox spacing="5.0">
+                                            <children>
+                                                <Label text="Mật khẩu mới" styleClass="field-label" />
+                                                <HBox styleClass="password-box" alignment="CENTER_LEFT">
+                                                    <children>
+                                                        <PasswordField fx:id="newPasswordField"
+                                                                       promptText="Tối thiểu 6 ký tự"
+                                                                       HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="newPasswordVisibleField"
+                                                                   promptText="Tối thiểu 6 ký tự"
+                                                                   managed="false" visible="false"
+                                                                   HBox.hgrow="ALWAYS" />
+                                                        <ToggleButton fx:id="toggleNewPasswordButton" text="👁"
+                                                                      styleClass="btn-icon" focusTraversable="false" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <VBox spacing="5.0">
+                                            <children>
+                                                <Label text="Xác nhận mật khẩu mới" styleClass="field-label" />
+                                                <HBox styleClass="password-box" alignment="CENTER_LEFT">
+                                                    <children>
+                                                        <PasswordField fx:id="confirmPasswordField"
+                                                                       promptText="Nhập lại mật khẩu mới"
+                                                                       HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="confirmPasswordVisibleField"
+                                                                   promptText="Nhập lại mật khẩu mới"
+                                                                   managed="false" visible="false"
+                                                                   HBox.hgrow="ALWAYS" />
+                                                        <ToggleButton fx:id="toggleConfirmPasswordButton" text="👁"
+                                                                      styleClass="btn-icon" focusTraversable="false" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <Button fx:id="changePasswordButton" text="Đổi mật khẩu"
+                                                onAction="#handleChangePassword" maxWidth="Infinity"
+                                                prefHeight="38.0" styleClass="btn-primary" />
+
+                                        <Label fx:id="passwordMessageLabel" wrapText="true" text=""
+                                               styleClass="text-error" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+                    </children>
+                </HBox>
+            </content>
+        </ScrollPane>
+    </center>
+</BorderPane>
