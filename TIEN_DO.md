@@ -34,7 +34,7 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 
 ### Cần sửa
 
-- [ ] **[Đồng thời] `User.status` không `volatile`:** `BidManager` đọc `getStatus()` không đồng bộ nên luồng đặt giá có thể chưa thấy trạng thái `BANNED` mới. Khai báo `volatile` (hoặc đọc/ghi trong `synchronized`) cho `status`, kiểm tra `role`/`email` tương tự.
+- [x] **[Đồng thời] `User.status` không `volatile`:** Đã thêm `volatile` cho `status`, `role`, `email`, `username`, `fullName` trong `User.java` (PR #66).
 - [ ] **[Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
 - [ ] **[Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
 
