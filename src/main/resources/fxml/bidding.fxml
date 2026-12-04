@@ -49,10 +49,10 @@
                                 <VBox spacing="10.0" styleClass="card">
                                     <children>
                                         <StackPane prefHeight="180.0" maxHeight="180.0"
-                                                   style="-fx-background-color: #e2e8f0; -fx-background-radius: 8;">
+                                                   style="-fx-background-color: #ffffff; -fx-background-radius: 8; -fx-border-color: #e2e8f0; -fx-border-radius: 8;">
                                             <children>
                                                 <ImageView fx:id="itemImageView" fitWidth="320.0" fitHeight="172.0"
-                                                           preserveRatio="true" pickOnBounds="true" />
+                                                           preserveRatio="true" pickOnBounds="true" smooth="true" />
                                             </children>
                                         </StackPane>
 
