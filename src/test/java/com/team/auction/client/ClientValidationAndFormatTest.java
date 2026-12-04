@@ -112,6 +112,8 @@ class ClientValidationAndFormatTest {
     assertEquals(
         "22:05:58 | user2 | 205,000 VNĐ",
         BiddingController.formatBidHistoryEntry("22:05:58", "user2", new BigDecimal("205000")));
+    assertEquals("#1\n16:32:00", BiddingController.buildUniqueChartLabel("16:32:00", 1));
+    assertEquals("#2\n16:32:00", BiddingController.buildUniqueChartLabel("16:32:00", 2));
   }
 
   @Test

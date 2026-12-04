@@ -252,6 +252,12 @@ public class BiddingController {
   protected void initPriceChart() {
     priceSeries = new XYChart.Series<>();
     priceSeries.setName("Giá đấu (VNĐ)");
+    if (priceAxis != null) {
+      priceAxis.setForceZeroInRange(false);
+    }
+    if (timeAxis != null) {
+      timeAxis.setAnimated(false);
+    }
     if (priceChart != null) {
       priceChart.setAnimated(false);
       priceChart.getData().clear();
@@ -261,30 +267,32 @@ public class BiddingController {
 
   /**
    * Mục tiêu: Thêm một điểm (thời gian, giá) mới lên LineChart an toàn trên JavaFX Application Thread.
-   * Lý do: Cập nhật ngay lập tức đường biểu đồ mỗi khi có lượt đặt giá mới từ Server.
-   * Triển khai: Chuyển BigDecimal sang double và thêm XYChart.Data vào priceSeries trong Platform.runLater().
+   * Lý do: Cập nhật ngay lập tức đường biểu đồ mỗi khi có lượt đặt giá mới từ Server mà không bị chồng điểm cùng giây.
+   * Triển khai: Tạo nhãn trục X duy nhất qua buildUniqueChartLabel() và thêm XYChart.Data vào priceSeries trong Platform.runLater().
    */
   protected void appendChartPoint(String timeLabel, BigDecimal price) {
     if (price == null) {
       return;
     }
-    String label = (timeLabel != null && !timeLabel.isBlank())
-        ? timeLabel
+    String baseTime = (timeLabel != null && !timeLabel.isBlank())
+        ? timeLabel.trim()
         : LocalDateTime.now().format(CHART_TIME_FORMAT);
     Platform.runLater(() -> {
       if (priceSeries == null) {
         initPriceChart();
       }
       if (priceSeries != null) {
-        priceSeries.getData().add(new XYChart.Data<>(label, price.doubleValue()));
+        int nextIndex = priceSeries.getData().size() + 1;
+        String uniqueLabel = buildUniqueChartLabel(baseTime, nextIndex);
+        priceSeries.getData().add(new XYChart.Data<>(uniqueLabel, price.doubleValue()));
       }
     });
   }
 
   /**
    * Mục tiêu: Vẽ lại toàn bộ đường biến động giá trên LineChart từ danh sách lịch sử bid.
-   * Lý do: Đồng bộ biểu đồ theo đúng thứ tự thời gian tăng dần khi vừa mở phòng đấu giá.
-   * Triển khai: Xóa các điểm cũ trên priceSeries rồi nạp lần lượt từng điểm (HH:mm:ss, amount).
+   * Lý do: Đồng bộ biểu đồ theo đúng thứ tự thời gian tăng dần khi vừa mở phòng đấu giá hoặc nhận lịch sử mới.
+   * Triển khai: Xóa các điểm cũ trên priceSeries rồi nạp lần lượt từng điểm với nhãn trục X duy nhất (#index + HH:mm:ss).
    */
   protected void rebuildChartFromBids(List<Map<String, Object>> bidsAscending) {
     Platform.runLater(() -> {
@@ -295,17 +303,34 @@ public class BiddingController {
         return;
       }
       priceSeries.getData().clear();
+      if (timeAxis != null) {
+        timeAxis.getCategories().clear();
+      }
       if (bidsAscending == null) {
         return;
       }
+      int index = 0;
       for (Map<String, Object> bid : bidsAscending) {
-        String timeText = formatTimeLabel(readString(bid, "timestamp", "createdAt", "time"));
+        String timeText = formatTimeLabel(readString(bid, "bidTime", "timestamp", "createdAt", "time"));
         BigDecimal amount = readBigDecimal(bid, "amount", "price");
         if (amount.compareTo(BigDecimal.ZERO) > 0) {
-          priceSeries.getData().add(new XYChart.Data<>(timeText, amount.doubleValue()));
+          index++;
+          String uniqueLabel = buildUniqueChartLabel(timeText, index);
+          priceSeries.getData().add(new XYChart.Data<>(uniqueLabel, amount.doubleValue()));
         }
       }
     });
+  }
+
+  /**
+   * Mục tiêu: Tạo nhãn trục X duy nhất cho mỗi lượt đặt giá trên CategoryAxis của LineChart.
+   * Lý do: Tránh lỗi nhiều lượt bid (đặc biệt Auto-Bid) diễn ra trong cùng 1 giây bị JavaFX xếp chồng thành cột dọc.
+   * Triển khai: Ghép số thứ tự lượt bid (#index) với mốc thời gian HH:mm:ss trên 2 dòng gọn gàng.
+   */
+  public static String buildUniqueChartLabel(String timeLabel, int bidIndex) {
+    String safeTime = (timeLabel != null && !timeLabel.isBlank()) ? timeLabel.trim() : "--:--:--";
+    int safeIndex = Math.max(1, bidIndex);
+    return "#" + safeIndex + "\n" + safeTime;
   }
 
   /**
@@ -365,7 +390,7 @@ public class BiddingController {
     if (bidsAscending != null) {
       for (int i = bidsAscending.size() - 1; i >= 0; i--) {
         Map<String, Object> bid = bidsAscending.get(i);
-        String timeText = formatTimeLabel(readString(bid, "timestamp", "createdAt", "time"));
+        String timeText = formatTimeLabel(readString(bid, "bidTime", "timestamp", "createdAt", "time"));
         String bidder = readString(bid, "bidderUsername", "username", "bidderName", "bidderId");
         BigDecimal amount = readBigDecimal(bid, "amount", "price");
         linesNewestFirst.add(formatBidHistoryEntry(timeText, bidder, amount));
@@ -470,9 +495,9 @@ public class BiddingController {
     }
     this.startingPrice = readBigDecimal(map, "startingPrice");
     this.currentPrice = readBigDecimal(map, "currentPrice", "startingPrice");
-    this.minIncrement = readBigDecimal(map, "minBidIncrement", "minIncrement", "step");
+    this.minIncrement = readBigDecimal(map, "minBidStep", "minBidIncrement", "minIncrement", "step");
     this.bidCount = readInt(map, "bidCount", "totalBids");
-    this.currentWinner = readString(map, "currentWinnerUsername", "currentWinnerName", "currentWinnerId");
+    this.currentWinner = readString(map, "winnerName", "currentWinnerUsername", "currentWinnerName", "currentWinnerId");
     String endTimeRaw = readString(map, "endTime");
     if (!endTimeRaw.isBlank()) {
       try {
@@ -491,7 +516,7 @@ public class BiddingController {
   protected void renderAuctionDetails(Map<?, ?> map) {
     String itemName = readString(map, "itemName", "name", "title");
     String category = readString(map, "category", "itemCategory");
-    String description = readString(map, "description");
+    String description = readString(map, "itemDescription", "description");
     String imageUrl = readString(map, "imageUrl", "imagePath");
 
     Platform.runLater(() -> {
