@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Mục tiêu: Kiểm thử đơn vị cho BidManager gồm đặt giá thủ công, hoàn tiền, Auto-Bid, Anti-Sniping và đồng thời.
  * Lý do: Xác nhận thứ tự khóa L2 -> L1 -> L2 -> L3, rollback số dư khi lỗi và phát sự kiện AuctionObserver.
- * Triển khai: Dùng TestUser/TestAuction giả lập các hàm TODO của tầng Model và Mockito cho AuctionObserver.
+ * Triển khai: Dùng TestUser/TestAuction giả lập các hàm của tầng Model và Mockito cho AuctionObserver.
  */
 class BidManagerTest {
 
