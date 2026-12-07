@@ -5,6 +5,7 @@ import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
+import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.service.AuctionManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
@@ -71,18 +72,18 @@ public final class DataSeeder {
   /** Nạp 3 sản phẩm mẫu (Electronics, Art, Vehicle) cho người bán alice qua ItemManager. */
   private static Map<String, Item> seedItems(ItemManager itemManager, User seller) {
     Map<String, Object> phoneAttrs = Map.of(
-        "brand", "Apple",
-        "model", "iPhone 15 Pro Max",
-        "warrantyMonths", 12);
+        ItemFactory.ATTR_BRAND, "Apple",
+        ItemFactory.ATTR_MODEL, "iPhone 15 Pro Max",
+        ItemFactory.ATTR_WARRANTY_MONTHS, 12);
     Map<String, Object> artAttrs = Map.of(
-        "artist", "Bùi Xuân Phái",
-        "yearCreated", 1985,
-        "medium", "Sơn dầu trên canvas");
+        ItemFactory.ATTR_ARTIST, "Bùi Xuân Phái",
+        ItemFactory.ATTR_YEAR_CREATED, 1985,
+        ItemFactory.ATTR_MEDIUM, "Sơn dầu trên canvas");
     Map<String, Object> carAttrs = Map.of(
-        "make", "Toyota",
-        "model", "Camry 2.5Q",
-        "year", 2022,
-        "mileageKm", 15000);
+        ItemFactory.ATTR_MAKE, "Toyota",
+        ItemFactory.ATTR_MODEL, "Camry 2.5Q",
+        ItemFactory.ATTR_YEAR, 2022,
+        ItemFactory.ATTR_MILEAGE_KM, 15000);
 
     Item phone = itemManager.createItem(
         ItemCategory.ELECTRONICS,

@@ -3,6 +3,7 @@ package com.team.auction;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +23,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -254,5 +257,86 @@ class AuctionModelTest {
     LocalDateTime endBefore = deserialized.getEndTime();
     deserialized.extend(30);
     assertEquals(endBefore.plusSeconds(30), deserialized.getEndTime());
+  }
+
+  /** Kiểm tra Auction.getSnapshot trả về ảnh chụp nhất quán trước, sau đặt giá và dưới đa luồng. */
+  @Test
+  @DisplayName("Auction.getSnapshot nhất quán tuyệt đối trong Auction.lock cả khi có đặt giá và gia hạn đồng thời")
+  void testGetSnapshotConsistency() throws InterruptedException {
+    auction.transitionTo(AuctionStatus.RUNNING);
+
+    Auction.Snapshot initial = auction.getSnapshot();
+    assertEquals(0, new BigDecimal("100").compareTo(initial.currentPrice()));
+    assertNull(initial.currentWinnerId());
+    assertEquals(0, initial.totalBids());
+    assertEquals(auction.getEndTime(), initial.endTime());
+    assertEquals(0, new BigDecimal("100").compareTo(initial.minNextBid()));
+
+    auction.placeBid(bidder1Id, new BigDecimal("100"));
+    LocalDateTime beforeExtend = auction.getEndTime();
+    auction.extend(30);
+
+    Auction.Snapshot afterFirstBid = auction.getSnapshot();
+    assertEquals(0, new BigDecimal("100").compareTo(afterFirstBid.currentPrice()));
+    assertEquals(bidder1Id, afterFirstBid.currentWinnerId());
+    assertEquals(1, afterFirstBid.totalBids());
+    assertEquals(beforeExtend.plusSeconds(30), afterFirstBid.endTime());
+    assertEquals(0, new BigDecimal("110").compareTo(afterFirstBid.minNextBid()));
+
+    AtomicBoolean writing = new AtomicBoolean(true);
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    ExecutorService executor = Executors.newFixedThreadPool(5);
+    CountDownLatch startLatch = new CountDownLatch(1);
+    CountDownLatch doneLatch = new CountDownLatch(5);
+
+    executor.submit(() -> {
+      try {
+        startLatch.await();
+        for (int i = 1; i <= 100; i++) {
+          String bidder = (i % 2 == 0) ? bidder1Id : bidder2Id;
+          BigDecimal amount = new BigDecimal(100 + i * 10);
+          auction.placeBid(bidder, amount);
+          if (i % 10 == 0) {
+            auction.extend(1);
+          }
+        }
+      } catch (Throwable t) {
+        failure.compareAndSet(null, t);
+      } finally {
+        writing.set(false);
+        doneLatch.countDown();
+      }
+    });
+
+    for (int r = 0; r < 4; r++) {
+      executor.submit(() -> {
+        try {
+          startLatch.await();
+          while (writing.get()) {
+            Auction.Snapshot snap = auction.getSnapshot();
+            assertTrue(snap.totalBids() >= 1);
+            assertNotNull(snap.currentWinnerId());
+            assertNotNull(snap.endTime());
+            BigDecimal expectedMinNext = snap.currentPrice().add(new BigDecimal("10"));
+            assertEquals(0, expectedMinNext.compareTo(snap.minNextBid()));
+          }
+        } catch (Throwable t) {
+          failure.compareAndSet(null, t);
+        } finally {
+          doneLatch.countDown();
+        }
+      });
+    }
+
+    startLatch.countDown();
+    assertTrue(doneLatch.await(10, TimeUnit.SECONDS));
+    executor.shutdownNow();
+    assertNull(failure.get());
+
+    Auction.Snapshot finalSnap = auction.getSnapshot();
+    assertEquals(101, finalSnap.totalBids());
+    assertEquals(0, new BigDecimal("1100").compareTo(finalSnap.currentPrice()));
+    assertEquals(0, new BigDecimal("1110").compareTo(finalSnap.minNextBid()));
+    assertEquals(beforeExtend.plusSeconds(40), finalSnap.endTime());
   }
 }
