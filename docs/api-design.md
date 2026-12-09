@@ -105,6 +105,19 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 }
 ```
 
+### `FORCE_LOGOUT`
+```json
+{
+  "action": "FORCE_LOGOUT",
+  "status": "PUSH",
+  "message": "Tài khoản đã bị khóa",
+  "data": {
+    "userId": "uuid",
+    "reason": "Tài khoản đã bị khóa"
+  }
+}
+```
+
 ---
 
 ## 5. Chi tiết Payload theo Action (`controller/`)
