@@ -10,7 +10,13 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
-
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import com.team.auction.protocol.Response;
+import com.team.auction.util.JsonHelper;
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.config.AppConfig;
 import com.team.auction.server.observer.AuctionEventManager;
@@ -52,19 +58,20 @@ public class ServerMain {
    * Triển khai: Ủy quyền cho start(port, new RequestRouter(), new AuctionEventManager()).
    */
 
-  public void start(int port) {
-    start(port, new RequestRouter(), new AuctionEventManager());
+  public void start(int port, RequestRouter customRouter, AuctionEventManager customEventManager) {
+    start(port, customRouter, customEventManager, AppConfig.SERVER_MAX_THREADS);
   }
 
   /**
-   * Mục tiêu: Khởi chạy Server với RequestRouter và AuctionEventManager được chỉ định.
-   * Lý do: Hỗ trợ truyền thành phần tùy chỉnh hoặc mock khi viết kiểm thử tích hợp mạng.
-   * Triển khai: Chạy DataSeeder, gắn Observer, bật LifecycleScheduler, bind 0.0.0.0 và accept Client.
+   * Mục tiêu: Khởi chạy Server với bộ định tuyến, bộ quản lý sự kiện và giới hạn Client tùy chỉnh.
+   * Lý do: Cho phép kiểm soát sức chứa kết nối và từ chối rõ ràng bằng JSON ERROR khi Server đầy.
+   * Triển khai: Dùng ThreadPoolExecutor với SynchronousQueue + AbortPolicy thay cho hàng đợi vô hạn.
    */
 
-  public void start(int port, RequestRouter customRouter, AuctionEventManager customEventManager) {
+  public void start(int port, RequestRouter customRouter, AuctionEventManager customEventManager, int maxClients) {
     this.router = customRouter != null ? customRouter : new RequestRouter();
     this.eventManager = customEventManager != null ? customEventManager : new AuctionEventManager();
+    int limit = maxClients > 0 ? maxClients : AppConfig.SERVER_MAX_THREADS;
 
     try {
       DataSeeder.run();
@@ -84,7 +91,15 @@ public class ServerMain {
 
     }
 
-    pool = Executors.newFixedThreadPool(AppConfig.SERVER_MAX_THREADS, namedFactory("client-"));
+    pool = new ThreadPoolExecutor(
+      0,
+      limit,
+      60L,
+      TimeUnit.SECONDS,
+      new SynchronousQueue<>(),
+      namedFactory("client-"),
+      new ThreadPoolExecutor.AbortPolicy()); // Từ chối client mới khi đầy
+
     running = true;
 
     try (ServerSocket ss = new ServerSocket(port, BACKLOG, InetAddress.getByName("0.0.0.0"))) {
@@ -93,17 +108,18 @@ public class ServerMain {
 
       log.info("Server đang lắng nghe tại 0.0.0.0: " + boundPort 
           + " (LAN IP: " + resolveLocalIp() + ":" + boundPort
-          + ", maxThreads=" + AppConfig.SERVER_MAX_THREADS + ")");
+          + ", maxThreads=" + limit + ")");
 
       while (running) {
         Socket client = ss.accept();
         log.info("Client kết nối: " + client.getRemoteSocketAddress());
+
         try {
-          pool.submit(new ClientHandler(client, router, eventManager));
+          pool.submit(new ClientHandler(client, this.router, this.eventManager));
 
         } catch (RuntimeException e) {
           log.warning("Từ chối client " + client.getRemoteSocketAddress() + ": " + e.getMessage());
-          closeQuietly(client);
+          rejectClient(client, "Server quá tải, vui lòng thử lại sau");
 
         }      
       }
@@ -111,7 +127,6 @@ public class ServerMain {
     } catch (IOException e) {
       if (running) {
         log.severe("Lỗi ServerSocket: " + e.getMessage());
-
       }
 
     } finally {
@@ -205,6 +220,20 @@ public class ServerMain {
     } catch (IOException ignored) {
       // Bỏ qua lỗi khi đóng socket
 
+    }
+  }
+
+  private static void rejectClient(Socket client, String reason) {
+    try (PrintWriter out = new PrintWriter(
+        new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8), true)) {
+      out.println(JsonHelper.toJson(Response.error("SERVER_BUSY", reason, null)));
+
+    } catch (IOException ignored) {
+      // Bỏ qua lỗi nếu client đã đóng sớm
+    
+    } finally {
+      closeQuietly(client);
+    
     }
   }
 }
