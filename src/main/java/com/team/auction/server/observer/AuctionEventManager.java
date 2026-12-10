@@ -26,6 +26,7 @@ public class AuctionEventManager implements AuctionObserver {
 
   private static final Logger log = AppLogger.get(AuctionEventManager.class); 
   private final MapSubscriptions subscriptions = new MapSubscriptions();
+  private final Set<ClientHandler> activeClients = ConcurrentHashMap.newKeySet();
 
   /**
    * Mục tiêu: Đăng ký một ClientHandler nhận thông báo realtime của phiên đấu giá.
@@ -55,6 +56,57 @@ public class AuctionEventManager implements AuctionObserver {
 
   public void unsubscribeAll(ClientHandler client) {
     subscriptions.unsubscribeAll(client);
+  }
+
+  
+    /**
+   * Mục tiêu: Ghi nhận một ClientHandler đang hoạt động trên Server.
+   * Lý do: Hỗ trợ tìm và đẩy thông báo FORCE_LOGOUT khi tài khoản bị Admin khóa.
+   * Triển khai: Thêm ClientHandler vào tập activeClients an toàn luồng.
+   */
+  public void registerClient(ClientHandler client) {
+    if (client != null) {
+      activeClients.add(client);
+    }
+  }
+
+
+  /**
+   * Mục tiêu: Gỡ bỏ ClientHandler khỏi danh sách kết nối đang hoạt động.
+   * Lý do: Tránh giữ tham chiếu tới kết nối đã đóng.
+   * Triển khai: Xóa ClientHandler khỏi tập activeClients.
+   */
+  public void unregisterClient(ClientHandler client) {
+    if (client != null) {
+      activeClients.remove(client);
+    }
+  }
+
+
+  /**
+   * Mục tiêu: Đẩy thông báo FORCE_LOGOUT, xóa Session và hủy theo dõi phiên cho user bị khóa.
+   * Lý do: Đảm bảo user đang đăng nhập bị ngắt quyền ngay lập tức khi Admin thực hiện BAN_USER.
+   * Triển khai: Duyệt activeClients khớp userId, gửi Response.push("FORCE_LOGOUT", ...), gọi logout() và unsubscribeAll().
+   */
+  public void forceLogoutUser(String userId, String reason) {
+    if (userId == null || userId.isBlank()) {
+      return;
+    }
+    String message = (reason != null && !reason.isBlank()) ? reason : "Tài khoản đã bị khóa";
+    Response push = Response.push("FORCE_LOGOUT", message,
+        Map.of("userId", userId, "reason", message));
+    for (ClientHandler client : activeClients) {
+      if (userId.equals(client.getSession().getUserId())) {
+        try {
+          client.send(push);
+        } catch (Exception e) {
+          log.warning(() -> "Lỗi gửi FORCE_LOGOUT tới client: " + e.getMessage());
+        } finally {
+          client.getSession().logout();
+          unsubscribeAll(client);
+        }
+      }
+    }
   }
 
   /**

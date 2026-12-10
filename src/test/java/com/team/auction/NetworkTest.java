@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.exception.AuctionException;
 import com.team.auction.protocol.ActionType;
@@ -20,6 +21,7 @@ import com.team.auction.server.ServerMain;
 import com.team.auction.server.Session;
 import com.team.auction.server.command.AuthLevel;
 import com.team.auction.server.observer.AuctionEventManager;
+import com.team.auction.service.UserManager;
 import com.team.auction.util.JsonHelper;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -327,4 +329,65 @@ class NetworkTest {
       socket.close();
     }
   }
+
+  @Test
+  void testBannedUserClearsSessionAndReceivesForceLogout() throws Exception {
+    UserManager userManager = UserManager.getInstance();
+    userManager.reset();
+    User victim = userManager.register("victim", "123456", "victim@example.com", "Victim", Role.NORMAL);
+    User admin = userManager.register("admintest", "123456", "admin@example.com", "Admin", Role.ADMIN);
+
+    AuctionEventManager eventManager = new AuctionEventManager();
+    RequestRouter router = new RequestRouter();
+
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(() -> server.start(0, router, eventManager), "test-ban-server");
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient victimClient = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient adminClient = new TestTcpClient("127.0.0.1", port)) {
+
+      // 1. Victim đăng nhập và theo dõi một phiên
+      victimClient.send(new Request("LOGIN",
+          Map.of("username", "victim", "password", "123456"), "v-login"));
+      assertTrue(victimClient.readResponse().isSuccess());
+
+      victimClient.send(new Request("WATCH_AUCTION", Map.of("auctionId", "auc-ban-1"), "v-watch"));
+      assertTrue(victimClient.readResponse().isSuccess());
+
+      // 2. Admin đăng nhập và khóa victim
+      adminClient.send(new Request("LOGIN",
+          Map.of("username", "admintest", "password", "123456"), "a-login"));
+      assertTrue(adminClient.readResponse().isSuccess());
+
+      adminClient.send(new Request("BAN_USER", Map.of("userId", victim.getId()), "a-ban"));
+      assertTrue(adminClient.readResponse().isSuccess());
+
+      // 3. Victim nhận PUSH FORCE_LOGOUT và không còn nhận push của phiên cũ
+      Response forceLogout = victimClient.readResponse();
+      assertEquals(ResponseStatus.PUSH, forceLogout.getStatus());
+      assertEquals("FORCE_LOGOUT", forceLogout.getAction());
+
+      // 4. Victim gửi request USER sau khi bị khóa -> bị từ chối vì Session đã bị xóa
+      victimClient.send(new Request("GET_PROFILE", Map.of(), "v-profile"));
+      Response afterBan = victimClient.readResponse();
+      assertFalse(afterBan.isSuccess());
+      assertEquals(ResponseStatus.ERROR, afterBan.getStatus());
+
+      // 5. Trường hợp Session vẫn còn userId nhưng User trong UserManager đã bị BANNED
+      Session staleSession = new Session();
+      staleSession.login(victim.getId(), victim.getUsername(), Role.NORMAL);
+      Response staleRes = router.route(new Request("GET_PROFILE", Map.of(), "v-stale"), staleSession);
+      assertFalse(staleRes.isSuccess());
+      assertEquals("Tài khoản đã bị khóa", staleRes.getMessage());
+      assertFalse(staleSession.isAuthenticated());
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+      userManager.reset();
+    }
+  }  
 }

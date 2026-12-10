@@ -9,6 +9,8 @@ import com.team.auction.controller.AdminController;
 import com.team.auction.controller.AuctionController;
 import com.team.auction.controller.BidController;
 import com.team.auction.controller.UserController;
+import com.team.auction.model.entity.User;
+import com.team.auction.model.enums.UserStatus;
 import com.team.auction.model.exception.AuctionException;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Request;
@@ -16,6 +18,7 @@ import com.team.auction.protocol.Response;
 import com.team.auction.server.command.AuthLevel;
 import com.team.auction.server.command.CommandHandler;
 import com.team.auction.server.observer.AuctionEventManager;
+import com.team.auction.service.UserManager;
 import com.team.auction.util.AppLogger;
 
 /**
@@ -141,8 +144,16 @@ public class RequestRouter {
     if (action == ActionType.UNWATCH_AUCTION) {
       return handleWatch(request, client, eventManager, false);
     }
+
     Session session = client != null ? client.getSession() : null;
-    return route(request, session);
+    Response response = route(request, session);
+
+    if (action == ActionType.BAN_USER && response != null && response.isSuccess()
+        && eventManager != null) {
+      String bannedUserId = extractBannedUserId(request, response);
+      eventManager.forceLogoutUser(bannedUserId, "Tài khoản đã bị khóa");
+    }
+    return response;
   }
 
     /**
@@ -158,23 +169,37 @@ public class RequestRouter {
     ActionType action;
     try {
       action = ActionType.valueOf(request.getAction());
+
     } catch (IllegalArgumentException e) {
       return Response.error(request.getAction(), "Action không hỗ trợ: " + request.getAction(),
           request.getRequestId());
     }
+
     Route route = routes.get(action);
     if (route == null) {
       return Response.error(action.name(), "Action chưa được đăng ký: " + action.name(),
           request.getRequestId());
     }
+
     boolean authenticated = session != null && session.isAuthenticated();
     boolean admin = session != null && session.isAdmin();
+
     if (route.level() == AuthLevel.USER && !authenticated) {
       return Response.error(action.name(), "Chưa đăng nhập", request.getRequestId());
     }
+
     if (route.level() == AuthLevel.ADMIN && (!authenticated || !admin)) {
       return Response.error(action.name(), "Yêu cầu quyền quản trị viên", request.getRequestId());
     }
+
+    if (route.level() != AuthLevel.PUBLIC && session != null && session.getUserId() != null) {
+      User currentUser = UserManager.getInstance().findById(session.getUserId()).orElse(null);
+      if (currentUser != null && currentUser.getStatus() == UserStatus.BANNED) {
+        session.logout();
+        return Response.error(action.name(), "Tài khoản đã bị khóa", request.getRequestId());
+      }
+    }
+
     try {
       return route.handler().handle(request, session);
     } catch (AuctionException e) {
@@ -187,6 +212,7 @@ public class RequestRouter {
       return Response.error(action.name(), msg, request.getRequestId());
     }
   }
+
   private Response handleWatch(Request request, ClientHandler client,
       AuctionEventManager eventManager, boolean subscribe) {
         
@@ -211,5 +237,17 @@ public class RequestRouter {
     String message = subscribe ? "Đã theo dõi phiên đấu giá" : "Đã hủy theo dõi phiên đấu giá";
     return Response.success(actionName, message, Map.of("auctionId", auctionId),
         request.getRequestId());
+  }
+
+  private String extractBannedUserId(Request request, Response response) {
+    if (request.getData() != null && request.getData().get("userId") != null) {
+      return request.getData().get("userId").toString();
+    }
+
+    if (response.getData() instanceof Map<?, ?> map) {
+      Object id = map.get("userId") != null ? map.get("userId") : map.get("id");
+      return id != null ? id.toString() : null;
+    }
+  return null;
   }
 }

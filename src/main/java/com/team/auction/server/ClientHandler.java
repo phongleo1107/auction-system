@@ -51,6 +51,11 @@ public class ClientHandler implements Runnable {
         PrintWriter writer = new PrintWriter(
             new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
       this.out = writer;
+
+      if (eventManager != null) {
+        eventManager.registerClient(this);
+      }
+
       String line;
       while ((line = in.readLine()) != null) {
         if (line.isBlank()) {
@@ -88,10 +93,11 @@ public class ClientHandler implements Runnable {
   public void close() {
     if (eventManager != null) {
       eventManager.unsubscribeAll(this);
+      eventManager.unregisterClient(this);
     }
     session.logout();
     try {
-      if (!socket.isClosed()) {
+      if (!socket.isClosed() && socket != null) {
         socket.close();
       }
     } catch (IOException ignored) {
