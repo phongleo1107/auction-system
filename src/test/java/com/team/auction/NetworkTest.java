@@ -419,7 +419,50 @@ class NetworkTest {
     } finally {
       server.stop();
       serverThread.join(2000);
-      
+
+    }
+  }
+
+    @Test
+  void testServerRejectsWhenMaxClientsReachedAndRecoversAfterDisconnect() throws Exception {
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager(), 2),
+        "test-max-clients-server");
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient client1 = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient client2 = new TestTcpClient("127.0.0.1", port)) {
+
+      // Đảm bảo cả 2 client đã chiếm đủ 2 slot trong ThreadPoolExecutor
+      client1.send(new Request("PING", Map.of(), "c1-ping"));
+      assertTrue(client1.readResponse().isSuccess());
+      client2.send(new Request("PING", Map.of(), "c2-ping"));
+      assertTrue(client2.readResponse().isSuccess());
+
+      // Client thứ 3 kết nối khi đã hết chỗ -> nhận ngay JSON ERROR SERVER_BUSY
+      try (TestTcpClient client3 = new TestTcpClient("127.0.0.1", port)) {
+        Response rejected = client3.readResponse();
+        assertEquals(ResponseStatus.ERROR, rejected.getStatus());
+        assertEquals("SERVER_BUSY", rejected.getAction());
+      }
+
+      // Đóng client1 để giải phóng 1 slot -> client mới kết nối và PING thành công
+      client1.close();
+      Thread.sleep(100);
+
+      try (TestTcpClient client4 = new TestTcpClient("127.0.0.1", port)) {
+        client4.send(new Request("PING", Map.of(), "c4-ping"));
+        Response pong = client4.readResponse();
+        assertTrue(pong.isSuccess());
+        assertEquals("PONG", pong.getMessage());
+      }
+    } finally {
+      server.stop();
+      serverThread.join(2000);
     }
   }
 }
