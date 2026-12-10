@@ -1,5 +1,9 @@
 package com.team.auction;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -465,4 +469,68 @@ class NetworkTest {
       serverThread.join(2000);
     }
   }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void testBidPlacedPushUsesBidAmountAndPreservesOrderAcrossClients() throws Exception {
+    AuctionEventManager eventManager = new AuctionEventManager();
+    CapturingClientHandler c1 = new CapturingClientHandler();
+    CapturingClientHandler c2 = new CapturingClientHandler();
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction("item-order", "seller-1",
+        new BigDecimal("1000"), new BigDecimal("100"), now, now.plusMinutes(10));
+
+    eventManager.subscribe(auction.getId(), c1);
+    eventManager.subscribe(auction.getId(), c2);
+
+    // 1. Kiểm tra currentPrice trong PUSH luôn khớp bid.getAmount() thay vì giá lệch ngoài khóa
+    BidTransaction singleBid = new BidTransaction(
+        auction.getId(), "bidder-1", new BigDecimal("1500"));
+    eventManager.onBidPlaced(auction, singleBid);
+
+    assertEquals(1, c1.sent.size());
+    Map<String, Object> firstData = (Map<String, Object>) c1.sent.get(0).getData();
+    assertEquals(0, new BigDecimal("1500").compareTo((BigDecimal) firstData.get("amount")));
+    assertEquals(0, new BigDecimal("1500").compareTo((BigDecimal) firstData.get("currentPrice")));
+
+    c1.sent.clear();
+    c2.sent.clear();
+
+    // 2. Bắn 20 sự kiện đồng thời từ 4 luồng -> c1 và c2 phải nhận đúng cùng 1 thứ tự bidId
+    int totalEvents = 20;
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    CountDownLatch startGate = new CountDownLatch(1);
+    CountDownLatch doneGate = new CountDownLatch(totalEvents);
+
+    for (int i = 1; i <= totalEvents; i++) {
+      final BigDecimal price = BigDecimal.valueOf(2000L + i * 100L);
+      pool.submit(() -> {
+        try {
+          startGate.await();
+          BidTransaction bid = new BidTransaction(auction.getId(), "bidder-1", price);
+          eventManager.onBidPlaced(auction, bid);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        } finally {
+          doneGate.countDown();
+        }
+      });
+    }
+
+    startGate.countDown();
+    assertTrue(doneGate.await(5, TimeUnit.SECONDS));
+    pool.shutdownNow();
+
+    assertEquals(totalEvents, c1.sent.size());
+    assertEquals(totalEvents, c2.sent.size());
+
+    List<Object> c1BidIds = c1.sent.stream()
+        .map(r -> ((Map<String, Object>) r.getData()).get("bidId"))
+        .toList();
+    List<Object> c2BidIds = c2.sent.stream()
+        .map(r -> ((Map<String, Object>) r.getData()).get("bidId"))
+        .toList();
+    assertEquals(c1BidIds, c2BidIds);
+  }  
 }
