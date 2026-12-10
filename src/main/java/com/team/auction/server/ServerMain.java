@@ -1,27 +1,27 @@
 package com.team.auction.server;
 
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
-import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import com.team.auction.protocol.Response;
-import com.team.auction.util.JsonHelper;
+
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.config.AppConfig;
+import com.team.auction.protocol.Response;
 import com.team.auction.server.observer.AuctionEventManager;
 import com.team.auction.service.AuctionManager;
 import com.team.auction.util.AppLogger;
+import com.team.auction.util.JsonHelper;
 
 /**
  * Mục tiêu: Điểm khởi chạy chính của Server TCP JSON.
@@ -57,6 +57,9 @@ public class ServerMain {
    * Lý do: Cung cấp điểm khởi động chuẩn cho môi trường chạy thực tế.
    * Triển khai: Ủy quyền cho start(port, new RequestRouter(), new AuctionEventManager()).
    */
+  public void start(int port) {
+    start(port, new RequestRouter(), new AuctionEventManager());
+  }
 
   public void start(int port, RequestRouter customRouter, AuctionEventManager customEventManager) {
     start(port, customRouter, customEventManager, AppConfig.SERVER_MAX_THREADS);
