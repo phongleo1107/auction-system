@@ -389,5 +389,37 @@ class NetworkTest {
       serverThread.join(2000);
       userManager.reset();
     }
-  }  
+  }
+  
+  @Test
+  void testOversizedNdjsonLineRejectedSafely() throws Exception {
+    ServerMain server = new ServerMain();
+
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager()), "test-limit-server");
+
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient badClient = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient goodClient = new TestTcpClient("127.0.0.1", port)) {
+
+      badClient.sendRaw("a".repeat(ClientHandler.MAX_LINE_LENGTH + 10));
+      Response err = badClient.readResponse();
+      assertEquals(ResponseStatus.ERROR, err.getStatus());
+
+      // Server vẫn hoạt động bình thường cho client khác
+      goodClient.send(new Request("PING", Map.of(), "ok-1"));
+      Response pong = goodClient.readResponse();
+      assertTrue(pong.isSuccess());
+      assertEquals("PONG", pong.getMessage());
+      
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+      
+    }
+  }
 }

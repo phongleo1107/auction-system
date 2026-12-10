@@ -20,6 +20,8 @@ import com.team.auction.util.JsonHelper;
  */
 public class ClientHandler implements Runnable {
 
+  public static final int MAX_LINE_LENGTH = 65_536;
+
   private final Socket socket;
   private final RequestRouter router;
   private final AuctionEventManager eventManager;
@@ -44,12 +46,12 @@ public class ClientHandler implements Runnable {
   }
 
   /** Lắng nghe từng dòng JSON Request từ Client, định tuyến và gửi lại Response. */
+
   @Override
   public void run() {
-    try (BufferedReader in = new BufferedReader(
-        new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-        PrintWriter writer = new PrintWriter(
-            new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
+    try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+
+    PrintWriter writer = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
       this.out = writer;
 
       if (eventManager != null) {
@@ -57,30 +59,56 @@ public class ClientHandler implements Runnable {
       }
 
       String line;
-      while ((line = in.readLine()) != null) {
-        if (line.isBlank()) {
-          send(Response.error("UNKNOWN", "Request không hợp lệ", null));
-          continue;
+      
+      try {
+        while ((line = readLineLimited(in, MAX_LINE_LENGTH)) != null) {
+          if (line.isBlank()) {
+            send(Response.error("UNKNOWN", "Request không hợp lệ", null));
+            continue;
+          }
+
+          try {
+            Request req = JsonHelper.fromJson(line, Request.class);
+            Response res = router.route(req, this, eventManager);
+            send(res);
+
+          } catch (Exception e) {
+            send(Response.error("UNKNOWN", "Lỗi parse: " + e.getMessage(), null));
+
+          }
         }
-        try {
-          Request req = JsonHelper.fromJson(line, Request.class);
-          Response res = router.route(req, this, eventManager);
-          send(res);
-        } catch (Exception e) {
-          send(Response.error("UNKNOWN", "Lỗi parse: " + e.getMessage(), null));
-        }
+
+      } catch (LineTooLongException e) {
+        send(Response.error("UNKNOWN", e.getMessage(), null));
+
       }
+      
     } catch (IOException ignored) {
       // Client ngắt kết nối
+
     } finally {
       close();
+
     }
   }
 
-  /** Gửi đối tượng Response dạng JSON về Client một cách an toàn luồng. */
+  /**
+   * Mục tiêu: Gửi đối tượng Response dạng JSON về Client một cách an toàn luồng.
+   * Lý do: Đồng bộ ghi Socket và phát hiện kết nối hỏng qua checkError() để loại subscriber chết.
+   * Triển khai: Ghi JSON 1 dòng qua PrintWriter volatile; nếu checkError() trả true thì gọi close().
+   */
+
   public synchronized void send(Response response) {
-    if (out != null && response != null) {
-      out.println(JsonHelper.toJson(response));
+    PrintWriter writer = this.out;
+
+    if (writer == null || response == null) {
+      return;
+    }
+
+    writer.println(JsonHelper.toJson(response));
+
+    if (writer.checkError()) {
+      close();
     }
   }
 
@@ -91,17 +119,49 @@ public class ClientHandler implements Runnable {
    */
 
   public void close() {
+    this.out = null; // Ngăn gửi thêm Response sau khi đóng
+
     if (eventManager != null) {
       eventManager.unsubscribeAll(this);
       eventManager.unregisterClient(this);
     }
     session.logout();
     try {
-      if (!socket.isClosed() && socket != null) {
+      if (socket != null && !socket.isClosed()) {
         socket.close();
       }
     } catch (IOException ignored) {
       // Bỏ qua lỗi khi đóng socket
+    }
+  }
+
+  private static String readLineLimited(BufferedReader in, int maxLength) throws IOException {
+    int ch = in.read();
+
+    if (ch == -1) {
+      return null;
+    }
+
+    StringBuilder sb = new StringBuilder();
+
+    while (ch != -1 && ch != '\n') {
+      if (ch != '\r') {
+        if (sb.length() >= maxLength) {
+          throw new LineTooLongException(maxLength);
+        }
+        
+        sb.append((char) ch);
+      }
+
+      ch = in.read();
+    }
+
+    return sb.toString();
+  }
+
+  private static final class LineTooLongException extends IOException {
+    LineTooLongException(int maxLength) {
+      super("Request vượt quá giới hạn " + maxLength + " ký tự");
     }
   }
 }
