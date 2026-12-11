@@ -105,6 +105,19 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 }
 ```
 
+### `FORCE_LOGOUT`
+```json
+{
+  "action": "FORCE_LOGOUT",
+  "status": "PUSH",
+  "message": "Tài khoản đã bị khóa",
+  "data": {
+    "userId": "uuid",
+    "reason": "Tài khoản đã bị khóa"
+  }
+}
+```
+
 ---
 
 ## 5. Chi tiết Payload theo Action (`controller/`)
@@ -113,7 +126,7 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 | --- | --- | --- | --- |
 | `PING` | `RequestRouter` | *(trống)* | `null` (`message: "PONG"`) |
 | `LOGIN` | `UserController` | `username`, `password` | Safe User (`id`, `userId`, `username`, `fullName`, `email`, `role`, `status`, `balance`, `revenue`) |
-| `REGISTER` | `UserController` | `username`, `password`, `email`, `fullName?`, `role?`, `balance?` | Safe User |
+| `REGISTER` | `UserController` | `username`, `password`, `email`, `fullName?`, `balance?` (`role` bị bỏ qua) | Safe User |
 | `LOGOUT` | `UserController` | *(trống)* | `null` (xóa `Session`) |
 | `GET_PROFILE` | `UserController` | *(trống, dùng `Session`)* | Safe User |
 | `UPDATE_PASSWORD` | `UserController` | `oldPassword`, `newPassword` | `null` |
@@ -135,3 +148,20 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 | `ADMIN_CLOSE_AUCTION` | `AdminController` | `auctionId` | Auction DTO |
 
 > Lưu ý: Hiện tại 4 lớp `controller/` đã hoàn thiện và có unit test (`ServerControllerTest`); việc đăng ký route tương ứng trong `RequestRouter` thuộc phạm vi Server routing.
+
+### Quy tắc bảo mật và giới hạn tiền
+
+- `REGISTER` luôn tạo tài khoản với `Role.NORMAL`; trường `role` do Client gửi bị bỏ qua. Số dư khởi tạo tùy chọn không âm và tối đa `100000` (đơn vị tiền của ứng dụng); trường lớn hơn bị từ chối.
+- Mỗi yêu cầu `TOP_UP` phải lớn hơn `0` và tối đa `100000`. Tài khoản `BANNED` không thể nạp tiền. Giới hạn áp dụng cho từng lần nạp.
+- Tài khoản `BANNED` không thể tạo sản phẩm, tạo phiên, đóng phiên của mình hoặc nạp tiền; mọi Auto-Bid của tài khoản bị tắt khi Admin khóa tài khoản.
+
+### Thuộc tính theo danh mục sản phẩm (`CREATE_ITEM`)
+
+`attributes` là object tùy chọn. Nếu thiếu `attributes.brand` hoặc `attributes.model`, Controller lấy giá trị tương ứng ở root payload để tương thích Client cũ; giá trị trong `attributes` luôn được ưu tiên.
+
+| `category` | Các khóa được hỗ trợ trong `attributes` |
+| --- | --- |
+| `ELECTRONICS` | `brand` (chuỗi), `model` (chuỗi), `warrantyMonths` (số nguyên không âm) |
+| `ART` | `artist` (chuỗi), `yearCreated` (số nguyên không âm; fallback `year`), `medium` (chuỗi) |
+| `VEHICLE` | `make` (chuỗi; fallback `brand`), `model` (chuỗi), `year` (số nguyên không âm), `mileageKm` (số nguyên không âm) |
+| `OTHER` | Không có thuộc tính đặc thù; các khóa bị bỏ qua |

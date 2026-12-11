@@ -26,6 +26,8 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -43,6 +45,7 @@ public final class BidManager {
   private static BidManager instance;
   private BidTransactionDao bidDao = new InMemoryBidTransactionDao();
   private AutoBidDao autoBidDao = new InMemoryAutoBidDao();
+  private final ConcurrentMap<String, Object> auctionBidLocks = new ConcurrentHashMap<>();
 
   /** Khởi tạo riêng tư phục vụ mô hình Singleton. */
   private BidManager() {}
@@ -139,6 +142,11 @@ public final class BidManager {
     autoBidDao.deactivate(auctionId, bidderId);
   }
 
+  /** Mục tiêu: Hủy mọi Auto-Bid của người dùng. Lý do: Thực thi việc khóa tài khoản xuyên suốt các phiên. Triển khai: Giao bidderId cho AutoBidDao để tắt toàn bộ cấu hình. */
+  public void cancelAllAutoBids(String bidderId) {
+    autoBidDao.deactivateAllByBidder(bidderId);
+  }
+
   /** Lấy danh sách lịch sử đặt giá của một phiên đấu giá. */
   public List<BidTransaction> getBidHistory(String auctionId) {
     if (auctionId == null || auctionId.isBlank()) {
@@ -177,7 +185,19 @@ public final class BidManager {
       throw new InvalidBidException("Người bán không thể tự đặt giá cho phiên của mình");
     }
 
-    if (!bidder.tryReserve(amount)) {
+    Object bidLock = auctionBidLocks.computeIfAbsent(auctionId, ignored -> new Object());
+    synchronized (bidLock) {
+    BigDecimal reserveAmount = amount;
+    auction.getLock().lock();
+    try {
+      if (bidderId.equals(auction.getCurrentWinnerId())) {
+        reserveAmount = amount.subtract(auction.getCurrentPrice()).max(BigDecimal.ZERO);
+      }
+    } finally {
+      auction.getLock().unlock();
+    }
+
+    if (reserveAmount.signum() > 0 && !bidder.tryReserve(reserveAmount)) {
       throw new InsufficientBalanceException("Số dư tài khoản không đủ để đặt giá");
     }
 
@@ -205,6 +225,11 @@ public final class BidManager {
       transaction = auction.placeBid(bidderId, amount);
       bidAccepted = true;
 
+      if (previousTotalBids > 0) {
+        markPreviousBidsOutbid(auctionId);
+      }
+      bidDao.save(transaction);
+
       LocalDateTime endTime = auction.getEndTime();
       if (endTime != null) {
         long remainingSeconds = Duration.between(now, endTime).getSeconds();
@@ -215,17 +240,13 @@ public final class BidManager {
       }
     } finally {
       auction.getLock().unlock();
-      if (!bidAccepted) {
-        bidder.release(amount);
+      if (!bidAccepted && reserveAmount.signum() > 0) {
+        bidder.release(reserveAmount);
       }
     }
 
-    if (previousTotalBids > 0) {
-      markPreviousBidsOutbid(auctionId);
-    }
-    bidDao.save(transaction);
-
-    if (previousTotalBids > 0 && previousWinnerId != null && previousPrice != null) {
+    if (previousTotalBids > 0 && previousWinnerId != null && previousPrice != null
+        && !previousWinnerId.equals(bidderId)) {
       final BigDecimal refundAmount = previousPrice;
       UserManager.getInstance().findById(previousWinnerId)
           .ifPresent(prevWinner -> prevWinner.release(refundAmount));
@@ -236,6 +257,7 @@ public final class BidManager {
       notifyAuctionExtended(auction, extendedEndTime);
     }
     return transaction;
+    }
   }
 
   /** Kích hoạt vòng lặp Auto-Bid nâng giá tự động cho tới khi không còn đối thủ hợp lệ. */

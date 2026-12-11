@@ -3,8 +3,10 @@ package com.team.auction.service;
 import com.team.auction.config.AppConfig;
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.Item;
+import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.AuctionStatus;
 import com.team.auction.model.enums.ItemCategory;
+import com.team.auction.model.enums.UserStatus;
 import com.team.auction.model.exception.AuctionException;
 import com.team.auction.model.exception.AuctionExisted;
 import com.team.auction.model.exception.AuthenticationException;
@@ -37,6 +39,8 @@ public final class AuctionManager {
   private static AuctionManager instance;
   private AuctionDao auctionDao = new InMemoryAuctionDao(); 
   private final List<AuctionObserver> observers = new CopyOnWriteArrayList<>(); // List an toàn đa luồng
+  private final java.util.concurrent.ConcurrentMap<String, Object> itemAuctionLocks =
+      new java.util.concurrent.ConcurrentHashMap<>();
   private ScheduledExecutorService lifecycleScheduler;
 
   /** Khởi tạo riêng tư phục vụ mô hình Singleton. */
@@ -67,7 +71,7 @@ public final class AuctionManager {
     return observers;
   }
 
-  /** Tạo mới một phiên đấu giá cho sản phẩm và lưu vào AuctionDao. */
+  /** Mục tiêu: Tạo một phiên cho sản phẩm của người bán đang hoạt động. Lý do: Chặn tài khoản bị khóa và tránh hai phiên active trùng itemId. Triển khai: Khóa theo itemId quanh kiểm tra PENDING/RUNNING và lưu DAO. */
   public Auction createAuction(String itemId, String sellerId, BigDecimal minBidStep,
       LocalDateTime startTime, LocalDateTime endTime) {
     if (itemId == null || itemId.isBlank()) {
@@ -88,26 +92,34 @@ public final class AuctionManager {
     if (!sellerId.equals(item.getSellerId())) {
       throw new AuthenticationException("Bạn không phải chủ sở hữu của sản phẩm này");
     }
-
-    boolean alreadyActive = auctionDao.findAll().stream()
-        .anyMatch(existing -> itemId.equals(existing.getItemId())
-            && (existing.getStatus() == AuctionStatus.PENDING
-                || existing.getStatus() == AuctionStatus.RUNNING));
-    if (alreadyActive) {
-      throw new AuctionExisted("Sản phẩm đã có phiên đấu giá đang hoạt động: " + itemId);
+    User seller = UserManager.getInstance().findById(sellerId)
+        .orElseThrow(() -> new AuthenticationException("Không tìm thấy người bán"));
+    if (seller.getStatus() == UserStatus.BANNED) {
+      throw new AuthenticationException("Tài khoản đã bị khóa");
     }
 
-    Auction auction = new Auction(
-        itemId, sellerId, item.getStartingPrice(), minBidStep, startTime, endTime);
-    LocalDateTime now = LocalDateTime.now();
-    if (!now.isBefore(endTime)) {
-      auction.setStatus(AuctionStatus.CANCELED);
-    } else if (!now.isBefore(startTime)) {
-      auction.setStatus(AuctionStatus.RUNNING);
-    }
+    Object itemLock = itemAuctionLocks.computeIfAbsent(itemId, ignored -> new Object());
+    synchronized (itemLock) {
+      boolean alreadyActive = auctionDao.findAll().stream()
+          .anyMatch(existing -> itemId.equals(existing.getItemId())
+              && (existing.getStatus() == AuctionStatus.PENDING
+                  || existing.getStatus() == AuctionStatus.RUNNING));
+      if (alreadyActive) {
+        throw new AuctionExisted("Sản phẩm đã có phiên đấu giá đang hoạt động: " + itemId);
+      }
 
-    auctionDao.save(auction);
-    return auction;
+      Auction auction = new Auction(
+          itemId, sellerId, item.getStartingPrice(), minBidStep, startTime, endTime);
+      LocalDateTime now = LocalDateTime.now();
+      if (!now.isBefore(endTime)) {
+        auction.setStatus(AuctionStatus.CANCELED);
+      } else if (!now.isBefore(startTime)) {
+        auction.setStatus(AuctionStatus.RUNNING);
+      }
+
+      auctionDao.save(auction);
+      return auction;
+    }
   }
 
   /** Lọc và tìm kiếm danh sách phiên đấu giá theo trạng thái, danh mục và từ khóa. */

@@ -13,6 +13,7 @@ import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.factory.ItemFactory;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,5 +114,43 @@ class ItemFactoryTest {
     assertThrows(IllegalArgumentException.class, () -> ItemFactory.createItem(
         ItemCategory.VEHICLE, "A", "B", "s1", BigDecimal.TEN, ItemCondition.NEW,
         Map.of("mileageKm", "abc")));
+  }
+
+  /** Kiểm tra hợp đồng khóa attributes công khai theo từng danh mục và tính bất biến cho Controller/Client. */
+  @Test
+  @DisplayName("ItemFactory công khai đầy đủ hợp đồng khóa attributes bất biến cho Controller/Client")
+  void testSupportedAttributeKeysContract() {
+    Map<ItemCategory, List<String>> contract = ItemFactory.getSupportedAttributeKeys();
+    assertEquals(4, contract.size());
+    assertEquals(
+        List.of(ItemFactory.ATTR_BRAND, ItemFactory.ATTR_MODEL, ItemFactory.ATTR_WARRANTY_MONTHS),
+        ItemFactory.getSupportedAttributeKeys(ItemCategory.ELECTRONICS));
+    assertEquals(
+        List.of(ItemFactory.ATTR_ARTIST, ItemFactory.ATTR_YEAR_CREATED, ItemFactory.ATTR_MEDIUM),
+        ItemFactory.getSupportedAttributeKeys(ItemCategory.ART));
+    assertEquals(
+        List.of(
+            ItemFactory.ATTR_MAKE,
+            ItemFactory.ATTR_MODEL,
+            ItemFactory.ATTR_YEAR,
+            ItemFactory.ATTR_MILEAGE_KM),
+        ItemFactory.getSupportedAttributeKeys(ItemCategory.VEHICLE));
+    assertEquals(List.of(), ItemFactory.getSupportedAttributeKeys(ItemCategory.OTHER));
+
+    assertThrows(IllegalArgumentException.class, () -> ItemFactory.getSupportedAttributeKeys(null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> contract.put(ItemCategory.OTHER, List.of("x")));
+    assertThrows(UnsupportedOperationException.class,
+        () -> ItemFactory.getSupportedAttributeKeys(ItemCategory.ELECTRONICS).add("x"));
+
+    Art artWithAlias = assertInstanceOf(Art.class, ItemFactory.createItem(
+        ItemCategory.ART, "Tranh sơn mài", "Mô tả", "s1", new BigDecimal("500000"),
+        ItemCondition.USED, Map.of(ItemFactory.ATTR_ARTIST, "Nguyễn Gia Trí", ItemFactory.ATTR_YEAR, 1960)));
+    assertEquals(1960, artWithAlias.getYearCreated());
+
+    Vehicle vehicleWithAlias = assertInstanceOf(Vehicle.class, ItemFactory.createItem(
+        ItemCategory.VEHICLE, "Honda SH", "Mô tả", "s1", new BigDecimal("80000000"),
+        ItemCondition.LIKE_NEW, Map.of(ItemFactory.ATTR_BRAND, "Honda", ItemFactory.ATTR_MODEL, "160i")));
+    assertEquals("Honda", vehicleWithAlias.getMake());
   }
 }

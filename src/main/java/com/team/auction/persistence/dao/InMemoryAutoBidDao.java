@@ -62,4 +62,19 @@ public class InMemoryAutoBidDao implements AutoBidDao {
       }
     }
   }
+
+  /** Mục tiêu: Tắt toàn bộ Auto-Bid của một người dùng. Lý do: Ngăn tài khoản bị khóa tiếp tục đặt giá tự động. Triển khai: Duyệt các danh sách an toàn luồng và vô hiệu hóa cấu hình khớp bidderId. */
+  @Override
+  public void deactivateAllByBidder(String bidderId) {
+    if (bidderId == null || bidderId.isBlank()) {
+      return;
+    }
+    for (List<AutoBid> list : byAuction.values()) {
+      for (AutoBid autoBid : list) {
+        if (bidderId.equals(autoBid.getBidderId())) {
+          autoBid.setActive(false);
+        }
+      }
+    }
+  }
 }

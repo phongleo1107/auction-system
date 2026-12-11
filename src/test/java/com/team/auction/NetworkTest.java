@@ -1,5 +1,9 @@
 package com.team.auction;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -8,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.exception.AuctionException;
 import com.team.auction.protocol.ActionType;
@@ -20,6 +25,7 @@ import com.team.auction.server.ServerMain;
 import com.team.auction.server.Session;
 import com.team.auction.server.command.AuthLevel;
 import com.team.auction.server.observer.AuctionEventManager;
+import com.team.auction.service.UserManager;
 import com.team.auction.util.JsonHelper;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -327,4 +333,204 @@ class NetworkTest {
       socket.close();
     }
   }
+
+  @Test
+  void testBannedUserClearsSessionAndReceivesForceLogout() throws Exception {
+    UserManager userManager = UserManager.getInstance();
+    userManager.reset();
+    User victim = userManager.register("victim", "123456", "victim@example.com", "Victim", Role.NORMAL);
+    User admin = userManager.register("admintest", "123456", "admin@example.com", "Admin", Role.ADMIN);
+
+    AuctionEventManager eventManager = new AuctionEventManager();
+    RequestRouter router = new RequestRouter();
+
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(() -> server.start(0, router, eventManager), "test-ban-server");
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient victimClient = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient adminClient = new TestTcpClient("127.0.0.1", port)) {
+
+      // 1. Victim đăng nhập và theo dõi một phiên
+      victimClient.send(new Request("LOGIN",
+          Map.of("username", "victim", "password", "123456"), "v-login"));
+      assertTrue(victimClient.readResponse().isSuccess());
+
+      victimClient.send(new Request("WATCH_AUCTION", Map.of("auctionId", "auc-ban-1"), "v-watch"));
+      assertTrue(victimClient.readResponse().isSuccess());
+
+      // 2. Admin đăng nhập và khóa victim
+      adminClient.send(new Request("LOGIN",
+          Map.of("username", "admintest", "password", "123456"), "a-login"));
+      assertTrue(adminClient.readResponse().isSuccess());
+
+      adminClient.send(new Request("BAN_USER", Map.of("userId", victim.getId()), "a-ban"));
+      assertTrue(adminClient.readResponse().isSuccess());
+
+      // 3. Victim nhận PUSH FORCE_LOGOUT và không còn nhận push của phiên cũ
+      Response forceLogout = victimClient.readResponse();
+      assertEquals(ResponseStatus.PUSH, forceLogout.getStatus());
+      assertEquals("FORCE_LOGOUT", forceLogout.getAction());
+
+      // 4. Victim gửi request USER sau khi bị khóa -> bị từ chối vì Session đã bị xóa
+      victimClient.send(new Request("GET_PROFILE", Map.of(), "v-profile"));
+      Response afterBan = victimClient.readResponse();
+      assertFalse(afterBan.isSuccess());
+      assertEquals(ResponseStatus.ERROR, afterBan.getStatus());
+
+      // 5. Trường hợp Session vẫn còn userId nhưng User trong UserManager đã bị BANNED
+      Session staleSession = new Session();
+      staleSession.login(victim.getId(), victim.getUsername(), Role.NORMAL);
+      Response staleRes = router.route(new Request("GET_PROFILE", Map.of(), "v-stale"), staleSession);
+      assertFalse(staleRes.isSuccess());
+      assertEquals("Tài khoản đã bị khóa", staleRes.getMessage());
+      assertFalse(staleSession.isAuthenticated());
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+      userManager.reset();
+    }
+  }
+  
+  @Test
+  void testOversizedNdjsonLineRejectedSafely() throws Exception {
+    ServerMain server = new ServerMain();
+
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager()), "test-limit-server");
+
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient badClient = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient goodClient = new TestTcpClient("127.0.0.1", port)) {
+
+      badClient.sendRaw("a".repeat(ClientHandler.MAX_LINE_LENGTH + 10));
+      Response err = badClient.readResponse();
+      assertEquals(ResponseStatus.ERROR, err.getStatus());
+
+      // Server vẫn hoạt động bình thường cho client khác
+      goodClient.send(new Request("PING", Map.of(), "ok-1"));
+      Response pong = goodClient.readResponse();
+      assertTrue(pong.isSuccess());
+      assertEquals("PONG", pong.getMessage());
+      
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+
+    }
+  }
+
+    @Test
+  void testServerRejectsWhenMaxClientsReachedAndRecoversAfterDisconnect() throws Exception {
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager(), 2),
+        "test-max-clients-server");
+    serverThread.setDaemon(true);
+    serverThread.start();
+    waitUntilRunning(server);
+    int port = server.getBoundPort();
+
+    try (TestTcpClient client1 = new TestTcpClient("127.0.0.1", port);
+         TestTcpClient client2 = new TestTcpClient("127.0.0.1", port)) {
+
+      // Đảm bảo cả 2 client đã chiếm đủ 2 slot trong ThreadPoolExecutor
+      client1.send(new Request("PING", Map.of(), "c1-ping"));
+      assertTrue(client1.readResponse().isSuccess());
+      client2.send(new Request("PING", Map.of(), "c2-ping"));
+      assertTrue(client2.readResponse().isSuccess());
+
+      // Client thứ 3 kết nối khi đã hết chỗ -> nhận ngay JSON ERROR SERVER_BUSY
+      try (TestTcpClient client3 = new TestTcpClient("127.0.0.1", port)) {
+        Response rejected = client3.readResponse();
+        assertEquals(ResponseStatus.ERROR, rejected.getStatus());
+        assertEquals("SERVER_BUSY", rejected.getAction());
+      }
+
+      // Đóng client1 để giải phóng 1 slot -> client mới kết nối và PING thành công
+      client1.close();
+      Thread.sleep(100);
+
+      try (TestTcpClient client4 = new TestTcpClient("127.0.0.1", port)) {
+        client4.send(new Request("PING", Map.of(), "c4-ping"));
+        Response pong = client4.readResponse();
+        assertTrue(pong.isSuccess());
+        assertEquals("PONG", pong.getMessage());
+      }
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+    }
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void testBidPlacedPushUsesBidAmountAndPreservesOrderAcrossClients() throws Exception {
+    AuctionEventManager eventManager = new AuctionEventManager();
+    CapturingClientHandler c1 = new CapturingClientHandler();
+    CapturingClientHandler c2 = new CapturingClientHandler();
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction("item-order", "seller-1",
+        new BigDecimal("1000"), new BigDecimal("100"), now, now.plusMinutes(10));
+
+    eventManager.subscribe(auction.getId(), c1);
+    eventManager.subscribe(auction.getId(), c2);
+
+    // 1. Kiểm tra currentPrice trong PUSH luôn khớp bid.getAmount() thay vì giá lệch ngoài khóa
+    BidTransaction singleBid = new BidTransaction(
+        auction.getId(), "bidder-1", new BigDecimal("1500"));
+    eventManager.onBidPlaced(auction, singleBid);
+
+    assertEquals(1, c1.sent.size());
+    Map<String, Object> firstData = (Map<String, Object>) c1.sent.get(0).getData();
+    assertEquals(0, new BigDecimal("1500").compareTo((BigDecimal) firstData.get("amount")));
+    assertEquals(0, new BigDecimal("1500").compareTo((BigDecimal) firstData.get("currentPrice")));
+
+    c1.sent.clear();
+    c2.sent.clear();
+
+    // 2. Bắn 20 sự kiện đồng thời từ 4 luồng -> c1 và c2 phải nhận đúng cùng 1 thứ tự bidId
+    int totalEvents = 20;
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    CountDownLatch startGate = new CountDownLatch(1);
+    CountDownLatch doneGate = new CountDownLatch(totalEvents);
+
+    for (int i = 1; i <= totalEvents; i++) {
+      final BigDecimal price = BigDecimal.valueOf(2000L + i * 100L);
+      pool.submit(() -> {
+        try {
+          startGate.await();
+          BidTransaction bid = new BidTransaction(auction.getId(), "bidder-1", price);
+          eventManager.onBidPlaced(auction, bid);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        } finally {
+          doneGate.countDown();
+        }
+      });
+    }
+
+    startGate.countDown();
+    assertTrue(doneGate.await(5, TimeUnit.SECONDS));
+    pool.shutdownNow();
+
+    assertEquals(totalEvents, c1.sent.size());
+    assertEquals(totalEvents, c2.sent.size());
+
+    List<Object> c1BidIds = c1.sent.stream()
+        .map(r -> ((Map<String, Object>) r.getData()).get("bidId"))
+        .toList();
+    List<Object> c2BidIds = c2.sent.stream()
+        .map(r -> ((Map<String, Object>) r.getData()).get("bidId"))
+        .toList();
+    assertEquals(c1BidIds, c2BidIds);
+  }  
 }

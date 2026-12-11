@@ -18,4 +18,7 @@ public interface AutoBidDao {
 
   /** Hủy kích hoạt đặt giá tự động của người dùng trong phiên. */
   void deactivate(String auctionId, String bidderId);
+
+  /** Mục tiêu: Tắt toàn bộ Auto-Bid của một người dùng. Lý do: Ngăn tài khoản bị khóa tiếp tục đặt giá tự động. Triển khai: Vô hiệu hóa mọi cấu hình active theo bidderId. */
+  void deactivateAllByBidder(String bidderId);
 }
