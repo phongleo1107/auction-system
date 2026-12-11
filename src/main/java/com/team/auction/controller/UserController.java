@@ -63,9 +63,6 @@ public class UserController {
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) < 0) {
         throw new IllegalArgumentException("Số dư ban đầu không được âm");
       }
-      if (initialBalance != null && initialBalance.compareTo(new BigDecimal("100000")) > 0) {
-        throw new IllegalArgumentException("Số dư ban đầu không được vượt quá 100000");
-      }
       User user = userManager.register(username, password, email, fullName, Role.NORMAL);
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) > 0) {
         userManager.topUp(user.getId(), initialBalance);
@@ -118,7 +115,7 @@ public class UserController {
     }
   }
 
-  /** Mục tiêu: Nạp tiền qua API cho tài khoản đang hoạt động. Lý do: Chặn nạp tiền tài khoản bị khóa và giới hạn giao dịch công khai. Triển khai: Giới hạn mỗi lần nạp tối đa 100.000 rồi gọi UserManager. */
+  /** Mục tiêu: Nạp tiền qua API cho tài khoản đang hoạt động. Lý do: Chặn nạp tiền tài khoản bị khóa. Triển khai: Đọc amount từ Request rồi gọi UserManager. */
   public Response topUp(Request request, Session session) {
     String action = ActionType.TOP_UP.name();
     String requestId = ControllerHelper.requestId(request);
@@ -126,9 +123,6 @@ public class UserController {
       String userId = ControllerHelper.requireAuthenticatedUserId(session);
       Map<String, Object> data = ControllerHelper.dataOf(request);
       BigDecimal amount = ControllerHelper.getRequiredBigDecimal(data, "amount", "amount");
-      if (amount.compareTo(new BigDecimal("100000")) > 0) {
-        throw new IllegalArgumentException("Mỗi lần nạp không được vượt quá 100000");
-      }
       userManager.topUp(userId, amount);
       User updated = userManager.findById(userId)
           .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + userId));
