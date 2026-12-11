@@ -20,6 +20,7 @@ import java.util.Set;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -98,6 +99,10 @@ public class AuctionListController {
     }
     if (searchField != null) {
       searchField.textProperty().addListener((obs, oldVal, newVal) -> applyFiltersAndRender());
+    }
+    if (detailImageView != null && detailPane != null) {
+      detailImageView.fitWidthProperty().bind(
+          Bindings.min(460.0, Bindings.max(200.0, detailPane.widthProperty().subtract(64.0))));
     }
     renderTopBarUser();
     applyFiltersAndRender();

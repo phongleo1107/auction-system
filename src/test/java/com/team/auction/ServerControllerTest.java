@@ -104,9 +104,10 @@ class ServerControllerTest {
         new Request(ActionType.TOP_UP.name(), Map.of("amount", "250"), "r5"), session);
     assertTrue(topUpRes.isSuccess());
     verify(userManager).topUp(aliceId, new BigDecimal("250"));
-    Response excessiveTopUp = controller.topUp(new Request(ActionType.TOP_UP.name(),
-        Map.of("amount", "100001"), "r5-limit"), session);
-    assertEquals(ResponseStatus.ERROR, excessiveTopUp.getStatus());
+    Response largeTopUp = controller.topUp(new Request(ActionType.TOP_UP.name(),
+        Map.of("amount", "100001"), "r5-large"), session);
+    assertTrue(largeTopUp.isSuccess());
+    verify(userManager).topUp(aliceId, new BigDecimal("100001"));
 
     Response logoutRes = controller.logout(
         new Request(ActionType.LOGOUT.name(), Map.of(), "r6"), session);

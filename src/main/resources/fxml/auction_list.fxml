@@ -15,7 +15,7 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane prefHeight="760.0" prefWidth="1200.0" styleClass="content-area"
+<BorderPane prefHeight="760.0" prefWidth="1200.0" style="-fx-background-color: #f4f6f9;"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.team.auction.client.controller.AuctionListController">
     <top>
@@ -24,51 +24,50 @@
                 <!-- Thanh trên cùng: Tìm kiếm, Số dư, Tài khoản, Tạo phiên, Quản trị, Đăng xuất -->
                 <HBox alignment="CENTER_LEFT" spacing="12.0">
                     <padding>
-                        <Insets top="14.0" right="24.0" bottom="10.0" left="24.0" />
+                        <Insets top="12.0" right="16.0" bottom="8.0" left="16.0" />
                     </padding>
                     <children>
                         <TextField fx:id="searchField" promptText="🔍 Tìm theo tên / ID..."
-                                   prefHeight="38.0" styleClass="search-field"
+                                   minWidth="160.0" prefWidth="280.0" prefHeight="36.0" styleClass="search-field"
                                    onAction="#handleSearch" HBox.hgrow="ALWAYS" />
-                        <Label fx:id="balanceSummaryLabel" text="Số dư: 0 VNĐ"
+                        <Label fx:id="balanceSummaryLabel" text="Số dư: 0 VNĐ" minWidth="-Infinity"
                                style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #334155;" />
-                        <Separator orientation="VERTICAL" prefHeight="22.0" />
-                        <Hyperlink text="Tài khoản" onAction="#openProfile"
+                        <Separator orientation="VERTICAL" prefHeight="20.0" />
+                        <Hyperlink text="Tài khoản" onAction="#openProfile" minWidth="-Infinity"
                                    style="-fx-font-size: 13px; -fx-font-weight: bold;" styleClass="btn-link" />
                         <Button text="+ Tạo phiên" onAction="#openCreateAuction"
-                                minWidth="-Infinity" styleClass="btn-outline" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="btn-outline" />
                         <Button fx:id="adminButton" text="Quản trị" onAction="#openAdminPanel"
-                                minWidth="-Infinity" styleClass="btn-outline"
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="btn-outline"
                                 visible="false" managed="false" />
-                        <Button text="Tìm kiếm" onAction="#handleSearch"
-                                minWidth="-Infinity" prefHeight="36.0" styleClass="btn-primary" />
                         <Button text="Đăng xuất" onAction="#handleLogout"
-                                minWidth="-Infinity" styleClass="btn-outline" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="btn-outline" />
                     </children>
                 </HBox>
 
                 <!-- Thanh bộ lọc trạng thái & danh mục -->
-                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <HBox alignment="CENTER_LEFT" spacing="8.0">
                     <padding>
-                        <Insets top="4.0" right="24.0" bottom="14.0" left="24.0" />
+                        <Insets top="4.0" right="16.0" bottom="12.0" left="16.0" />
                     </padding>
                     <children>
                         <Button fx:id="btnStatusAll" text="Tất cả" onAction="#filterStatusAll"
-                                styleClass="filter-pill-active" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="filter-pill-active" />
                         <Button fx:id="btnStatusRunning" text="Đang diễn ra" onAction="#filterStatusRunning"
-                                styleClass="filter-pill" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="filter-pill" />
                         <Button fx:id="btnStatusPending" text="Sắp diễn ra" onAction="#filterStatusPending"
-                                styleClass="filter-pill" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="filter-pill" />
                         <Button fx:id="btnStatusFinished" text="Đã kết thúc" onAction="#filterStatusFinished"
-                                styleClass="filter-pill" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="filter-pill" />
 
-                        <ComboBox fx:id="categoryComboBox" prefWidth="200.0" onAction="#handleCategoryChange" />
+                        <ComboBox fx:id="categoryComboBox" minWidth="195.0" prefWidth="210.0"
+                                  prefHeight="34.0" maxHeight="34.0" onAction="#handleCategoryChange" />
 
                         <Region HBox.hgrow="ALWAYS" />
 
-                        <Label fx:id="countSummaryLabel" text="Hiển thị 0 / 0 phiên" styleClass="text-muted" />
+                        <Label fx:id="countSummaryLabel" text="Hiển thị 0 / 0 phiên" minWidth="0.0" styleClass="text-muted" />
                         <Button fx:id="refreshButton" text="↻ Làm mới" onAction="#handleRefresh"
-                                styleClass="btn-outline" />
+                                minWidth="-Infinity" prefHeight="34.0" styleClass="btn-outline" />
                     </children>
                 </HBox>
             </children>
@@ -76,9 +75,9 @@
     </top>
 
     <center>
-        <VBox spacing="10.0" styleClass="content-area">
+        <VBox spacing="10.0" style="-fx-background-color: #f4f6f9;">
             <padding>
-                <Insets top="18.0" right="24.0" bottom="20.0" left="24.0" />
+                <Insets top="16.0" right="16.0" bottom="16.0" left="16.0" />
             </padding>
             <children>
                 <Label fx:id="statusMessageLabel" text="" styleClass="text-muted" managed="false" visible="false" />
@@ -88,7 +87,7 @@
                       style="-fx-background-color: #ffffff; -fx-background-radius: 12; -fx-border-color: #e2e8f0; -fx-border-radius: 12;">
                     <children>
                         <!-- Cột trái: Danh sách phiên đấu giá -->
-                        <ScrollPane fitToWidth="true" prefWidth="520.0" minWidth="420.0"
+                        <ScrollPane fitToWidth="true" prefWidth="440.0" minWidth="340.0" maxWidth="520.0"
                                     style="-fx-background-color: transparent; -fx-background: #ffffff; -fx-border-color: transparent #e2e8f0 transparent transparent; -fx-border-width: 0 1 0 0;">
                             <content>
                                 <VBox fx:id="auctionListContainer" spacing="0.0" style="-fx-background-color: #ffffff;" />
@@ -96,19 +95,22 @@
                         </ScrollPane>
 
                         <!-- Cột phải: Chi tiết phiên đang chọn -->
-                        <VBox fx:id="detailPane" spacing="14.0" HBox.hgrow="ALWAYS"
-                              style="-fx-background-color: #ffffff; -fx-background-radius: 0 12 12 0;">
-                            <padding>
-                                <Insets top="24.0" right="28.0" bottom="24.0" left="28.0" />
-                            </padding>
-                            <children>
-                                <StackPane prefHeight="250.0" maxHeight="260.0"
-                                           style="-fx-background-color: #f1f5f9; -fx-background-radius: 10; -fx-border-color: #e2e8f0; -fx-border-radius: 10;">
+                        <ScrollPane fitToWidth="true" HBox.hgrow="ALWAYS"
+                                    style="-fx-background-color: transparent; -fx-background: #ffffff; -fx-border-width: 0;">
+                            <content>
+                                <VBox fx:id="detailPane" spacing="14.0" minWidth="300.0"
+                                      style="-fx-background-color: #ffffff; -fx-background-radius: 0 12 12 0;">
+                                    <padding>
+                                        <Insets top="20.0" right="24.0" bottom="20.0" left="24.0" />
+                                    </padding>
                                     <children>
-                                        <ImageView fx:id="detailImageView" fitWidth="460.0" fitHeight="236.0"
-                                                   preserveRatio="true" pickOnBounds="true" smooth="true" />
-                                    </children>
-                                </StackPane>
+                                        <StackPane minWidth="0.0" prefHeight="250.0" maxHeight="260.0"
+                                                   style="-fx-background-color: #f1f5f9; -fx-background-radius: 10; -fx-border-color: #e2e8f0; -fx-border-radius: 10;">
+                                            <children>
+                                                <ImageView fx:id="detailImageView" fitWidth="280.0" fitHeight="236.0"
+                                                           preserveRatio="true" pickOnBounds="true" smooth="true" />
+                                            </children>
+                                        </StackPane>
 
                                 <VBox spacing="4.0">
                                     <children>
@@ -152,8 +154,10 @@
                                                    styleClass="btn-link" />
                                     </children>
                                 </HBox>
-                            </children>
-                        </VBox>
+                                    </children>
+                                </VBox>
+                            </content>
+                        </ScrollPane>
                     </children>
                 </HBox>
             </children>
