@@ -116,10 +116,10 @@ Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây d�
 
 ### Cần sửa
 
-- [ ] **[P0 - Nghiêm trọng] [Bug] User bị khóa vẫn giữ `Session`:** trong `RequestRouter.route(Request, Session)`, với route `USER`/`ADMIN` tra lại `UserManager.findById(session.getUserId())`; nếu `UserStatus.BANNED` thì `session.logout()` và trả `Response.error(..., "Tài khoản đã bị khóa")`. Khi `BAN_USER` thành công, tìm các `ClientHandler` có `Session.userId` trùng, đẩy push `FORCE_LOGOUT` (thêm vào `ActionType`, ghi vào `docs/api-design.md`), xóa `Session` và hủy subscribe `AuctionEventManager`. Bổ sung kịch bản vào `NetworkTest`.
-- [ ] **[P1 - Cao] [Realtime] Push `BID_PLACED` dùng giá lúc gửi:** `AuctionEventManager.onBidPlaced` đọc `auction.getCurrentPrice()` ngoài khóa nên có thể lệch `amount` của bid. Dùng snapshot từ Phong/Toàn và đảm bảo Client nhận push đúng thứ tự.
-- [ ] **[P1 - Cao] [Đồng thời] `ClientHandler.out` không `volatile`:** `send()` từ luồng observer có thể thấy `out == null` và bỏ push. `PrintWriter` nuốt lỗi gửi nên Client chết không bị loại khỏi subscriber; kiểm tra `checkError()`/đóng kết nối và gọi `unsubscribeAll`. Giới hạn độ dài dòng NDJSON đọc vào.
-- [ ] **[P2 - Trung bình] [Server] Giới hạn 32 Client:** `Executors.newFixedThreadPool(SERVER_MAX_THREADS)` mỗi kết nối chiếm 1 luồng nên Client thứ 33 trở đi xếp hàng vô hạn, nhánh từ chối không bao giờ chạy. Chuyển sang giải pháp không chặn luồng theo kết nối (hoặc trả `ERROR` rõ ràng khi hết chỗ) và test mở nhiều kết nối.
+- [x] **[P0 - Nghiêm trọng] [Bug] User bị khóa vẫn giữ `Session`:** trong `RequestRouter.route(Request, Session)`, với route `USER`/`ADMIN` tra lại `UserManager.findById(session.getUserId())`; nếu `UserStatus.BANNED` thì `session.logout()` và trả `Response.error(..., "Tài khoản đã bị khóa")`. Khi `BAN_USER` thành công, tìm các `ClientHandler` có `Session.userId` trùng, đẩy push `FORCE_LOGOUT` (thêm vào `ActionType`, ghi vào `docs/api-design.md`), xóa `Session` và hủy subscribe `AuctionEventManager`. Bổ sung kịch bản vào `NetworkTest`.
+- [x] **[P1 - Cao] [Realtime] Push `BID_PLACED` dùng giá lúc gửi:** `AuctionEventManager.onBidPlaced` đọc `auction.getCurrentPrice()` ngoài khóa nên có thể lệch `amount` của bid. Dùng snapshot từ Phong/Toàn và đảm bảo Client nhận push đúng thứ tự.
+- [x] **[P1 - Cao] [Đồng thời] `ClientHandler.out` không `volatile`:** `send()` từ luồng observer có thể thấy `out == null` và bỏ push. `PrintWriter` nuốt lỗi gửi nên Client chết không bị loại khỏi subscriber; kiểm tra `checkError()`/đóng kết nối và gọi `unsubscribeAll`. Giới hạn độ dài dòng NDJSON đọc vào.
+- [x] **[P2 - Trung bình] [Server] Giới hạn 32 Client:** `Executors.newFixedThreadPool(SERVER_MAX_THREADS)` mỗi kết nối chiếm 1 luồng nên Client thứ 33 trở đi xếp hàng vô hạn, nhánh từ chối không bao giờ chạy. Chuyển sang giải pháp không chặn luồng theo kết nối (hoặc trả `ERROR` rõ ràng khi hết chỗ) và test mở nhiều kết nối.
 
 ### Trọng tâm vấn đáp
 

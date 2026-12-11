@@ -1,5 +1,6 @@
 package com.team.auction.server.observer;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -26,6 +27,8 @@ public class AuctionEventManager implements AuctionObserver {
 
   private static final Logger log = AppLogger.get(AuctionEventManager.class); 
   private final MapSubscriptions subscriptions = new MapSubscriptions();
+  private final Set<ClientHandler> activeClients = ConcurrentHashMap.newKeySet();
+  private final ConcurrentHashMap<String, Object> broadcastLocks = new ConcurrentHashMap<>();
 
   /**
    * Mục tiêu: Đăng ký một ClientHandler nhận thông báo realtime của phiên đấu giá.
@@ -57,6 +60,57 @@ public class AuctionEventManager implements AuctionObserver {
     subscriptions.unsubscribeAll(client);
   }
 
+
+    /**
+   * Mục tiêu: Ghi nhận một ClientHandler đang hoạt động trên Server.
+   * Lý do: Hỗ trợ tìm và đẩy thông báo FORCE_LOGOUT khi tài khoản bị Admin khóa.
+   * Triển khai: Thêm ClientHandler vào tập activeClients an toàn luồng.
+   */
+  public void registerClient(ClientHandler client) {
+    if (client != null) {
+      activeClients.add(client);
+    }
+  }
+
+
+  /**
+   * Mục tiêu: Gỡ bỏ ClientHandler khỏi danh sách kết nối đang hoạt động.
+   * Lý do: Tránh giữ tham chiếu tới kết nối đã đóng.
+   * Triển khai: Xóa ClientHandler khỏi tập activeClients.
+   */
+  public void unregisterClient(ClientHandler client) {
+    if (client != null) {
+      activeClients.remove(client);
+    }
+  }
+
+
+  /**
+   * Mục tiêu: Đẩy thông báo FORCE_LOGOUT, xóa Session và hủy theo dõi phiên cho user bị khóa.
+   * Lý do: Đảm bảo user đang đăng nhập bị ngắt quyền ngay lập tức khi Admin thực hiện BAN_USER.
+   * Triển khai: Duyệt activeClients khớp userId, gửi Response.push("FORCE_LOGOUT", ...), gọi logout() và unsubscribeAll().
+   */
+  public void forceLogoutUser(String userId, String reason) {
+    if (userId == null || userId.isBlank()) {
+      return;
+    }
+    String message = (reason != null && !reason.isBlank()) ? reason : "Tài khoản đã bị khóa";
+    Response push = Response.push("FORCE_LOGOUT", message,
+        Map.of("userId", userId, "reason", message));
+    for (ClientHandler client : activeClients) {
+      if (userId.equals(client.getSession().getUserId())) {
+        try {
+          client.send(push);
+        } catch (Exception e) {
+          log.warning(() -> "Lỗi gửi FORCE_LOGOUT tới client: " + e.getMessage());
+        } finally {
+          client.getSession().logout();
+          unsubscribeAll(client);
+        }
+      }
+    }
+  }
+
   /**
    * Mục tiêu: Broadcast sự kiện BID_PLACED tới các Client đang theo dõi phiên.
    * Lý do: Cập nhật giá hiện tại, người dẫn đầu, lịch sử bid và biểu đồ realtime.
@@ -69,13 +123,14 @@ public class AuctionEventManager implements AuctionObserver {
       return; // Không có dữ liệu để broadcast
     }
 
+    BigDecimal bidPrice = bid.getAmount() != null ? bid.getAmount() : auction.getCurrentPrice();
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("auctionId", auction.getId());
     data.put("bidId", bid.getId());
     data.put("bidderId", bid.getBidderId());
     data.put("bidderName", resolveUsername(bid.getBidderId()));
-    data.put("amount", bid.getAmount());
-    data.put("currentPrice", auction.getCurrentPrice());
+    data.put("amount", bidPrice);
+    data.put("currentPrice", bidPrice);
     data.put("totalBids", auction.getTotalBids());
     data.put("bidTime", bid.getBidTime());
     broadcast(auction.getId(), Response.push("BID_PLACED", "Có lượt đặt giá mới", data));
@@ -120,11 +175,18 @@ public class AuctionEventManager implements AuctionObserver {
     if (auctionId == null || push == null) {
       return; // Không có dữ liệu để broadcast
     }
-    for (ClientHandler client : subscriptions.getSubscribers(auctionId)) {
-      try {
-        client.send(push);
-      } catch (Exception e) {
-        log.warning(() -> "Lỗi gửi push tới cho client phiên " + auctionId + ": " + e.getMessage());
+
+    Object auctionLock = broadcastLocks.computeIfAbsent(auctionId, k -> new Object());
+
+    synchronized (auctionLock) {
+      for (ClientHandler client : subscriptions.getSubscribers(auctionId)) {
+        try {
+          client.send(push);
+
+        } catch (Exception e) {
+          log.warning(() -> "Lỗi gửi push tới cho client phiên " + auctionId + ": " + e.getMessage());
+
+        }
       }
     }
   }  
@@ -133,6 +195,7 @@ public class AuctionEventManager implements AuctionObserver {
     if (userId == null) {
       return null;
     }
+
     return UserManager.getInstance().findById(userId).map(User::getUsername).orElse(userId);
   }
 
@@ -143,6 +206,7 @@ public class AuctionEventManager implements AuctionObserver {
     void subscribe(String auctionId, ClientHandler client) {
       if (auctionId != null && client != null) {
         map.computeIfAbsent(auctionId, k -> ConcurrentHashMap.newKeySet()).add(client);
+
       }
     }
 
@@ -151,6 +215,7 @@ public class AuctionEventManager implements AuctionObserver {
       Set<ClientHandler> set = map.get(auctionId);
       if (set != null) {
         set.remove(client);
+        
       }
     }
 

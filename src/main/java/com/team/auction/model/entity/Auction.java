@@ -67,10 +67,7 @@ public class Auction extends Entity {
         throw new InvalidBidException("Giá đặt phải lớn hơn 0");
       }
 
-      BigDecimal step = (minBidStep != null && minBidStep.compareTo(BigDecimal.ZERO) > 0)
-          ? minBidStep
-          : BigDecimal.ONE;
-      BigDecimal minAllowed = (totalBids == 0) ? startingPrice : currentPrice.add(step);
+      BigDecimal minAllowed = computeMinNextBid();
       if (amount.compareTo(minAllowed) < 0) {
         throw new InvalidBidException(
             "Giá đặt (" + amount + ") phải đạt tối thiểu " + minAllowed);
@@ -124,8 +121,35 @@ public class Auction extends Entity {
     return Math.max(0, seconds);
   }
 
-  /** Tính mức giá tối thiểu hợp lệ cho lượt đặt giá kế tiếp. */
+  /** Tính mức giá tối thiểu hợp lệ cho lượt đặt giá kế tiếp một cách an toàn luồng. */
   public BigDecimal minNextBid() {
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
+    try {
+      return computeMinNextBid();
+    } finally {
+      auctionLock.unlock();
+    }
+  }
+
+  /** Lấy ảnh chụp nhất quán các trường biến động của phiên đấu giá bên trong khóa Auction.lock. */
+  public Snapshot getSnapshot() {
+    ReentrantLock auctionLock = getLock();
+    auctionLock.lock();
+    try {
+      return new Snapshot(
+          currentPrice,
+          currentWinnerId,
+          totalBids,
+          endTime,
+          computeMinNextBid());
+    } finally {
+      auctionLock.unlock();
+    }
+  }
+
+  /** Tính mức giá tối thiểu hợp lệ cho lượt đặt giá kế tiếp khi đã giữ khóa phiên. */
+  private BigDecimal computeMinNextBid() {
     BigDecimal step = (minBidStep != null && minBidStep.compareTo(BigDecimal.ZERO) > 0)
         ? minBidStep
         : BigDecimal.ONE;
@@ -257,4 +281,16 @@ public class Auction extends Entity {
       auctionLock.unlock();
     }
   }
+
+  /**
+   * Mục tiêu: Đại diện cho ảnh chụp trạng thái nhất quán tại một thời điểm của phiên đấu giá.
+   * Lý do: Tránh đọc lệch giữa giá hiện tại, người dẫn đầu, số lượt đặt, thời điểm kết thúc và giá tối thiểu kế tiếp.
+   * Triển khai: Bản ghi bất biến được khởi tạo trọn vẹn bên trong khóa Auction.lock.
+   */
+  public record Snapshot(
+      BigDecimal currentPrice,
+      String currentWinnerId,
+      int totalBids,
+      LocalDateTime endTime,
+      BigDecimal minNextBid) {}
 }
