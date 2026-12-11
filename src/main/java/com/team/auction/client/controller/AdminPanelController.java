@@ -23,6 +23,7 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 
 /**
  * Mục tiêu: Điều khiển Bảng điều khiển Quản trị viên (admin_panel.fxml).
@@ -140,8 +141,11 @@ public class AdminPanelController {
           Map<String, Object> row = getTableView().getItems().get(getIndex());
           boolean isBanned = "BANNED".equalsIgnoreCase(readString(row, "status"));
           boolean isAdminRow = "ADMIN".equalsIgnoreCase(readString(row, "role"));
+          actionBtn.getStyleClass().removeAll("btn-outline", "btn-danger-outline");
+          actionBtn.getStyleClass().add((!isBanned && !isAdminRow) ? "btn-danger-outline" : "btn-outline");
           actionBtn.setText(isBanned ? "Mở khóa" : "🔒 Khóa");
           actionBtn.setDisable(isAdminRow);
+          actionBtn.setTooltip(isAdminRow ? new Tooltip("Không thể khóa tài khoản quản trị") : null);
           setGraphic(actionBtn);
         }
       });
@@ -311,6 +315,9 @@ public class AdminPanelController {
           Map<String, Object> row = getTableView().getItems().get(getIndex());
           String st = readString(row, "status").toUpperCase(Locale.ROOT);
           boolean canClose = "PENDING".equals(st) || "RUNNING".equals(st);
+          closeBtn.getStyleClass().removeAll("btn-outline", "btn-danger-outline");
+          closeBtn.getStyleClass().add(canClose ? "btn-danger-outline" : "btn-outline");
+          closeBtn.setText("🔒 Đóng phiên");
           closeBtn.setDisable(!canClose);
           setGraphic(closeBtn);
         }

@@ -1,6 +1,8 @@
 package com.team.auction.client.model;
 
+import com.team.auction.client.ClientApp;
 import com.team.auction.client.network.ServerConnection;
+import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Request;
 import com.team.auction.protocol.Response;
 import com.team.auction.protocol.ResponseStatus;
@@ -9,6 +11,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -19,6 +22,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import javafx.application.Platform;
 
 /**
  * Mục tiêu: Singleton lưu state người dùng hiện tại, cache danh sách phiên và điều phối Request/Response phía Client.
@@ -33,6 +37,7 @@ public final class ClientModel {
   private final Map<String, CompletableFuture<Response>> pendingRequests = new ConcurrentHashMap<>();
   private final Map<String, Consumer<Response>> pushHandlers = new ConcurrentHashMap<>();
   private final List<Map<String, Object>> cachedAuctions = new CopyOnWriteArrayList<>();
+  private final Map<String, String> localItemImages = new ConcurrentHashMap<>();
 
   private String userId;
   private String username;
@@ -44,6 +49,7 @@ public final class ClientModel {
   private BigDecimal revenue = BigDecimal.ZERO;
   private String avatarPath;
   private String selectedAuctionId;
+  private volatile String pendingLoginNotice;
 
   /** Ngăn khởi tạo trực tiếp từ bên ngoài để đảm bảo mẫu Singleton. */
   private ClientModel() {}
@@ -185,12 +191,16 @@ public final class ClientModel {
   }
 
   /**
-   * Mục tiêu: Phân loại và điều phối Response nhận được vào callback PUSH, Future hoặc hàng đợi.
-   * Lý do: Tách bạch thông điệp đẩy realtime khỏi phản hồi của yêu cầu trực tiếp.
-   * Triển khai: Nếu status là PUSH thì gọi pushHandlers; ngược lại hoàn thành pendingRequests hoặc đưa vào responseQueues.
+   * Mục tiêu: Phân loại và điều phối Response nhận được vào xử lý FORCE_LOGOUT, callback PUSH, Future hoặc hàng đợi.
+   * Lý do: Tách bạch thông điệp đẩy realtime khỏi phản hồi trực tiếp và tự động đăng xuất khi tài khoản bị khóa.
+   * Triển khai: Nếu action là FORCE_LOGOUT thì xóa phiên và quay về login.fxml; nếu PUSH thì gọi pushHandlers.
    */
-  private void onIncomingResponse(Response res) {
+  public void onIncomingResponse(Response res) {
     if (res == null) {
+      return;
+    }
+    if (ActionType.FORCE_LOGOUT.name().equalsIgnoreCase(res.getAction())) {
+      handleForceLogout(res);
       return;
     }
     if (res.getStatus() == ResponseStatus.PUSH) {
@@ -210,6 +220,53 @@ public final class ClientModel {
     if (res.getAction() != null) {
       responseQueues.computeIfAbsent(res.getAction(), k -> new LinkedBlockingQueue<>()).offer(res);
     }
+  }
+
+  /**
+   * Mục tiêu: Xử lý sự kiện FORCE_LOGOUT từ Server khi tài khoản hiện tại bị Admin khóa.
+   * Lý do: Buộc phiên làm việc kết thúc ngay lập tức, hiển thị thông báo rõ ràng và đưa người dùng về màn hình đăng nhập.
+   * Triển khai: Lưu thông báo vào pendingLoginNotice, gọi clearSession() và chuyển về login.fxml an toàn qua Platform.runLater().
+   */
+  protected void handleForceLogout(Response res) {
+    String rawMsg = res != null ? res.getMessage() : null;
+    String notice = (rawMsg != null && !rawMsg.isBlank()) ? rawMsg.trim() : "Tài khoản đã bị khóa";
+    clearSession();
+    this.pendingLoginNotice = notice;
+    try {
+      if (ClientApp.getPrimaryStage() != null) {
+        Platform.runLater(() -> ClientApp.switchScene("login.fxml"));
+      }
+    } catch (IllegalStateException ignored) {
+      // Cho phép chạy an toàn trong môi trường unit test không khởi tạo JavaFX Toolkit
+    }
+  }
+
+  /** Lấy và xóa thông báo đang chờ hiển thị trên màn hình đăng nhập (ví dụ sau FORCE_LOGOUT). */
+  public String consumePendingLoginNotice() {
+    String msg = this.pendingLoginNotice;
+    this.pendingLoginNotice = null;
+    return msg;
+  }
+
+  /** Lưu ánh xạ cục bộ URI ảnh cho sản phẩm mới tạo để hiển thị ngay trên trang chính và phòng đấu giá. */
+  public void putLocalItemImage(String key, String imageUri) {
+    if (key != null && !key.isBlank() && imageUri != null && !imageUri.isBlank()) {
+      localItemImages.put(key.trim().toLowerCase(Locale.ROOT), imageUri.trim());
+    }
+  }
+
+  /** Tra cứu URI ảnh cục bộ đã lưu theo itemId hoặc tên sản phẩm. */
+  public String findLocalItemImage(String itemId, String itemName) {
+    if (itemId != null && !itemId.isBlank()) {
+      String byId = localItemImages.get(itemId.trim().toLowerCase(Locale.ROOT));
+      if (byId != null) {
+        return byId;
+      }
+    }
+    if (itemName != null && !itemName.isBlank()) {
+      return localItemImages.get(itemName.trim().toLowerCase(Locale.ROOT));
+    }
+    return null;
   }
 
   /**

@@ -20,20 +20,24 @@ import java.util.Map;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.CategoryAxis;
-import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
 /**
  * Mục tiêu: Điều khiển màn hình Phòng đấu giá chi tiết (bidding.fxml).
@@ -50,6 +54,7 @@ public class BiddingController {
   protected static final long AUTO_PAY_WINDOW_SECONDS = 300L;
   protected static final DateTimeFormatter CHART_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
+  @FXML protected Label headerItemNameLabel;
   @FXML protected Label statusBadgeLabel;
   @FXML protected Label countdownLabel;
 
@@ -81,10 +86,19 @@ public class BiddingController {
   @FXML protected Button cancelAutoBidButton;
   @FXML protected Label autoBidMessageLabel;
 
-  @FXML protected LineChart<String, Number> priceChart;
+  @FXML protected AreaChart<String, Number> priceChart;
   @FXML protected CategoryAxis timeAxis;
   @FXML protected NumberAxis priceAxis;
-  @FXML protected ListView<String> bidHistoryListView;
+  @FXML protected Button btnRangeAll;
+  @FXML protected Button btnRange1h;
+  @FXML protected Button btnRangeToday;
+
+  @FXML protected Label historyCountPill;
+  @FXML protected TableView<Map<String, Object>> bidHistoryTable;
+  @FXML protected TableColumn<Map<String, Object>, String> colBidUser;
+  @FXML protected TableColumn<Map<String, Object>, String> colBidAmount;
+  @FXML protected TableColumn<Map<String, Object>, String> colBidTime;
+  @FXML protected TableColumn<Map<String, Object>, String> colBidStatus;
 
   protected String auctionId;
   protected String sellerId;
@@ -93,6 +107,7 @@ public class BiddingController {
   protected BigDecimal startingPrice = BigDecimal.ZERO;
   protected BigDecimal currentPrice = BigDecimal.ZERO;
   protected BigDecimal minIncrement = BigDecimal.ZERO;
+  protected BigDecimal minNextBid = BigDecimal.ZERO;
   protected int bidCount;
   protected String currentWinner;
   protected LocalDateTime endTime;
@@ -100,11 +115,13 @@ public class BiddingController {
   protected XYChart.Series<String, Number> priceSeries;
   protected LocalDateTime autoPayDeadline;
   protected boolean paymentSettled;
+  protected String chartRangeFilter = "ALL";
+  protected final List<Map<String, Object>> bidRecordsAscending = new ArrayList<>();
 
   /**
-   * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền và tải chi tiết phiên từ Server.
+   * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền, cấu hình bảng/biểu đồ và tải dữ liệu từ Server.
    * Lý do: Hiển thị ngay dữ liệu thật của phiên đang được chọn trên ClientModel.
-   * Triển khai: Gắn MoneyInputFormatter cho các ô tiền và gọi loadAuctionDetailAsync().
+   * Triển khai: Gắn MoneyInputFormatter, cấu hình AreaChart + TableView lịch sử, đăng ký PUSH và gọi GET_AUCTION + BID_HISTORY.
    */
   @FXML
   public void initialize() {
@@ -113,6 +130,7 @@ public class BiddingController {
     MoneyInputFormatter.attach(autoBidStepField);
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
     initPriceChart();
+    configureBidHistoryTable();
     registerRealtimePushHandlers();
     startCountdownTimer();
     loadAuctionDetailAsync();
@@ -157,15 +175,21 @@ public class BiddingController {
     BigDecimal bidAmount = readBigDecimal(data, "amount", "currentPrice");
     String bidder = readString(data, "bidderName", "bidderUsername", "bidderId");
     int totalBids = readInt(data, "totalBids", "bidCount");
-    String timeLabel = formatTimeLabel(readString(data, "bidTime", "timestamp"));
+    String rawBidTime = readString(data, "bidTime", "timestamp");
+    String timeLabel = formatTimeLabel(rawBidTime);
 
     if (newPrice.compareTo(BigDecimal.ZERO) > 0) {
       this.currentPrice = newPrice;
+      BigDecimal step = this.minIncrement != null ? this.minIncrement : BigDecimal.ZERO;
+      this.minNextBid = this.currentPrice.add(step.compareTo(BigDecimal.ZERO) > 0 ? step : BigDecimal.ONE);
     }
     if (!bidder.isBlank()) {
       this.currentWinner = bidder;
     }
     this.bidCount = totalBids > 0 ? totalBids : this.bidCount + 1;
+
+    // Xóa thông báo lỗi cũ khi có lượt đặt giá mới
+    setLabelMessage(bidMessageLabel, "", false);
 
     Platform.runLater(() -> {
       if (currentPriceLabel != null) {
@@ -179,8 +203,15 @@ public class BiddingController {
       }
     });
 
-    appendChartPoint(timeLabel, bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice);
-    prependBidHistoryEntry(timeLabel, bidder, bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice);
+    BigDecimal effectiveAmount = bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice;
+    Map<String, Object> record = new HashMap<>();
+    record.put("bidderName", bidder);
+    record.put("amount", effectiveAmount);
+    record.put("bidTime", rawBidTime.isBlank() ? LocalDateTime.now().toString() : rawBidTime);
+    synchronized (bidRecordsAscending) {
+      bidRecordsAscending.add(record);
+    }
+    refreshChartAndHistoryViews();
   }
 
   /**
@@ -254,6 +285,28 @@ public class BiddingController {
     priceSeries.setName("Giá đấu (VNĐ)");
     if (priceAxis != null) {
       priceAxis.setForceZeroInRange(false);
+      priceAxis.setTickLabelFormatter(new StringConverter<>() {
+        @Override
+        public String toString(Number object) {
+          if (object == null) {
+            return "";
+          }
+          double val = object.doubleValue();
+          if (Math.abs(val) >= 1_000_000.0) {
+            double millions = val / 1_000_000.0;
+            if (Math.abs(millions - Math.rint(millions)) < 0.001) {
+              return String.format("%,.0f tr", millions);
+            }
+            return String.format("%,.1f tr", millions);
+          }
+          return String.format("%,.0f", val);
+        }
+
+        @Override
+        public Number fromString(String string) {
+          return 0;
+        }
+      });
     }
     if (timeAxis != null) {
       timeAxis.setAnimated(false);
@@ -265,8 +318,116 @@ public class BiddingController {
     }
   }
 
+  /** Cấu hình bảng Lịch sử đặt giá 4 cột (Người đặt, Số tiền, Thời gian, Trạng thái Dẫn đầu/Bị vượt). */
+  protected void configureBidHistoryTable() {
+    if (colBidUser != null) {
+      colBidUser.setCellValueFactory(c -> new SimpleStringProperty(
+          readString(c.getValue(), "bidderName", "bidderUsername", "username", "bidderId")));
+    }
+    if (colBidAmount != null) {
+      colBidAmount.setCellValueFactory(c -> new SimpleStringProperty(
+          MoneyInputFormatter.formatCommaVnd(readBigDecimal(c.getValue(), "amount", "price"))));
+    }
+    if (colBidTime != null) {
+      colBidTime.setCellValueFactory(c -> new SimpleStringProperty(
+          formatTimeLabel(readString(c.getValue(), "bidTime", "timestamp", "createdAt", "time"))));
+    }
+    if (colBidStatus != null) {
+      colBidStatus.setCellValueFactory(c -> new SimpleStringProperty(""));
+      colBidStatus.setCellFactory(col -> new TableCell<>() {
+        @Override
+        protected void updateItem(String item, boolean empty) {
+          super.updateItem(item, empty);
+          if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+            setGraphic(null);
+            return;
+          }
+          boolean leading = (getIndex() == 0);
+          Label pill = new Label(leading ? "Dẫn đầu" : "Bị vượt");
+          pill.getStyleClass().add(leading ? "badge-leading" : "badge-outbid");
+          setGraphic(pill);
+        }
+      });
+    }
+  }
+
+  /** Chọn hiển thị toàn bộ điểm giá trên biểu đồ. */
+  @FXML
+  public void filterChartAll() {
+    selectChartRange("ALL", btnRangeAll);
+  }
+
+  /** Chọn lọc các điểm giá trong vòng 1 giờ gần nhất trên biểu đồ. */
+  @FXML
+  public void filterChart1h() {
+    selectChartRange("1H", btnRange1h);
+  }
+
+  /** Chọn lọc các điểm giá trong ngày hôm nay trên biểu đồ. */
+  @FXML
+  public void filterChartToday() {
+    selectChartRange("TODAY", btnRangeToday);
+  }
+
+  /** Cập nhật bộ lọc khung thời gian biểu đồ và vẽ lại AreaChart. */
+  private void selectChartRange(String range, Button activeBtn) {
+    this.chartRangeFilter = range;
+    Button[] buttons = {btnRangeAll, btnRange1h, btnRangeToday};
+    for (Button btn : buttons) {
+      if (btn != null) {
+        btn.getStyleClass().removeAll("filter-pill", "filter-pill-active");
+        btn.getStyleClass().add(btn == activeBtn ? "filter-pill-active" : "filter-pill");
+      }
+    }
+    refreshChartAndHistoryViews();
+  }
+
+  /** Đồng bộ vẽ lại AreaChart (theo bộ lọc thời gian) và TableView lịch sử đặt giá (mới nhất ở trên). */
+  protected void refreshChartAndHistoryViews() {
+    List<Map<String, Object>> snapshot;
+    synchronized (bidRecordsAscending) {
+      snapshot = new ArrayList<>(bidRecordsAscending);
+    }
+    rebuildChartFromBids(filterBidsByChartRange(snapshot, chartRangeFilter));
+
+    List<Map<String, Object>> newestFirst = new ArrayList<>(snapshot);
+    Collections.reverse(newestFirst);
+    Platform.runLater(() -> {
+      if (historyCountPill != null) {
+        historyCountPill.setText(newestFirst.size() + " lượt");
+      }
+      if (bidHistoryTable != null) {
+        bidHistoryTable.setItems(FXCollections.observableArrayList(newestFirst));
+      }
+    });
+  }
+
+  /** Lọc danh sách lượt đặt giá theo khung thời gian ALL, 1H hoặc TODAY. */
+  private List<Map<String, Object>> filterBidsByChartRange(
+      List<Map<String, Object>> bids, String range) {
+    if (bids == null || bids.isEmpty() || "ALL".equalsIgnoreCase(range)) {
+      return bids;
+    }
+    LocalDateTime now = LocalDateTime.now();
+    List<Map<String, Object>> filtered = new ArrayList<>();
+    for (Map<String, Object> bid : bids) {
+      String raw = readString(bid, "bidTime", "timestamp", "createdAt", "time");
+      try {
+        LocalDateTime dt = LocalDateTime.parse(raw);
+        if ("1H".equalsIgnoreCase(range) && !dt.isBefore(now.minusHours(1))) {
+          filtered.add(bid);
+        } else if ("TODAY".equalsIgnoreCase(range) && dt.toLocalDate().equals(now.toLocalDate())) {
+          filtered.add(bid);
+        }
+      } catch (Exception ignored) {
+        filtered.add(bid);
+      }
+    }
+    return filtered;
+  }
+
   /**
-   * Mục tiêu: Thêm một điểm (thời gian, giá) mới lên LineChart an toàn trên JavaFX Application Thread.
+   * Mục tiêu: Thêm một điểm (thời gian, giá) mới lên AreaChart an toàn trên JavaFX Application Thread.
    * Lý do: Cập nhật ngay lập tức đường biểu đồ mỗi khi có lượt đặt giá mới từ Server mà không bị chồng điểm cùng giây.
    * Triển khai: Tạo nhãn trục X duy nhất qua buildUniqueChartLabel() và thêm XYChart.Data vào priceSeries trong Platform.runLater().
    */
@@ -284,15 +445,17 @@ public class BiddingController {
       if (priceSeries != null) {
         int nextIndex = priceSeries.getData().size() + 1;
         String uniqueLabel = buildUniqueChartLabel(baseTime, nextIndex);
-        priceSeries.getData().add(new XYChart.Data<>(uniqueLabel, price.doubleValue()));
+        XYChart.Data<String, Number> point = new XYChart.Data<>(uniqueLabel, price.doubleValue());
+        priceSeries.getData().add(point);
+        installPointTooltip(point, price, baseTime, currentWinner);
       }
     });
   }
 
   /**
-   * Mục tiêu: Vẽ lại toàn bộ đường biến động giá trên LineChart từ danh sách lịch sử bid.
+   * Mục tiêu: Vẽ lại toàn bộ đường biến động giá trên AreaChart từ danh sách lịch sử bid.
    * Lý do: Đồng bộ biểu đồ theo đúng thứ tự thời gian tăng dần khi vừa mở phòng đấu giá hoặc nhận lịch sử mới.
-   * Triển khai: Xóa các điểm cũ trên priceSeries rồi nạp lần lượt từng điểm với nhãn trục X duy nhất (#index + HH:mm:ss).
+   * Triển khai: Xóa các điểm cũ trên priceSeries rồi nạp lần lượt từng điểm với nhãn duy nhất và Tooltip chi tiết.
    */
   protected void rebuildChartFromBids(List<Map<String, Object>> bidsAscending) {
     Platform.runLater(() -> {
@@ -312,14 +475,28 @@ public class BiddingController {
       int index = 0;
       for (Map<String, Object> bid : bidsAscending) {
         String timeText = formatTimeLabel(readString(bid, "bidTime", "timestamp", "createdAt", "time"));
+        String bidder = readString(bid, "bidderName", "bidderUsername", "username", "bidderId");
         BigDecimal amount = readBigDecimal(bid, "amount", "price");
         if (amount.compareTo(BigDecimal.ZERO) > 0) {
           index++;
           String uniqueLabel = buildUniqueChartLabel(timeText, index);
-          priceSeries.getData().add(new XYChart.Data<>(uniqueLabel, amount.doubleValue()));
+          XYChart.Data<String, Number> point = new XYChart.Data<>(uniqueLabel, amount.doubleValue());
+          priceSeries.getData().add(point);
+          installPointTooltip(point, amount, timeText, bidder);
         }
       }
     });
+  }
+
+  /** Gắn Tooltip hiển thị giá, mốc giờ và tên người đặt khi di chuột qua từng điểm trên biểu đồ. */
+  private void installPointTooltip(
+      XYChart.Data<String, Number> point, BigDecimal amount, String timeText, String bidder) {
+    if (point == null || point.getNode() == null) {
+      return;
+    }
+    String userText = (bidder != null && !bidder.isBlank()) ? bidder : "ẩn danh";
+    String tip = MoneyInputFormatter.formatCommaVnd(amount) + " · " + timeText + " · " + userText;
+    Tooltip.install(point.getNode(), new Tooltip(tip));
   }
 
   /**
@@ -384,40 +561,29 @@ public class BiddingController {
    * Triển khai: Format từng dòng theo mẫu "HH:mm:ss | username | giá VNĐ", đảo ngược cho ListView và giữ tăng dần cho biểu đồ.
    */
   protected void renderBidHistory(List<Map<String, Object>> bidsAscending) {
-    rebuildChartFromBids(bidsAscending);
-
-    List<String> linesNewestFirst = new ArrayList<>();
-    if (bidsAscending != null) {
-      for (int i = bidsAscending.size() - 1; i >= 0; i--) {
-        Map<String, Object> bid = bidsAscending.get(i);
-        String timeText = formatTimeLabel(readString(bid, "bidTime", "timestamp", "createdAt", "time"));
-        String bidder = readString(bid, "bidderUsername", "username", "bidderName", "bidderId");
-        BigDecimal amount = readBigDecimal(bid, "amount", "price");
-        linesNewestFirst.add(formatBidHistoryEntry(timeText, bidder, amount));
+    synchronized (bidRecordsAscending) {
+      bidRecordsAscending.clear();
+      if (bidsAscending != null) {
+        bidRecordsAscending.addAll(bidsAscending);
       }
     }
-
-    Platform.runLater(() -> {
-      if (bidHistoryListView == null) {
-        return;
-      }
-      ObservableList<String> items = FXCollections.observableArrayList(linesNewestFirst);
-      bidHistoryListView.setItems(items);
-    });
+    refreshChartAndHistoryViews();
   }
 
   /**
-   * Mục tiêu: Chèn ngay một dòng lịch sử đặt giá mới vào đầu ListView khi có sự kiện đặt giá realtime.
-   * Lý do: Cập nhật danh sách tức thì mà không cần gọi lại BID_HISTORY toàn bộ.
-   * Triển khai: Thêm chuỗi đã định dạng vào vị trí 0 của bidHistoryListView trên JavaFX Application Thread.
+   * Mục tiêu: Chèn ngay một dòng lịch sử đặt giá mới vào danh sách khi có sự kiện đặt giá realtime.
+   * Lý do: Cập nhật bảng lịch sử và biểu đồ tức thì mà không cần gọi lại BID_HISTORY toàn bộ.
+   * Triển khai: Thêm bản ghi mới vào bidRecordsAscending và gọi refreshChartAndHistoryViews().
    */
   protected void prependBidHistoryEntry(String timeLabel, String bidder, BigDecimal amount) {
-    String entry = formatBidHistoryEntry(timeLabel, bidder, amount);
-    Platform.runLater(() -> {
-      if (bidHistoryListView != null) {
-        bidHistoryListView.getItems().add(0, entry);
-      }
-    });
+    Map<String, Object> record = new HashMap<>();
+    record.put("bidTime", timeLabel);
+    record.put("bidderName", bidder);
+    record.put("amount", amount);
+    synchronized (bidRecordsAscending) {
+      bidRecordsAscending.add(record);
+    }
+    refreshChartAndHistoryViews();
   }
 
   /**
@@ -496,6 +662,7 @@ public class BiddingController {
     this.startingPrice = readBigDecimal(map, "startingPrice");
     this.currentPrice = readBigDecimal(map, "currentPrice", "startingPrice");
     this.minIncrement = readBigDecimal(map, "minBidStep", "minBidIncrement", "minIncrement", "step");
+    this.minNextBid = readBigDecimal(map, "minNextBid");
     this.bidCount = readInt(map, "bidCount", "totalBids");
     this.currentWinner = readString(map, "winnerName", "currentWinnerUsername", "currentWinnerName", "currentWinnerId");
     String endTimeRaw = readString(map, "endTime");
@@ -514,12 +681,16 @@ public class BiddingController {
    * Triển khai: Bọc toàn bộ thao tác đổi text và nạp ảnh trong Platform.runLater().
    */
   protected void renderAuctionDetails(Map<?, ?> map) {
+    String itemId = readString(map, "itemId");
     String itemName = readString(map, "itemName", "name", "title");
     String category = readString(map, "category", "itemCategory");
     String description = readString(map, "itemDescription", "description");
     String imageUrl = readString(map, "imageUrl", "imagePath");
 
     Platform.runLater(() -> {
+      if (headerItemNameLabel != null && !itemName.isBlank()) {
+        headerItemNameLabel.setText(itemName);
+      }
       if (itemNameLabel != null && !itemName.isBlank()) {
         itemNameLabel.setText(itemName);
       }
@@ -547,7 +718,7 @@ public class BiddingController {
       if (leaderLabel != null) {
         leaderLabel.setText(currentWinner.isBlank() ? "Chưa có" : currentWinner);
       }
-      String resolvedImage = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemName, category);
+      String resolvedImage = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
       if (itemImageView != null && !resolvedImage.isBlank()) {
         try {
           Image img = new Image(resolvedImage, 0, 0, true, true, false);
@@ -745,7 +916,11 @@ public class BiddingController {
     String rawText = bidAmountField != null ? bidAmountField.getText().trim() : "";
     BigDecimal amount = MoneyInputFormatter.parseAmount(rawText);
 
-    String error = validateManualBid(amount, currentPrice, minIncrement, selfBid);
+    BigDecimal effectiveMinStep = minIncrement;
+    if (minNextBid != null && minNextBid.compareTo(currentPrice) > 0) {
+      effectiveMinStep = minNextBid.subtract(currentPrice);
+    }
+    String error = validateManualBid(amount, currentPrice, effectiveMinStep, selfBid);
     if (error != null) {
       setLabelMessage(bidMessageLabel, error, true);
       return;
@@ -883,7 +1058,9 @@ public class BiddingController {
         Map<String, Object> payload = new HashMap<>();
         payload.put("auctionId", auctionId);
         payload.put("maxAmount", maxAmount);
-        payload.put("step", stepAmount != null ? stepAmount : minIncrement);
+        if (stepAmount != null && stepAmount.compareTo(BigDecimal.ZERO) > 0) {
+          payload.put("step", stepAmount);
+        }
 
         Response res = model.sendAndWait(ActionType.SET_AUTO_BID.name(), payload, RESPONSE_TIMEOUT_MS);
         if (res == null) {

@@ -17,7 +17,12 @@
     <children>
         <VBox alignment="CENTER" maxWidth="400.0" spacing="12.0" styleClass="auth-card">
             <children>
-                <Label text="Sign Up" styleClass="auth-title" />
+                <VBox alignment="CENTER" spacing="2.0">
+                    <children>
+                        <Label text="Đăng ký" styleClass="auth-title" />
+                        <Label text="Tạo tài khoản đấu giá mới" styleClass="text-muted" />
+                    </children>
+                </VBox>
 
                 <VBox spacing="5.0" fillWidth="true">
                     <children>
