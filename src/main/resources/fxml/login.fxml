@@ -24,7 +24,12 @@
                         <Image url="@../images/uet_logo.png" />
                     </image>
                 </ImageView>
-                <Label text="Login" styleClass="auth-title" />
+                <VBox alignment="CENTER" spacing="2.0">
+                    <children>
+                        <Label text="Đăng nhập" styleClass="auth-title" />
+                        <Label text="Hệ thống đấu giá trực tuyến" styleClass="text-muted" />
+                    </children>
+                </VBox>
 
                 <VBox spacing="6.0" fillWidth="true">
                     <children>

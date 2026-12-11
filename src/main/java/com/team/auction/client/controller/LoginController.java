@@ -43,7 +43,10 @@ public class LoginController {
   @FXML
   public void initialize() {
     PasswordToggle.bind(passwordField, passwordVisibleField, togglePasswordButton);
-    if (messageLabel != null) {
+    String pendingNotice = ClientModel.getInstance().consumePendingLoginNotice();
+    if (pendingNotice != null && !pendingNotice.isBlank()) {
+      setMessage(pendingNotice, true);
+    } else if (messageLabel != null) {
       messageLabel.setText("");
     }
   }

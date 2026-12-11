@@ -1,5 +1,6 @@
 package com.team.auction.client.util;
 
+import com.team.auction.client.model.ClientModel;
 import java.math.BigDecimal;
 import java.net.URL;
 import java.util.Locale;
@@ -121,8 +122,22 @@ public final class AuctionCardFactory {
    * Triển khai: Trả về imageUrl nếu hợp lệ; ngược lại ánh xạ theo từ khóa tên sản phẩm hoặc mã danh mục sang /images/*.png.
    */
   public static String resolveProductImageUrl(String imageUrl, String itemName, String category) {
+    return resolveProductImageUrl(imageUrl, null, itemName, category);
+  }
+
+  /**
+   * Mục tiêu: Xác định URL ảnh sản phẩm theo thứ tự ưu tiên: imageUrl từ Server -> ảnh cục bộ đã chọn -> ảnh đóng gói sẵn.
+   * Lý do: Đảm bảo sản phẩm mới đăng từ Seller Dashboard hiển thị đúng ảnh vừa chọn ngay cả khi Server không lưu imageUrl.
+   * Triển khai: Kiểm tra imageUrl, tra cứu ClientModel.findLocalItemImage() rồi fallback sang /images/*.png.
+   */
+  public static String resolveProductImageUrl(
+      String imageUrl, String itemId, String itemName, String category) {
     if (imageUrl != null && !imageUrl.isBlank()) {
       return imageUrl.trim();
+    }
+    String localUri = ClientModel.getInstance().findLocalItemImage(itemId, itemName);
+    if (localUri != null && !localUri.isBlank()) {
+      return localUri;
     }
     String resourcePath = resolveBundledImagePath(itemName, category);
     if (resourcePath == null) {

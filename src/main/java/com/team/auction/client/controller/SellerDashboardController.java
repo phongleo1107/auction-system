@@ -344,14 +344,19 @@ public class SellerDashboardController {
         payload.put("description", description);
         payload.put("startingPrice", startPrice);
         payload.put("condition", condition);
+        Map<String, Object> attributes = new HashMap<>();
         if (!brand.isBlank()) {
-          payload.put("brand", brand);
+          attributes.put("brand", brand);
         }
         if (!modelAttr.isBlank()) {
-          payload.put("model", modelAttr);
+          attributes.put("model", modelAttr);
         }
-        if (selectedImageUri != null && !selectedImageUri.isBlank()) {
-          payload.put("imageUrl", selectedImageUri);
+        if (!attributes.isEmpty()) {
+          payload.put("attributes", attributes);
+        }
+        String imageUriSnapshot = selectedImageUri;
+        if (imageUriSnapshot != null && !imageUriSnapshot.isBlank()) {
+          payload.put("imageUrl", imageUriSnapshot);
         }
 
         Response res = model.sendAndWait(ActionType.CREATE_ITEM.name(), payload, RESPONSE_TIMEOUT_MS);
@@ -360,6 +365,17 @@ public class SellerDashboardController {
           return;
         }
         if (res.isSuccess()) {
+          if (imageUriSnapshot != null && !imageUriSnapshot.isBlank()) {
+            model.putLocalItemImage(name, imageUriSnapshot);
+            if (res.getData() instanceof Map<?, ?> createdMap) {
+              Object rawId = createdMap.containsKey("itemId")
+                  ? createdMap.get("itemId")
+                  : createdMap.get("id");
+              if (rawId != null && !rawId.toString().isBlank()) {
+                model.putLocalItemImage(rawId.toString(), imageUriSnapshot);
+              }
+            }
+          }
           setLabelMessage(itemMessageLabel, "✓ Đã thêm sản phẩm", false);
           clearItemForm();
           loadMyItemsAsync();
