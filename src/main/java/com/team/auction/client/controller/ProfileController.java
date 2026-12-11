@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -23,6 +24,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.shape.Circle;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 /**
  * Mục tiêu: Điều khiển màn hình Hồ sơ cá nhân (profile.fxml) theo mô hình MVC phía Client.
@@ -226,23 +228,27 @@ public class ProfileController {
   public void handleChangeAvatar() {
     FileChooser chooser = new FileChooser();
     chooser.setTitle("Chọn ảnh đại diện");
-    chooser.getExtensionFilters().add(
+    chooser.getExtensionFilters().addAll(
         new FileChooser.ExtensionFilter(
-            "Ảnh (*.png, *.jpg, *.jpeg, *.gif)", "*.png", "*.jpg", "*.jpeg", "*.gif"));
+            "Ảnh (*.png, *.jpg, *.jpeg, *.gif, *.bmp)",
+            "*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.gif", "*.GIF", "*.bmp", "*.BMP"),
+        new FileChooser.ExtensionFilter("Tất cả tệp", "*.*"));
 
-    File selected = chooser.showOpenDialog(ClientApp.getPrimaryStage());
+    Window owner = (avatarImageView != null && avatarImageView.getScene() != null)
+        ? avatarImageView.getScene().getWindow()
+        : ClientApp.getPrimaryStage();
+    File selected = chooser.showOpenDialog(owner);
     if (selected != null && selected.exists()) {
       String uri = selected.toURI().toString();
       ClientModel.getInstance().setAvatarPath(uri);
       applyAvatarImage(uri);
-      setLabelMessage(profileMessageLabel, "Đã cập nhật ảnh đại diện.", false);
     }
   }
 
   /**
-   * Mục tiêu: Nạp ảnh đại diện từ URI/đường dẫn lên ImageView và cắt bo tròn.
-   * Lý do: Giữ ảnh đại diện gọn đẹp đồng nhất với thiết kế vòng tròn 96x96px.
-   * Triển khai: Kiểm tra đường dẫn hợp lệ, tạo đối tượng Image và gắn Circle clip bán kính 48px.
+   * Mục tiêu: Nạp ảnh đại diện từ URI/đường dẫn lên ImageView, cắt vuông chính giữa và bo tròn 96x96px.
+   * Lý do: Tránh méo hình hoặc lệch vòng tròn cắt khi người dùng chọn ảnh hình chữ nhật.
+   * Triển khai: Nạp Image đầy đủ độ phân giải, tính Rectangle2D vuông trung tâm, tắt preserveRatio và gắn Circle(48,48,48).
    */
   private void applyAvatarImage(String imageUri) {
     if (imageUri == null || imageUri.isBlank() || avatarImageView == null) {
@@ -250,16 +256,30 @@ public class ProfileController {
     }
     Platform.runLater(() -> {
       try {
-        Image img = new Image(imageUri, 96, 96, false, true);
-        if (!img.isError()) {
+        Image img = new Image(imageUri, 0, 0, true, true, false);
+        if (!img.isError() && img.getWidth() > 0 && img.getHeight() > 0) {
+          double side = Math.min(img.getWidth(), img.getHeight());
+          double offsetX = (img.getWidth() - side) / 2.0;
+          double offsetY = (img.getHeight() - side) / 2.0;
+          avatarImageView.setViewport(new Rectangle2D(offsetX, offsetY, side, side));
+          avatarImageView.setPreserveRatio(false);
+          avatarImageView.setFitWidth(96.0);
+          avatarImageView.setFitHeight(96.0);
+          avatarImageView.setSmooth(true);
           avatarImageView.setImage(img);
-          avatarImageView.setClip(new Circle(48, 48, 48));
+          avatarImageView.setClip(new Circle(48.0, 48.0, 48.0));
           if (avatarInitialLabel != null) {
             avatarInitialLabel.setVisible(false);
           }
+          setLabelMessage(profileMessageLabel, "Đã cập nhật ảnh đại diện.", false);
+        } else {
+          setLabelMessage(
+              profileMessageLabel,
+              "Không thể đọc tệp ảnh (hỗ trợ PNG, JPG, JPEG, GIF, BMP).",
+              true);
         }
-      } catch (IllegalArgumentException ignored) {
-        // Giữ nguyên chữ cái viết tắt mặc định nếu đường dẫn ảnh không hợp lệ
+      } catch (IllegalArgumentException e) {
+        setLabelMessage(profileMessageLabel, "Đường dẫn ảnh không hợp lệ.", true);
       }
     });
   }

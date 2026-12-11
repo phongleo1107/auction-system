@@ -345,3 +345,131 @@
 .tab-pane .tab-header-area .tab-header-background {
     -fx-background-color: transparent;
 }
+
+/* ── Modern Master-Detail, Filter Pills, AreaChart & Status Badges ───────── */
+
+.filter-pill {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #334155;
+    -fx-border-color: #cbd5e1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 6 14;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.filter-pill:hover {
+    -fx-background-color: #f1f5f9;
+}
+
+.filter-pill-active {
+    -fx-background-color: #2563eb;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #2563eb;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 6 14;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.auction-list-row {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #e2e8f0 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 14 16;
+    -fx-cursor: hand;
+}
+
+.auction-list-row:hover {
+    -fx-background-color: #f8fafc;
+}
+
+.auction-list-row-active {
+    -fx-background-color: #eff6ff;
+    -fx-border-color: transparent transparent #e2e8f0 #2563eb;
+    -fx-border-width: 0 0 1 4;
+    -fx-padding: 14 16 14 12;
+    -fx-cursor: hand;
+}
+
+.detail-price-hero {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2563eb;
+}
+
+.badge-leading {
+    -fx-background-color: #dcfce7;
+    -fx-text-fill: #15803d;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 10;
+    -fx-background-radius: 12;
+}
+
+.badge-outbid {
+    -fx-background-color: #f1f5f9;
+    -fx-text-fill: #64748b;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 10;
+    -fx-background-radius: 12;
+}
+
+.badge-count-pill {
+    -fx-background-color: #f1f5f9;
+    -fx-text-fill: #475569;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 8;
+    -fx-background-radius: 10;
+}
+
+.btn-danger-outline {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #dc2626;
+    -fx-border-color: #fca5a5;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 4 10;
+    -fx-cursor: hand;
+}
+
+.btn-danger-outline:hover {
+    -fx-background-color: #fef2f2;
+    -fx-border-color: #dc2626;
+}
+
+/* ── Modern Blue AreaChart Styling ───────────────────────────────────────── */
+
+.price-area-chart .chart-series-area-line {
+    -fx-stroke: #2563eb;
+    -fx-stroke-width: 2.4px;
+}
+
+.price-area-chart .chart-series-area-fill {
+    -fx-fill: linear-gradient(to bottom, rgba(37, 99, 235, 0.24), rgba(37, 99, 235, 0.02));
+}
+
+.price-area-chart .chart-area-symbol {
+    -fx-background-color: #2563eb, #ffffff;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 5px;
+    -fx-padding: 4px;
+}
+
+.price-area-chart .chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.price-area-chart .chart-horizontal-grid-lines {
+    -fx-stroke: #e2e8f0;
+    -fx-stroke-dash-array: 4 4;
+}
+
+.price-area-chart .chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}

@@ -6,8 +6,10 @@ import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,78 +17,101 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 
 /**
- * Mục tiêu: Điều khiển màn hình Danh sách phiên đấu giá (auction_list.fxml).
- * Lý do: Hiển thị lưới thẻ phiên đấu giá từ Server, lọc theo trạng thái/danh mục, tìm kiếm và điều hướng theo vai trò.
- * Triển khai: Quản lý bộ lọc Sidebar, kết xuất thẻ qua AuctionCardFactory và cập nhật UI bằng Platform.runLater.
+ * Mục tiêu: Điều khiển màn hình Trang chủ đấu giá (auction_list.fxml) theo bố cục Master-Detail 2 cột.
+ * Lý do: Hiển thị danh sách phiên đấu giá trực quan, lọc nhanh theo trạng thái/danh mục và xem chi tiết ngay bên phải.
+ * Triển khai: Tải LIST_AUCTIONS bất đồng bộ, lọc trên cache và đồng bộ khung xem trước cùng đồng hồ đếm ngược.
  */
 public class AuctionListController {
 
-  private static final String STATUS_ALL = "ALL";
-  private static final long RESPONSE_TIMEOUT_MS = 5000L;
+  protected static final String STATUS_ALL = "ALL";
+  protected static final long RESPONSE_TIMEOUT_MS = 5000L;
 
-  @FXML private Label avatarInitialLabel;
-  @FXML private Label userSummaryLabel;
-  @FXML private Button adminButton;
+  private static final String CAT_ALL_LABEL = "Loại sản phẩm: Tất cả";
 
-  @FXML private Button btnStatusAll;
-  @FXML private Button btnStatusPending;
-  @FXML private Button btnStatusRunning;
-  @FXML private Button btnStatusFinished;
-  @FXML private Button btnStatusPaid;
-  @FXML private Button btnStatusCanceled;
+  @FXML protected TextField searchField;
+  @FXML protected Label balanceSummaryLabel;
+  @FXML protected Button adminButton;
+  @FXML protected Button refreshButton;
+  @FXML protected Label countSummaryLabel;
+  @FXML protected Label statusMessageLabel;
 
-  @FXML private CheckBox cbElectronics;
-  @FXML private CheckBox cbArt;
-  @FXML private CheckBox cbVehicle;
-  @FXML private CheckBox cbFashion;
-  @FXML private CheckBox cbCollectible;
-  @FXML private CheckBox cbOther;
+  @FXML protected Button btnStatusAll;
+  @FXML protected Button btnStatusRunning;
+  @FXML protected Button btnStatusPending;
+  @FXML protected Button btnStatusFinished;
+  @FXML protected ComboBox<String> categoryComboBox;
 
-  @FXML private TextField searchField;
-  @FXML private Button refreshButton;
-  @FXML private Button createAuctionButton;
-  @FXML private FlowPane auctionCardGrid;
-  @FXML private Label statusLabel;
+  @FXML protected VBox auctionListContainer;
+  @FXML protected VBox detailPane;
+  @FXML protected ImageView detailImageView;
+  @FXML protected Label detailNameLabel;
+  @FXML protected Label detailCategoryLabel;
+  @FXML protected Label detailPriceLabel;
+  @FXML protected Label detailBidCountLabel;
+  @FXML protected Label detailCountdownLabel;
+  @FXML protected Button detailBidButton;
+  @FXML protected Hyperlink detailHistoryLink;
 
   private String selectedStatus = STATUS_ALL;
+  private String selectedAuctionId;
+  private Map<String, Object> selectedAuctionData;
+  private Timeline previewCountdownTimeline;
 
   /**
-   * Mục tiêu: Khởi tạo thông tin thanh đầu trang và hiển thị danh sách phiên khi nạp FXML.
-   * Lý do: Đồng bộ thông tin người dùng hiện tại và kết xuất các phiên có sẵn trong bộ nhớ đệm.
-   * Triển khai: Cập nhật TopBar và gọi applyFiltersAndRender().
+   * Mục tiêu: Khởi tạo bộ lọc, thanh đầu trang, danh sách phiên và đồng hồ xem trước khi nạp FXML.
+   * Lý do: Hiển thị tức thì danh sách phiên có sẵn trong cache rồi đồng bộ dữ liệu mới nhất từ Server.
+   * Triển khai: Nạp mục cho categoryComboBox, gắn listener tìm kiếm, chạy refreshAuctions() và bộ đếm 1 giây.
    */
   @FXML
   public void initialize() {
+    if (categoryComboBox != null) {
+      categoryComboBox.setItems(FXCollections.observableArrayList(
+          CAT_ALL_LABEL,
+          "Loại sản phẩm: Điện tử",
+          "Loại sản phẩm: Nghệ thuật",
+          "Loại sản phẩm: Phương tiện",
+          "Loại sản phẩm: Thời trang",
+          "Loại sản phẩm: Sưu tầm",
+          "Loại sản phẩm: Khác"));
+      categoryComboBox.getSelectionModel().selectFirst();
+    }
     if (searchField != null) {
       searchField.textProperty().addListener((obs, oldVal, newVal) -> applyFiltersAndRender());
     }
     renderTopBarUser();
     applyFiltersAndRender();
+    startPreviewCountdown();
     refreshAuctions();
   }
 
-  /** Cập nhật thông tin tên đăng nhập, vai trò và số dư của người dùng trên TopBar. */
+  /** Cập nhật số dư người dùng và trạng thái hiển thị nút Quản trị theo phân quyền trên TopBar. */
   protected void renderTopBarUser() {
     ClientModel model = ClientModel.getInstance();
     Platform.runLater(() -> {
-      String uname = model.getUsername() != null ? model.getUsername() : "khách";
-      String roleText = ProfileController.formatRoleDisplay(model.getRole());
       String balanceText = MoneyInputFormatter.formatCommaVnd(model.getBalance());
-      if (userSummaryLabel != null) {
-        userSummaryLabel.setText(
-            String.format("Xin chào, %s (%s) | Số dư: %s", uname, roleText, balanceText));
-      }
-      if (avatarInitialLabel != null && !uname.isBlank()) {
-        avatarInitialLabel.setText(uname.substring(0, 1).toUpperCase(Locale.ROOT));
+      if (balanceSummaryLabel != null) {
+        balanceSummaryLabel.setText("Số dư: " + balanceText);
       }
       if (adminButton != null) {
         boolean isAdmin = model.isAdmin();
@@ -102,16 +127,16 @@ public class AuctionListController {
     selectStatus(STATUS_ALL, btnStatusAll);
   }
 
-  /** Lọc hiển thị các phiên đấu giá sắp diễn ra (PENDING). */
-  @FXML
-  public void filterStatusPending() {
-    selectStatus("PENDING", btnStatusPending);
-  }
-
   /** Lọc hiển thị các phiên đấu giá đang diễn ra (RUNNING). */
   @FXML
   public void filterStatusRunning() {
     selectStatus("RUNNING", btnStatusRunning);
+  }
+
+  /** Lọc hiển thị các phiên đấu giá sắp diễn ra (PENDING). */
+  @FXML
+  public void filterStatusPending() {
+    selectStatus("PENDING", btnStatusPending);
   }
 
   /** Lọc hiển thị các phiên đấu giá đã kết thúc (FINISHED). */
@@ -120,211 +145,434 @@ public class AuctionListController {
     selectStatus("FINISHED", btnStatusFinished);
   }
 
-  /** Lọc hiển thị các phiên đấu giá đã thanh toán (PAID). */
+  /** Xử lý khi người dùng thay đổi lựa chọn danh mục trong ComboBox. */
   @FXML
-  public void filterStatusPaid() {
-    selectStatus("PAID", btnStatusPaid);
-  }
-
-  /** Lọc hiển thị các phiên đấu giá đã huỷ (CANCELED). */
-  @FXML
-  public void filterStatusCanceled() {
-    selectStatus("CANCELED", btnStatusCanceled);
-  }
-
-  /** Cập nhật trạng thái bộ lọc hiện tại, tô sáng nút đang chọn và kết xuất lại lưới thẻ. */
-  private void selectStatus(String status, Button activeButton) {
-    this.selectedStatus = status;
-    updateActiveStatusButton(activeButton);
+  public void handleCategoryChange() {
     applyFiltersAndRender();
   }
 
-  /** Đổi styleClass giữa sidebar-btn và sidebar-btn-active cho nhóm nút trạng thái. */
-  private void updateActiveStatusButton(Button activeButton) {
-    List<Button> buttons = Arrays.asList(
-        btnStatusAll,
-        btnStatusPending,
-        btnStatusRunning,
-        btnStatusFinished,
-        btnStatusPaid,
-        btnStatusCanceled);
-    for (Button btn : buttons) {
-      if (btn == null) {
-        continue;
-      }
-      btn.getStyleClass().removeAll("sidebar-btn", "sidebar-btn-active");
-      btn.getStyleClass().add(btn == activeButton ? "sidebar-btn-active" : "sidebar-btn");
-    }
+  /** Xử lý khi người dùng nhấn nút Tìm kiếm hoặc Enter trong ô tìm kiếm. */
+  @FXML
+  public void handleSearch() {
+    applyFiltersAndRender();
   }
 
-  /**
-   * Mục tiêu: Kiểm tra một phiên đấu giá có khớp bộ lọc trạng thái hiện tại hay không.
-   * Lý do: Tách hàm lọc thuần để tái sử dụng và viết unit test không cần JavaFX Toolkit.
-   * Triển khai: So sánh không phân biệt hoa thường và hỗ trợ cả hai cách viết CANCELED/CANCELLED.
-   */
-  public static boolean matchesStatusFilter(Map<String, Object> auction, String selectedStatus) {
-    if (selectedStatus == null || STATUS_ALL.equalsIgnoreCase(selectedStatus)) {
-      return true;
-    }
-    if (auction == null || auction.get("status") == null) {
-      return false;
-    }
-    String actual = auction.get("status").toString().trim().toUpperCase(Locale.ROOT);
-    String target = selectedStatus.trim().toUpperCase(Locale.ROOT);
-    if ("CANCELED".equals(target)) {
-      return "CANCELED".equals(actual) || "CANCELLED".equals(actual);
-    }
-    return target.equals(actual);
+  /** Xử lý sự kiện nhấn nút Làm mới để tải lại danh sách phiên mới nhất từ Server. */
+  @FXML
+  public void handleRefresh() {
+    refreshAuctions();
   }
 
-  /**
-   * Mục tiêu: Gom tập hợp các mã danh mục sản phẩm đang được người dùng tích chọn.
-   * Lý do: Hỗ trợ lọc đa chọn trên 6 checkbox loại sản phẩm ở Sidebar.
-   * Triển khai: Kiểm tra từng CheckBox; nếu không tích ô nào thì trả về tập rỗng (nghĩa là hiện tất cả).
-   */
-  private Set<String> collectSelectedCategories() {
-    Set<String> categories = new HashSet<>();
-    if (cbElectronics != null && cbElectronics.isSelected()) {
-      categories.add("ELECTRONICS");
-    }
-    if (cbArt != null && cbArt.isSelected()) {
-      categories.add("ART");
-    }
-    if (cbVehicle != null && cbVehicle.isSelected()) {
-      categories.add("VEHICLE");
-    }
-    if (cbFashion != null && cbFashion.isSelected()) {
-      categories.add("FASHION");
-    }
-    if (cbCollectible != null && cbCollectible.isSelected()) {
-      categories.add("COLLECTIBLE");
-    }
-    if (cbOther != null && cbOther.isSelected()) {
-      categories.add("OTHER");
-    }
-    return categories;
-  }
-
-  /**
-   * Mục tiêu: Kiểm tra một phiên đấu giá có thuộc tập danh mục đang lọc hay không.
-   * Lý do: Tách hàm lọc thuần để kết hợp cùng bộ lọc trạng thái và dễ viết unit test.
-   * Triển khai: Nếu tập selectedCategories rỗng thì khớp tất cả; ngược lại so khớp mã category/itemCategory.
-   */
-  public static boolean matchesCategoryFilter(
-      Map<String, Object> auction, Set<String> selectedCategories) {
-    if (selectedCategories == null || selectedCategories.isEmpty()) {
-      return true;
-    }
-    if (auction == null) {
-      return false;
-    }
-    Object raw = auction.get("category") != null ? auction.get("category") : auction.get("itemCategory");
-    String actual = raw != null ? raw.toString().trim().toUpperCase(Locale.ROOT) : "OTHER";
-    return selectedCategories.contains(actual);
-  }
-
-  /**
-   * Mục tiêu: Kiểm tra một phiên đấu giá có khớp từ khóa tìm kiếm theo tên sản phẩm hoặc mã phiên hay không.
-   * Lý do: Tách hàm tìm kiếm thuần để lọc tức thì khi người dùng gõ trên thanh tìm kiếm và dễ viết unit test.
-   * Triển khai: Chuyển về chữ thường và kiểm tra contains trên auctionId, id, itemName, name, title.
-   */
-  public static boolean matchesSearchQuery(Map<String, Object> auction, String query) {
-    if (query == null || query.isBlank()) {
-      return true;
-    }
-    if (auction == null) {
-      return false;
-    }
-    String q = query.trim().toLowerCase(Locale.ROOT);
-    for (String key : Arrays.asList("itemName", "name", "title", "auctionId", "id")) {
-      Object val = auction.get(key);
-      if (val != null && val.toString().toLowerCase(Locale.ROOT).contains(q)) {
-        return true;
+  /** Cập nhật trạng thái bộ lọc đang chọn, đổi kiểu nút active và vẽ lại danh sách phiên. */
+  private void selectStatus(String status, Button activeBtn) {
+    this.selectedStatus = status;
+    Button[] statusButtons = {btnStatusAll, btnStatusRunning, btnStatusPending, btnStatusFinished};
+    for (Button btn : statusButtons) {
+      if (btn != null) {
+        btn.getStyleClass().removeAll("filter-pill", "filter-pill-active");
+        btn.getStyleClass().add(btn == activeBtn ? "filter-pill-active" : "filter-pill");
       }
     }
-    return false;
+    applyFiltersAndRender();
+  }
+
+  /** Trả về tập mã danh mục đang được chọn từ ComboBox (rỗng nghĩa là chọn tất cả). */
+  protected Set<String> getSelectedCategories() {
+    Set<String> selected = new HashSet<>();
+    if (categoryComboBox == null || categoryComboBox.getValue() == null) {
+      return selected;
+    }
+    String val = categoryComboBox.getValue();
+    if (val.contains("Điện tử")) {
+      selected.add("ELECTRONICS");
+    } else if (val.contains("Nghệ thuật")) {
+      selected.add("ART");
+    } else if (val.contains("Phương tiện")) {
+      selected.add("VEHICLE");
+    } else if (val.contains("Thời trang")) {
+      selected.add("FASHION");
+    } else if (val.contains("Sưu tầm")) {
+      selected.add("COLLECTIBLE");
+    } else if (val.contains("Khác")) {
+      selected.add("OTHER");
+    }
+    return selected;
   }
 
   /**
-   * Mục tiêu: Áp dụng các bộ lọc hiện tại lên danh sách phiên trong ClientModel và kết xuất Card Grid.
-   * Lý do: Phản hồi ngay lập tức khi người dùng đổi bộ lọc trạng thái, danh mục hoặc từ khóa tìm kiếm.
-   * Triển khai: Lọc cachedAuctions theo trạng thái + danh mục + từ khóa và cập nhật auctionCardGrid trên JavaFX Application Thread.
+   * Mục tiêu: Lọc danh sách phiên trong bộ nhớ đệm và vẽ lại cột danh sách cùng khung chi tiết bên phải.
+   * Lý do: Phản hồi ngay lập tức mọi thao tác tìm kiếm và lọc mà không cần chờ mạng.
+   * Triển khai: Lọc theo trạng thái, danh mục, từ khóa; tự chọn phiên đầu tiên nếu phiên cũ không còn trong kết quả.
    */
   protected void applyFiltersAndRender() {
     List<Map<String, Object>> allAuctions = ClientModel.getInstance().getCachedAuctions();
-    Set<String> selectedCategories = collectSelectedCategories();
-    String query = searchField != null ? searchField.getText() : "";
-    List<Map<String, Object>> filtered = allAuctions.stream()
-        .filter(a -> matchesStatusFilter(a, selectedStatus))
-        .filter(a -> matchesCategoryFilter(a, selectedCategories))
-        .filter(a -> matchesSearchQuery(a, query))
-        .toList();
+    Set<String> categories = getSelectedCategories();
+    String keyword = searchField != null ? searchField.getText().trim() : "";
 
+    List<Map<String, Object>> filtered = new ArrayList<>();
+    for (Map<String, Object> auction : allAuctions) {
+      if (matchesFilters(auction, selectedStatus, categories, keyword)) {
+        filtered.add(auction);
+      }
+    }
+
+    // Duy trì hoặc tự chọn phiên đầu tiên cho khung chi tiết bên phải
+    Map<String, Object> nextSelected = null;
+    for (Map<String, Object> a : filtered) {
+      String id = readString(a, "auctionId", "id");
+      if (selectedAuctionId != null && selectedAuctionId.equals(id)) {
+        nextSelected = a;
+        break;
+      }
+    }
+    if (nextSelected == null && !filtered.isEmpty()) {
+      nextSelected = filtered.get(0);
+    }
+    this.selectedAuctionData = nextSelected;
+    this.selectedAuctionId = nextSelected != null ? readString(nextSelected, "auctionId", "id") : null;
+
+    final int totalCount = allAuctions.size();
     Platform.runLater(() -> {
-      if (auctionCardGrid == null) {
-        return;
+      if (countSummaryLabel != null) {
+        countSummaryLabel.setText("Hiển thị " + filtered.size() + " / " + totalCount + " phiên");
       }
-      auctionCardGrid.getChildren().clear();
-      if (filtered.isEmpty()) {
-        Label emptyLabel = new Label("Không có phiên đấu giá nào phù hợp bộ lọc hiện tại.");
-        emptyLabel.getStyleClass().add("text-muted");
-        auctionCardGrid.getChildren().add(emptyLabel);
-      } else {
-        for (Map<String, Object> auction : filtered) {
-          auctionCardGrid.getChildren().add(AuctionCardFactory.createCard(auction, this::openAuctionDetail));
-        }
-      }
-      if (statusLabel != null) {
-        statusLabel.setText("Hiển thị " + filtered.size() + " / " + allAuctions.size() + " phiên đấu giá.");
-      }
+      renderMasterList(filtered);
+      renderDetailPreview(selectedAuctionData);
     });
   }
 
-  /**
-   * Mục tiêu: Lưu mã phiên được chọn vào ClientModel và chuyển sang Phòng đấu giá chi tiết.
-   * Lý do: Giúp BiddingController biết chính xác phiên nào cần tải dữ liệu và đăng ký nhận push realtime.
-   * Triển khai: Gọi setSelectedAuctionId(auctionId) rồi ClientApp.switchScene("bidding.fxml").
-   */
-  protected void openAuctionDetail(String auctionId) {
-    if (auctionId == null || auctionId.isBlank()) {
+  /** Kết xuất danh sách phiên đấu giá ở cột trái theo thiết kế hàng ngang gọn đẹp. */
+  private void renderMasterList(List<Map<String, Object>> auctions) {
+    if (auctionListContainer == null) {
       return;
     }
-    ClientModel.getInstance().setSelectedAuctionId(auctionId);
-    ClientApp.switchScene("bidding.fxml");
+    auctionListContainer.getChildren().clear();
+
+    if (auctions.isEmpty()) {
+      Label emptyLabel = new Label("Chưa có phiên đấu giá phù hợp.");
+      emptyLabel.getStyleClass().add("text-muted");
+      emptyLabel.setStyle("-fx-padding: 28;");
+      auctionListContainer.getChildren().add(emptyLabel);
+      return;
+    }
+
+    for (Map<String, Object> auction : auctions) {
+      HBox row = buildMasterRow(auction);
+      auctionListContainer.getChildren().add(row);
+    }
   }
 
-  /** Xử lý khi người dùng tích/bỏ tích các checkbox loại sản phẩm. */
-  @FXML
-  public void onCategoryFilterChanged() {
-    applyFiltersAndRender();
+  /** Tạo một dòng phiên đấu giá trong cột trái (thumbnail, tên + loại, giá + trạng thái + lượt bid). */
+  private HBox buildMasterRow(Map<String, Object> auction) {
+    String auctionId = readString(auction, "auctionId", "id");
+    String itemId = readString(auction, "itemId");
+    String itemName = readString(auction, "itemName", "name", "title");
+    if (itemName.isBlank()) {
+      itemName = "Phiên #" + auctionId;
+    }
+    String category = readString(auction, "category", "itemCategory");
+    String status = readString(auction, "status");
+    String imageUrl = readString(auction, "imageUrl", "imagePath");
+    BigDecimal currentPrice = readBigDecimal(auction, "currentPrice", "startingPrice");
+    int bidCount = readInt(auction, "bidCount", "totalBids");
+
+    HBox row = new HBox(12.0);
+    row.setAlignment(Pos.CENTER_LEFT);
+    boolean isSelected = auctionId.equals(selectedAuctionId);
+    row.getStyleClass().add(isSelected ? "auction-list-row-active" : "auction-list-row");
+
+    // Thumbnail 68x52
+    StackPane thumbBox = new StackPane();
+    thumbBox.setPrefSize(68.0, 52.0);
+    thumbBox.setMinSize(68.0, 52.0);
+    thumbBox.setMaxSize(68.0, 52.0);
+    thumbBox.setStyle("-fx-background-color: #f8fafc; -fx-background-radius: 6; "
+        + "-fx-border-color: #e2e8f0; -fx-border-radius: 6;");
+    String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
+    if (resolvedUrl != null && !resolvedUrl.isBlank()) {
+      try {
+        Image img = new Image(resolvedUrl, 0, 0, true, true, false);
+        if (!img.isError()) {
+          ImageView iv = new ImageView(img);
+          iv.setFitWidth(64.0);
+          iv.setFitHeight(48.0);
+          iv.setPreserveRatio(true);
+          iv.setSmooth(true);
+          Rectangle clip = new Rectangle(68.0, 52.0);
+          clip.setArcWidth(10.0);
+          clip.setArcHeight(10.0);
+          thumbBox.setClip(clip);
+          thumbBox.getChildren().add(iv);
+        }
+      } catch (IllegalArgumentException ignored) {
+        // Bỏ qua nếu URL ảnh không hợp lệ
+      }
+    }
+
+    // Cột giữa: Tên + Loại
+    VBox infoBox = new VBox(4.0);
+    infoBox.setAlignment(Pos.CENTER_LEFT);
+    Label nameLbl = new Label(itemName);
+    nameLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
+    nameLbl.setWrapText(true);
+    Label catLbl = new Label(AuctionCardFactory.formatCategoryDisplay(category));
+    catLbl.getStyleClass().add("text-muted");
+    infoBox.getChildren().addAll(nameLbl, catLbl);
+
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+
+    // Cột phải: Giá + Trạng thái + Lượt bid
+    VBox rightBox = new VBox(3.0);
+    rightBox.setAlignment(Pos.CENTER_RIGHT);
+    Label priceLbl = new Label(MoneyInputFormatter.formatCommaVnd(currentPrice));
+    priceLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
+
+    Label statusLbl = new Label("● " + AuctionCardFactory.formatStatusDisplay(status));
+    statusLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: "
+        + resolveStatusTextColor(status) + ";");
+
+    Label bidsLbl = new Label("Lượt bid: " + bidCount);
+    bidsLbl.getStyleClass().add("text-muted");
+    rightBox.getChildren().addAll(priceLbl, statusLbl, bidsLbl);
+
+    row.getChildren().addAll(thumbBox, infoBox, spacer, rightBox);
+    row.setOnMouseClicked(event -> {
+      this.selectedAuctionId = auctionId;
+      this.selectedAuctionData = auction;
+      applyFiltersAndRender();
+      if (event.getClickCount() == 2) {
+        openAuctionRoom(auctionId);
+      }
+    });
+    return row;
+  }
+
+  /** Cập nhật khung xem trước chi tiết ở cột phải theo phiên đang được chọn. */
+  private void renderDetailPreview(Map<String, Object> auction) {
+    if (auction == null) {
+      if (detailNameLabel != null) {
+        detailNameLabel.setText("Chưa chọn phiên đấu giá");
+      }
+      if (detailCategoryLabel != null) {
+        detailCategoryLabel.setText("-");
+      }
+      if (detailPriceLabel != null) {
+        detailPriceLabel.setText("0 VNĐ");
+      }
+      if (detailBidCountLabel != null) {
+        detailBidCountLabel.setText("Lượt bid: 0");
+      }
+      if (detailCountdownLabel != null) {
+        detailCountdownLabel.setText("⏱ Còn --:--:--");
+      }
+      if (detailImageView != null) {
+        detailImageView.setImage(null);
+      }
+      if (detailBidButton != null) {
+        detailBidButton.setDisable(true);
+      }
+      if (detailHistoryLink != null) {
+        detailHistoryLink.setDisable(true);
+      }
+      return;
+    }
+
+    String itemId = readString(auction, "itemId");
+    String itemName = readString(auction, "itemName", "name", "title");
+    String category = readString(auction, "category", "itemCategory");
+    String imageUrl = readString(auction, "imageUrl", "imagePath");
+    BigDecimal currentPrice = readBigDecimal(auction, "currentPrice", "startingPrice");
+    int bidCount = readInt(auction, "bidCount", "totalBids");
+
+    if (detailNameLabel != null) {
+      detailNameLabel.setText(itemName.isBlank() ? "Phiên đấu giá" : itemName);
+    }
+    if (detailCategoryLabel != null) {
+      detailCategoryLabel.setText(AuctionCardFactory.formatCategoryDisplay(category));
+    }
+    if (detailPriceLabel != null) {
+      detailPriceLabel.setText(MoneyInputFormatter.formatCommaVnd(currentPrice));
+    }
+    if (detailBidCountLabel != null) {
+      detailBidCountLabel.setText("Lượt bid: " + bidCount);
+    }
+    if (detailBidButton != null) {
+      detailBidButton.setDisable(false);
+    }
+    if (detailHistoryLink != null) {
+      detailHistoryLink.setDisable(false);
+    }
+
+    if (detailImageView != null) {
+      String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
+      if (resolvedUrl != null && !resolvedUrl.isBlank()) {
+        try {
+          Image img = new Image(resolvedUrl, 0, 0, true, true, false);
+          detailImageView.setImage(img.isError() ? null : img);
+        } catch (IllegalArgumentException ignored) {
+          detailImageView.setImage(null);
+        }
+      } else {
+        detailImageView.setImage(null);
+      }
+    }
+    updatePreviewCountdownLabel();
+  }
+
+  /** Khởi chạy đồng hồ đếm ngược 1 giây cho khung xem trước chi tiết phiên đang chọn. */
+  private void startPreviewCountdown() {
+    stopPreviewCountdown();
+    previewCountdownTimeline = new Timeline(
+        new KeyFrame(javafx.util.Duration.seconds(1), e -> updatePreviewCountdownLabel()));
+    previewCountdownTimeline.setCycleCount(Timeline.INDEFINITE);
+    previewCountdownTimeline.play();
+  }
+
+  /** Dừng đồng hồ đếm ngược xem trước khi rời khỏi màn hình Trang chủ. */
+  private void stopPreviewCountdown() {
+    if (previewCountdownTimeline != null) {
+      previewCountdownTimeline.stop();
+      previewCountdownTimeline = null;
+    }
+  }
+
+  /** Cập nhật chuỗi thời gian còn lại cho phiên đang xem trước ở cột phải. */
+  private void updatePreviewCountdownLabel() {
+    if (detailCountdownLabel == null || selectedAuctionData == null) {
+      return;
+    }
+    String status = readString(selectedAuctionData, "status").toUpperCase(Locale.ROOT);
+    if ("FINISHED".equals(status) || "PAID".equals(status)
+        || "CANCELED".equals(status) || "CANCELLED".equals(status)) {
+      detailCountdownLabel.setText("⏱ Phiên đã kết thúc");
+      return;
+    }
+    String endRaw = readString(selectedAuctionData, "endTime");
+    if (!endRaw.isBlank()) {
+      try {
+        LocalDateTime endTime = LocalDateTime.parse(endRaw);
+        long remain = Math.max(0L, Duration.between(LocalDateTime.now(), endTime).getSeconds());
+        detailCountdownLabel.setText("⏱ Còn " + formatHms(remain));
+        return;
+      } catch (Exception ignored) {
+        // Thử dùng remainingSeconds nếu không parse được ISO-8601
+      }
+    }
+    int fallbackSec = readInt(selectedAuctionData, "remainingSeconds");
+    detailCountdownLabel.setText(fallbackSec > 0 ? "⏱ Còn " + formatHms(fallbackSec) : "⏱ Còn --:--:--");
+  }
+
+  /** Định dạng số giây sang chuỗi HH:mm:ss cho khung xem trước. */
+  private static String formatHms(long totalSeconds) {
+    long h = totalSeconds / 3600;
+    long m = (totalSeconds % 3600) / 60;
+    long s = totalSeconds % 60;
+    return String.format("%02d:%02d:%02d", h, m, s);
+  }
+
+  /** Trả về mã màu chữ tương ứng với từng trạng thái phiên trên cột trái. */
+  private static String resolveStatusTextColor(String status) {
+    if (status == null) {
+      return "#64748b";
+    }
+    switch (status.trim().toUpperCase(Locale.ROOT)) {
+      case "RUNNING":
+        return "#16a34a";
+      case "PENDING":
+        return "#d97706";
+      case "PAID":
+        return "#2563eb";
+      default:
+        return "#64748b";
+    }
   }
 
   /**
-   * Mục tiêu: Gửi yêu cầu LIST_AUCTIONS bất đồng bộ lên Server để tải danh sách phiên mới nhất.
-   * Lý do: Thay thế hoàn toàn dữ liệu mẫu bằng dữ liệu thật từ Server mà không làm đơ giao diện.
-   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(LIST_AUCTIONS), cập nhật cache và gọi applyFiltersAndRender().
+   * Mục tiêu: Kiểm tra một phiên đấu giá có thỏa mãn đồng thời bộ lọc trạng thái, danh mục và từ khóa tìm kiếm hay không.
+   * Lý do: Tách hàm lọc thuần khỏi JavaFX để dễ tái sử dụng và viết unit test kiểm chứng chính xác.
+   * Triển khai: So khớp trạng thái (nếu khác ALL), kiểm tra danh mục thuộc tập selectedCategories và tên/ID chứa keyword.
    */
-  @FXML
-  public void refreshAuctions() {
+  public static boolean matchesFilters(
+      Map<String, Object> auction,
+      String statusFilter,
+      Set<String> selectedCategories,
+      String keyword) {
+    return matchesStatusFilter(auction, statusFilter)
+        && matchesCategoryFilter(auction, selectedCategories)
+        && matchesSearchQuery(auction, keyword);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra phiên đấu giá có khớp bộ lọc trạng thái hay không.
+   * Lý do: Tách điều kiện lọc trạng thái để dễ tái sử dụng và viết unit test độc lập.
+   * Triển khai: Trả về true nếu statusFilter là ALL hoặc khớp không phân biệt hoa thường (gồm CANCELED/CANCELLED).
+   */
+  public static boolean matchesStatusFilter(Map<String, Object> auction, String statusFilter) {
+    if (auction == null) {
+      return false;
+    }
+    if (statusFilter == null || statusFilter.isBlank() || STATUS_ALL.equalsIgnoreCase(statusFilter)) {
+      return true;
+    }
+    String auctionStatus = readString(auction, "status").toUpperCase(Locale.ROOT);
+    if (statusFilter.equalsIgnoreCase(auctionStatus)) {
+      return true;
+    }
+    return "CANCELED".equalsIgnoreCase(statusFilter) && "CANCELLED".equalsIgnoreCase(auctionStatus);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra phiên đấu giá có thuộc tập danh mục sản phẩm được chọn hay không.
+   * Lý do: Tách điều kiện lọc danh mục khỏi JavaFX để kiểm thử độc lập và bảo trì gọn gàng.
+   * Triển khai: Nếu tập rỗng thì khớp tất cả; ngược lại đối chiếu category/itemCategory (mặc định OTHER).
+   */
+  public static boolean matchesCategoryFilter(
+      Map<String, Object> auction, Set<String> selectedCategories) {
+    if (auction == null) {
+      return false;
+    }
+    if (selectedCategories == null || selectedCategories.isEmpty()) {
+      return true;
+    }
+    String auctionCategory = readString(auction, "category", "itemCategory").toUpperCase(Locale.ROOT);
+    if (auctionCategory.isBlank()) {
+      auctionCategory = "OTHER";
+    }
+    return selectedCategories.contains(auctionCategory);
+  }
+
+  /**
+   * Mục tiêu: Kiểm tra phiên đấu giá có khớp từ khóa tìm kiếm theo tên sản phẩm hoặc mã phiên hay không.
+   * Lý do: Tái sử dụng logic tìm kiếm thống nhất cho cả màn hình Trang chủ và màn hình Quản trị Admin.
+   * Triển khai: So khớp không phân biệt hoa thường giữa từ khóa với tên sản phẩm hoặc auctionId/id.
+   */
+  public static boolean matchesSearchQuery(Map<String, Object> auction, String keyword) {
+    if (auction == null) {
+      return false;
+    }
+    if (keyword == null || keyword.isBlank()) {
+      return true;
+    }
+    String lowerKey = keyword.trim().toLowerCase(Locale.ROOT);
+    String name = readString(auction, "itemName", "name", "title").toLowerCase(Locale.ROOT);
+    String id = readString(auction, "auctionId", "id").toLowerCase(Locale.ROOT);
+    return name.contains(lowerKey) || id.contains(lowerKey);
+  }
+
+  /**
+   * Mục tiêu: Gửi yêu cầu LIST_AUCTIONS và GET_PROFILE bất đồng bộ tới Server để làm mới danh sách và số dư.
+   * Lý do: Luôn lấy dữ liệu thật từ Server mà không chặn luồng giao diện JavaFX.
+   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(), cập nhật cache và gọi applyFiltersAndRender().
+   */
+  protected void refreshAuctions() {
     ClientModel model = ClientModel.getInstance();
     if (!model.isConnected()) {
-      Platform.runLater(() -> {
-        if (statusLabel != null) {
-          statusLabel.setText("Chưa kết nối tới máy chủ để tải danh sách phiên.");
-        }
-      });
+      setStatusMessage("Chưa kết nối tới máy chủ để tải danh sách phiên.");
       return;
     }
 
-    Platform.runLater(() -> {
-      if (refreshButton != null) {
-        refreshButton.setDisable(true);
-      }
-      if (statusLabel != null) {
-        statusLabel.setText("Đang tải danh sách phiên từ máy chủ...");
-      }
-    });
-
+    setRefreshDisabled(true);
     Thread worker = new Thread(() -> {
       try {
         Response res = model.sendAndWait(
@@ -332,25 +580,27 @@ public class AuctionListController {
         if (res != null && res.isSuccess()) {
           List<Map<String, Object>> parsed = parseAuctionList(res.getData());
           model.setCachedAuctions(parsed);
+          setStatusMessage("");
           applyFiltersAndRender();
         } else {
-          String err = (res != null && res.getMessage() != null)
+          String err = (res != null && res.getMessage() != null && !res.getMessage().isBlank())
               ? res.getMessage()
               : "Không thể tải danh sách phiên từ máy chủ.";
-          Platform.runLater(() -> {
-            if (statusLabel != null) {
-              statusLabel.setText(err);
-            }
-          });
+          setStatusMessage(err);
+        }
+
+        // Đồng bộ lại số dư mới nhất cho TopBar
+        Response profileRes = model.sendAndWait(
+            ActionType.GET_PROFILE.name(), Collections.emptyMap(), RESPONSE_TIMEOUT_MS);
+        if (profileRes != null && profileRes.isSuccess() && profileRes.getData() instanceof Map<?, ?> map) {
+          BigDecimal bal = readBigDecimal(map, "balance");
+          model.setBalance(bal);
+          renderTopBarUser();
         }
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       } finally {
-        Platform.runLater(() -> {
-          if (refreshButton != null) {
-            refreshButton.setDisable(false);
-          }
-        });
+        setRefreshDisabled(false);
       }
     }, "client-list-auctions-worker");
     worker.setDaemon(true);
@@ -358,15 +608,15 @@ public class AuctionListController {
   }
 
   /** Chuyển đổi dữ liệu phản hồi JSON từ LIST_AUCTIONS sang danh sách Map chuẩn. */
-  private List<Map<String, Object>> parseAuctionList(Object rawData) {
-    List<Map<String, Object>> result = new ArrayList<>();
+  protected List<Map<String, Object>> parseAuctionList(Object rawData) {
     Object listObj = rawData;
     if (rawData instanceof Map<?, ?> wrapper && wrapper.get("auctions") instanceof List<?>) {
       listObj = wrapper.get("auctions");
     }
     if (!(listObj instanceof List<?> rawList)) {
-      return result;
+      return Collections.emptyList();
     }
+    List<Map<String, Object>> result = new ArrayList<>();
     for (Object item : rawList) {
       if (item instanceof Map<?, ?> rawMap) {
         Map<String, Object> converted = new HashMap<>();
@@ -381,69 +631,128 @@ public class AuctionListController {
     return result;
   }
 
-  /** Mở phòng đấu giá chi tiết cho phiên đang được chọn. */
+  /** Mở Phòng đấu giá của phiên đang được chọn trên khung xem trước bên phải. */
   @FXML
-  public void handlePlaceBid() {
-    String selectedId = ClientModel.getInstance().getSelectedAuctionId();
-    if (selectedId != null && !selectedId.isBlank()) {
-      openAuctionDetail(selectedId);
+  public void openSelectedAuction() {
+    if (selectedAuctionId != null && !selectedAuctionId.isBlank()) {
+      openAuctionRoom(selectedAuctionId);
     }
   }
 
-  /**
-   * Mục tiêu: Điều hướng sang bảng điều khiển Quản trị viên nếu tài khoản có quyền ADMIN.
-   * Lý do: Phân quyền hiển thị và truy cập giữa Normal User và Admin phía Client.
-   * Triển khai: Kiểm tra ClientModel.isAdmin() trước khi gọi ClientApp.switchScene("admin_panel.fxml").
-   */
-  @FXML
-  public void goToAdmin() {
-    if (!ClientModel.getInstance().isAdmin()) {
-      return;
-    }
-    ClientApp.switchScene("admin_panel.fxml");
+  /** Lưu mã phiên đã chọn vào ClientModel và chuyển sang Phòng đấu giá (bidding.fxml). */
+  protected void openAuctionRoom(String auctionId) {
+    stopPreviewCountdown();
+    ClientModel.getInstance().setSelectedAuctionId(auctionId);
+    ClientApp.switchScene("bidding.fxml");
   }
 
-  /**
-   * Mục tiêu: Chuyển sang màn hình thông tin tài khoản cá nhân (profile.fxml).
-   * Lý do: Cho phép người dùng xem số dư, doanh thu, nạp tiền và đổi mật khẩu.
-   * Triển khai: Gọi ClientApp.switchScene("profile.fxml").
-   */
+  /** Điều hướng sang màn hình Bảng điều khiển Người bán để tạo sản phẩm / phiên đấu giá mới. */
   @FXML
-  public void goToProfile() {
-    ClientApp.switchScene("profile.fxml");
-  }
-
-  /**
-   * Mục tiêu: Chuyển sang màn hình Dashboard người bán (seller_dashboard.fxml).
-   * Lý do: Cho phép người dùng thêm sản phẩm và tạo phiên đấu giá mới khi bấm "+ Tạo phiên".
-   * Triển khai: Gọi ClientApp.switchScene("seller_dashboard.fxml").
-   */
-  @FXML
-  public void goToSellerDashboard() {
+  public void openCreateAuction() {
+    stopPreviewCountdown();
     ClientApp.switchScene("seller_dashboard.fxml");
   }
 
-  /**
-   * Mục tiêu: Đăng xuất khỏi phiên hiện tại, gửi LOGOUT tới Server và xóa dữ liệu phiên cục bộ.
-   * Lý do: Giải phóng tài nguyên Socket và bảo vệ tài khoản khi rời khỏi sàn đấu giá.
-   * Triển khai: Chạy luồng nền gửi LOGOUT, gọi ClientModel.clearSession() rồi chuyển về login.fxml.
-   */
+  /** Điều hướng sang màn hình Hồ sơ cá nhân. */
+  @FXML
+  public void openProfile() {
+    stopPreviewCountdown();
+    ClientApp.switchScene("profile.fxml");
+  }
+
+  /** Điều hướng sang màn hình Quản trị (chỉ hiển thị với tài khoản ADMIN). */
+  @FXML
+  public void openAdminPanel() {
+    if (!ClientModel.getInstance().isAdmin()) {
+      return;
+    }
+    stopPreviewCountdown();
+    ClientApp.switchScene("admin_panel.fxml");
+  }
+
+  /** Đăng xuất khỏi phiên hiện tại, xóa session và quay về màn hình Đăng nhập. */
   @FXML
   public void handleLogout() {
+    stopPreviewCountdown();
     ClientModel model = ClientModel.getInstance();
-    Thread worker = new Thread(() -> {
-      try {
-        if (model.isConnected()) {
-          model.sendAndWait(ActionType.LOGOUT.name(), Collections.emptyMap(), 2000L);
-        }
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      } finally {
-        model.clearSession();
-        ClientApp.switchScene("login.fxml");
+    if (model.isConnected()) {
+      model.sendRequest(ActionType.LOGOUT.name(), Collections.emptyMap());
+    }
+    model.clearSession();
+    ClientApp.switchScene("login.fxml");
+  }
+
+  /** Hiển thị hoặc ẩn thông báo trạng thái an toàn trên JavaFX Application Thread. */
+  protected void setStatusMessage(String message) {
+    Platform.runLater(() -> {
+      if (statusMessageLabel != null) {
+        boolean show = message != null && !message.isBlank();
+        statusMessageLabel.setText(show ? message : "");
+        statusMessageLabel.setVisible(show);
+        statusMessageLabel.setManaged(show);
       }
-    }, "client-logout-worker");
-    worker.setDaemon(true);
-    worker.start();
+    });
+  }
+
+  /** Khóa hoặc mở lại nút Làm mới an toàn trên JavaFX Application Thread. */
+  private void setRefreshDisabled(boolean disabled) {
+    Platform.runLater(() -> {
+      if (refreshButton != null) {
+        refreshButton.setDisable(disabled);
+      }
+    });
+  }
+
+  /** Đọc chuỗi đầu tiên hợp lệ từ Map theo danh sách khóa ưu tiên. */
+  private static String readString(Map<?, ?> map, String... keys) {
+    if (map == null) {
+      return "";
+    }
+    for (String key : keys) {
+      Object val = map.get(key);
+      if (val != null && !val.toString().isBlank()) {
+        return val.toString().trim();
+      }
+    }
+    return "";
+  }
+
+  /** Đọc giá trị BigDecimal từ Map theo danh sách khóa ưu tiên. */
+  private static BigDecimal readBigDecimal(Map<?, ?> map, String... keys) {
+    if (map == null) {
+      return BigDecimal.ZERO;
+    }
+    for (String key : keys) {
+      Object val = map.get(key);
+      if (val != null) {
+        try {
+          return new BigDecimal(val.toString());
+        } catch (NumberFormatException ignored) {
+          // Thử khóa tiếp theo
+        }
+      }
+    }
+    return BigDecimal.ZERO;
+  }
+
+  /** Đọc giá trị số nguyên từ Map theo danh sách khóa ưu tiên. */
+  private static int readInt(Map<?, ?> map, String... keys) {
+    if (map == null) {
+      return 0;
+    }
+    for (String key : keys) {
+      Object val = map.get(key);
+      if (val instanceof Number num) {
+        return num.intValue();
+      }
+      if (val != null) {
+        try {
+          return (int) Double.parseDouble(val.toString());
+        } catch (NumberFormatException ignored) {
+          // Thử khóa tiếp theo
+        }
+      }
+    }
+    return 0;
   }
 }

@@ -7,6 +7,8 @@
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -17,7 +19,17 @@
     <children>
         <VBox alignment="CENTER" maxWidth="380.0" spacing="16.0" styleClass="auth-card">
             <children>
-                <Label text="Login" styleClass="auth-title" />
+                <ImageView fitHeight="110.0" fitWidth="110.0" pickOnBounds="true" preserveRatio="true" smooth="true">
+                    <image>
+                        <Image url="@../images/uet_logo.png" />
+                    </image>
+                </ImageView>
+                <VBox alignment="CENTER" spacing="2.0">
+                    <children>
+                        <Label text="Đăng nhập" styleClass="auth-title" />
+                        <Label text="Hệ thống đấu giá trực tuyến" styleClass="text-muted" />
+                    </children>
+                </VBox>
 
                 <VBox spacing="6.0" fillWidth="true">
                     <children>

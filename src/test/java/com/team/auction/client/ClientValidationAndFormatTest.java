@@ -15,6 +15,8 @@ import com.team.auction.client.controller.SellerDashboardController;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.protocol.ActionType;
+import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +114,8 @@ class ClientValidationAndFormatTest {
     assertEquals(
         "22:05:58 | user2 | 205,000 VNĐ",
         BiddingController.formatBidHistoryEntry("22:05:58", "user2", new BigDecimal("205000")));
+    assertEquals("#1\n16:32:00", BiddingController.buildUniqueChartLabel("16:32:00", 1));
+    assertEquals("#2\n16:32:00", BiddingController.buildUniqueChartLabel("16:32:00", 2));
   }
 
   @Test
@@ -145,5 +149,24 @@ class ClientValidationAndFormatTest {
     assertFalse(model.isAdmin());
     assertNull(model.getUsername());
     assertEquals(0, model.getCachedAuctions().size());
+  }
+
+  @Test
+  void clientModelHandlesForceLogoutPushAndLocalItemImage() {
+    ClientModel model = ClientModel.getInstance();
+    model.setUsername("bob");
+    model.setRole("NORMAL");
+
+    Response forceLogout = Response.push(ActionType.FORCE_LOGOUT.name(), "Tài khoản đã bị khóa", null);
+    model.onIncomingResponse(forceLogout);
+
+    assertNull(model.getUsername());
+    assertEquals("Tài khoản đã bị khóa", model.consumePendingLoginNotice());
+    assertNull(model.consumePendingLoginNotice());
+
+    model.putLocalItemImage("item-99", "file:///tmp/custom.png");
+    assertEquals(
+        "file:///tmp/custom.png",
+        AuctionCardFactory.resolveProductImageUrl("", "item-99", "Custom", "OTHER"));
   }
 }

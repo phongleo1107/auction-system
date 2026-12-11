@@ -1,6 +1,8 @@
 package com.team.auction.client.util;
 
+import com.team.auction.client.model.ClientModel;
 import java.math.BigDecimal;
+import java.net.URL;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -13,6 +15,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 
 /**
  * Mục tiêu: Xây dựng component thẻ hiển thị từng phiên đấu giá trên lưới Card Grid.
@@ -47,7 +50,7 @@ public final class AuctionCardFactory {
     BigDecimal currentPrice = readBigDecimal(auctionData, "currentPrice", "startingPrice");
     int bidCount = readInt(auctionData, "bidCount", "totalBids");
 
-    StackPane imageBox = buildImageBox(imageUrl);
+    StackPane imageBox = buildImageBox(imageUrl, itemName, category);
 
     Label nameLabel = new Label(itemName);
     nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
@@ -79,29 +82,94 @@ public final class AuctionCardFactory {
     return card;
   }
 
-  /** Tạo khung hiển thị ảnh sản phẩm (hoặc khung nền xám nhạt mặc định khi chưa có ảnh). */
-  private static StackPane buildImageBox(String imageUrl) {
+  /** Tạo khung hiển thị ảnh sản phẩm sắc nét (tự nạp ảnh nội bộ theo tên/danh mục nếu Server chưa trả imageUrl). */
+  private static StackPane buildImageBox(String imageUrl, String itemName, String category) {
     StackPane box = new StackPane();
     box.setPrefSize(236.0, 140.0);
     box.setMinHeight(140.0);
     box.setMaxHeight(140.0);
-    box.setStyle("-fx-background-color: #e2e8f0; -fx-background-radius: 8;");
 
-    if (imageUrl != null && !imageUrl.isBlank()) {
+    String resolvedUrl = resolveProductImageUrl(imageUrl, itemName, category);
+    if (resolvedUrl != null && !resolvedUrl.isBlank()) {
       try {
-        Image img = new Image(imageUrl, 236.0, 140.0, true, true, true);
+        Image img = new Image(resolvedUrl, 0, 0, true, true, false);
         if (!img.isError()) {
           ImageView iv = new ImageView(img);
           iv.setFitWidth(236.0);
           iv.setFitHeight(140.0);
           iv.setPreserveRatio(true);
+          iv.setSmooth(true);
+          Rectangle clip = new Rectangle(236.0, 140.0);
+          clip.setArcWidth(14.0);
+          clip.setArcHeight(14.0);
+          box.setClip(clip);
+          box.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 8; "
+              + "-fx-border-color: #e2e8f0; -fx-border-radius: 8;");
           box.getChildren().add(iv);
+          return box;
         }
       } catch (IllegalArgumentException ignored) {
         // Giữ khung nền mặc định nếu URL ảnh không hợp lệ
       }
     }
+    box.setStyle("-fx-background-color: #e2e8f0; -fx-background-radius: 8;");
     return box;
+  }
+
+  /**
+   * Mục tiêu: Xác định URL ảnh sản phẩm hiển thị cho thẻ đấu giá và phòng đấu giá.
+   * Lý do: Ưu tiên ảnh do người bán đính kèm; nếu chưa có thì nạp ảnh PNG độ nét cao đóng gói sẵn trong resources.
+   * Triển khai: Trả về imageUrl nếu hợp lệ; ngược lại ánh xạ theo từ khóa tên sản phẩm hoặc mã danh mục sang /images/*.png.
+   */
+  public static String resolveProductImageUrl(String imageUrl, String itemName, String category) {
+    return resolveProductImageUrl(imageUrl, null, itemName, category);
+  }
+
+  /**
+   * Mục tiêu: Xác định URL ảnh sản phẩm theo thứ tự ưu tiên: imageUrl từ Server -> ảnh cục bộ đã chọn -> ảnh đóng gói sẵn.
+   * Lý do: Đảm bảo sản phẩm mới đăng từ Seller Dashboard hiển thị đúng ảnh vừa chọn ngay cả khi Server không lưu imageUrl.
+   * Triển khai: Kiểm tra imageUrl, tra cứu ClientModel.findLocalItemImage() rồi fallback sang /images/*.png.
+   */
+  public static String resolveProductImageUrl(
+      String imageUrl, String itemId, String itemName, String category) {
+    if (imageUrl != null && !imageUrl.isBlank()) {
+      return imageUrl.trim();
+    }
+    String localUri = ClientModel.getInstance().findLocalItemImage(itemId, itemName);
+    if (localUri != null && !localUri.isBlank()) {
+      return localUri;
+    }
+    String resourcePath = resolveBundledImagePath(itemName, category);
+    if (resourcePath == null) {
+      return "";
+    }
+    URL resource = AuctionCardFactory.class.getResource(resourcePath);
+    return resource != null ? resource.toExternalForm() : "";
+  }
+
+  /** Ánh xạ tên sản phẩm hoặc danh mục sang đường dẫn ảnh PNG chất lượng cao đóng gói trong resources/images. */
+  public static String resolveBundledImagePath(String itemName, String category) {
+    String lowerName = itemName != null ? itemName.toLowerCase(Locale.ROOT) : "";
+    if (lowerName.contains("camry") || lowerName.contains("toyota")) {
+      return "/images/item_camry.png";
+    }
+    if (lowerName.contains("tranh") || lowerName.contains("sơn dầu") || lowerName.contains("hà nội")) {
+      return "/images/item_painting.png";
+    }
+    if (lowerName.contains("iphone") || lowerName.contains("apple")) {
+      return "/images/item_iphone.png";
+    }
+    String upperCat = category != null ? category.trim().toUpperCase(Locale.ROOT) : "";
+    switch (upperCat) {
+      case "VEHICLE":
+        return "/images/item_camry.png";
+      case "ART":
+        return "/images/item_painting.png";
+      case "ELECTRONICS":
+        return "/images/item_iphone.png";
+      default:
+        return null;
+    }
   }
 
   /**
