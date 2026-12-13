@@ -4,6 +4,7 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.ProductImageCodec;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
@@ -684,7 +685,8 @@ public class BiddingController {
     String itemId = readString(map, "itemId");
     String itemName = readString(map, "itemName", "name", "title");
     String category = readString(map, "category", "itemCategory");
-    String description = readString(map, "itemDescription", "description");
+    String descriptionRaw = readString(map, "itemDescription", "description");
+    String description = ProductImageCodec.stripImageMarker(descriptionRaw);
     String imageUrl = readString(map, "imageUrl", "imagePath");
 
     Platform.runLater(() -> {
@@ -718,11 +720,12 @@ public class BiddingController {
       if (leaderLabel != null) {
         leaderLabel.setText(currentWinner.isBlank() ? "Chưa có" : currentWinner);
       }
-      String resolvedImage = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
+      String resolvedImage = AuctionCardFactory.resolveProductImageUrl(
+          imageUrl, itemId, itemName, category, descriptionRaw);
       if (itemImageView != null && !resolvedImage.isBlank()) {
         try {
-          Image img = new Image(resolvedImage, 0, 0, true, true, false);
-          if (!img.isError()) {
+          Image img = ProductImageCodec.loadJavaFxImage(resolvedImage);
+          if (img != null && !img.isError()) {
             itemImageView.setSmooth(true);
             itemImageView.setImage(img);
           }

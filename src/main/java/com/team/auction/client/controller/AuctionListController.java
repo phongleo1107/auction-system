@@ -4,6 +4,7 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.ProductImageCodec;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
@@ -293,11 +294,13 @@ public class AuctionListController {
     thumbBox.setMaxSize(68.0, 52.0);
     thumbBox.setStyle("-fx-background-color: #f8fafc; -fx-background-radius: 6; "
         + "-fx-border-color: #e2e8f0; -fx-border-radius: 6;");
-    String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
+    String description = readString(auction, "itemDescription", "description");
+    String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(
+        imageUrl, itemId, itemName, category, description);
     if (resolvedUrl != null && !resolvedUrl.isBlank()) {
       try {
-        Image img = new Image(resolvedUrl, 0, 0, true, true, false);
-        if (!img.isError()) {
+        Image img = ProductImageCodec.loadJavaFxImage(resolvedUrl);
+        if (img != null && !img.isError()) {
           ImageView iv = new ImageView(img);
           iv.setFitWidth(64.0);
           iv.setFitHeight(48.0);
@@ -410,11 +413,13 @@ public class AuctionListController {
     }
 
     if (detailImageView != null) {
-      String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(imageUrl, itemId, itemName, category);
+      String description = readString(auction, "itemDescription", "description");
+      String resolvedUrl = AuctionCardFactory.resolveProductImageUrl(
+          imageUrl, itemId, itemName, category, description);
       if (resolvedUrl != null && !resolvedUrl.isBlank()) {
         try {
-          Image img = new Image(resolvedUrl, 0, 0, true, true, false);
-          detailImageView.setImage(img.isError() ? null : img);
+          Image img = ProductImageCodec.loadJavaFxImage(resolvedUrl);
+          detailImageView.setImage((img != null && !img.isError()) ? img : null);
         } catch (IllegalArgumentException ignored) {
           detailImageView.setImage(null);
         }

@@ -2,7 +2,9 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TableColumn?>
@@ -93,9 +95,44 @@
 
                                 <VBox spacing="6.0">
                                     <children>
-                                        <Label text="Thuộc tính (tuỳ chọn):" styleClass="field-label" />
-                                        <TextField fx:id="itemBrandField" promptText="Hãng / Tác giả" />
-                                        <TextField fx:id="itemModelField" promptText="Model / Năm" />
+                                        <Label text="Thuộc tính theo danh mục:" styleClass="field-label" />
+
+                                        <!-- ELECTRONICS: brand, model, warrantyMonths -->
+                                        <VBox fx:id="electronicsAttrsBox" spacing="6.0">
+                                            <children>
+                                                <TextField fx:id="itemBrandField" promptText="Thương hiệu (VD: Apple)" />
+                                                <TextField fx:id="itemModelField" promptText="Mẫu mã / Dòng SP (VD: iPhone 15 Pro)" />
+                                                <TextField fx:id="itemWarrantyField" promptText="Bảo hành - tháng (VD: 12)" />
+                                            </children>
+                                        </VBox>
+
+                                        <!-- ART: artist, yearCreated, medium -->
+                                        <VBox fx:id="artAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <TextField fx:id="artArtistField" promptText="Tác giả / Nghệ sĩ (VD: Bùi Xuân Phái)" />
+                                                <TextField fx:id="artYearField" promptText="Năm sáng tác (VD: 1985)" />
+                                                <TextField fx:id="artMediumField" promptText="Chất liệu (VD: Sơn dầu trên canvas)" />
+                                            </children>
+                                        </VBox>
+
+                                        <!-- VEHICLE: make, model, year, mileageKm -->
+                                        <VBox fx:id="vehicleAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <TextField fx:id="vehicleMakeField" promptText="Hãng xe (VD: Toyota)" />
+                                                <TextField fx:id="vehicleModelField" promptText="Dòng xe (VD: Camry 2.5Q)" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="vehicleYearField" promptText="Năm SX (VD: 2022)" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="vehicleMileageField" promptText="Số km đã đi" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <!-- OTHER -->
+                                        <Label fx:id="otherAttrsLabel" text="Danh mục Khác không yêu cầu thuộc tính riêng."
+                                               styleClass="text-muted" wrapText="true"
+                                               visible="false" managed="false" />
                                     </children>
                                 </VBox>
 
@@ -198,6 +235,25 @@
                                                 <TextField fx:id="auctionStepField" text="500,000"
                                                            promptText="VD: 500,000"
                                                            GridPane.rowIndex="2" GridPane.columnIndex="1" />
+
+                                                <Label text="Thời điểm mở:" styleClass="field-label"
+                                                       GridPane.rowIndex="3" GridPane.columnIndex="0" />
+                                                <VBox spacing="6.0" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                                                    <children>
+                                                        <CheckBox fx:id="scheduleStartCheckBox"
+                                                                  text="Lên lịch bắt đầu sau (mặc định mở ngay)"
+                                                                  onAction="#handleScheduleToggle" />
+                                                        <HBox fx:id="scheduleInputsBox" spacing="8.0"
+                                                              visible="false" managed="false">
+                                                            <children>
+                                                                <DatePicker fx:id="auctionStartDatePicker"
+                                                                            promptText="Ngày bắt đầu" HBox.hgrow="ALWAYS" />
+                                                                <TextField fx:id="auctionStartTimeField"
+                                                                           promptText="Giờ (HH:mm)" prefWidth="110.0" />
+                                                            </children>
+                                                        </HBox>
+                                                    </children>
+                                                </VBox>
                                             </children>
                                         </GridPane>
                                         <Button fx:id="createAuctionButton" text="Tạo phiên đấu giá"
