@@ -343,6 +343,48 @@ class BidManagerTest {
     assertEquals(0, new BigDecimal("400").compareTo(alice.getBalance()));
   }
 
+  /** Kiểm tra cạnh tranh Auto-Bid cách 900 bước nhảy được tính trực tiếp, không tạo 900 lượt bid hay 900 broadcast. */
+  @Test
+  @DisplayName("Auto-Bid 900 bước nhảy: giải quyết trực tiếp nhanh, không phát hàng trăm broadcast thừa")
+  void testAutoBid900StepsResolvesDirectlyWithoutLag() {
+    TestUser seller = createUser("seller900", "0");
+    TestUser alice = createUser("alice900", "100000");
+    TestUser bob = createUser("bob900", "100000");
+    TestAuction auction = createRunningAuction(seller.getId(), "100", "10", 300);
+
+    bidManager.placeBid(auction.getId(), alice.getId(), new BigDecimal("100"));
+    bidManager.setAutoBid(auction.getId(), bob.getId(), new BigDecimal("10000"));
+    bidManager.setAutoBid(auction.getId(), alice.getId(), new BigDecimal("9100"));
+
+    assertEquals(bob.getId(), auction.getCurrentWinnerId());
+    assertEquals(0, new BigDecimal("9110").compareTo(auction.getCurrentPrice()));
+    assertEquals(0, new BigDecimal("100000").compareTo(alice.getBalance()));
+    assertEquals(0, new BigDecimal("90890").compareTo(bob.getBalance()));
+
+    List<BidTransaction> history = bidManager.getBidHistory(auction.getId());
+    assertTrue(history.size() <= 5, "Không được phát sinh hàng trăm lượt bid trung gian: " + history.size());
+    long validCount = history.stream().filter(b -> b.getStatus() == BidStatus.VALID).count();
+    assertEquals(1, validCount);
+  }
+
+  /** Kiểm tra Auto-Bid hỗ trợ bước nhảy tùy chỉnh step >= minBidStep và từ chối step nhỏ hơn minBidStep. */
+  @Test
+  @DisplayName("setAutoBid với step tùy chỉnh: từ chối step < minBidStep và nâng giá đúng bước nhảy")
+  void testAutoBidWithCustomStep() {
+    TestUser seller = createUser("sellerStep", "0");
+    TestUser alice = createUser("aliceStep", "5000");
+    TestUser bob = createUser("bobStep", "5000");
+    TestAuction auction = createRunningAuction(seller.getId(), "100", "10", 300);
+
+    bidManager.placeBid(auction.getId(), alice.getId(), new BigDecimal("100"));
+    assertThrows(InvalidBidException.class,
+        () -> bidManager.setAutoBid(auction.getId(), bob.getId(), new BigDecimal("500"), new BigDecimal("5")));
+
+    bidManager.setAutoBid(auction.getId(), bob.getId(), new BigDecimal("500"), new BigDecimal("50"));
+    assertEquals(bob.getId(), auction.getCurrentWinnerId());
+    assertEquals(0, new BigDecimal("150").compareTo(auction.getCurrentPrice()));
+  }
+
   /** Tạo và lưu một người dùng test với số dư khởi tạo. */
   private TestUser createUser(String username, String balance) {
     TestUser user = new TestUser(username, new BigDecimal(balance));

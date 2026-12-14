@@ -28,6 +28,12 @@ import java.util.Map;
  */
 public class AuctionController {
 
+  /** Tên action xác nhận thanh toán phiên thắng. */
+  public static final String ACTION_PAY_AUCTION = "PAY_AUCTION";
+
+  /** Tên action người thắng bỏ nhận hàng và chịu phí phạt 40%. */
+  public static final String ACTION_FORFEIT_AUCTION = "FORFEIT_AUCTION";
+
   private final ItemManager itemManager;
   private final AuctionManager auctionManager;
   private final UserManager userManager;
@@ -61,15 +67,23 @@ public class AuctionController {
       ItemCondition condition = ControllerHelper.getOptionalEnum(
           data, "condition", ItemCondition.class);
       Map<String, Object> attributes = new HashMap<>(ControllerHelper.getOptionalMap(data, "attributes"));
-      for (String key : List.of("brand", "model")) {
+      for (String key : List.of("brand", "model", "warrantyMonths", "artist", "yearCreated",
+          "medium", "make", "year", "mileageKm")) {
         if (!attributes.containsKey(key) && data.containsKey(key)) {
           attributes.put(key, data.get(key));
         }
       }
       Item item = itemManager.createItem(category, name, description, sellerId,
           startingPrice, condition, attributes);
+      String imageUrl = ControllerHelper.getOptionalString(data, "imageUrl");
+      if (imageUrl == null) {
+        imageUrl = ControllerHelper.getOptionalString(data, "imagePath");
+      }
+      if (imageUrl != null) {
+        itemManager.setImageUrl(item.getId(), imageUrl);
+      }
       return Response.success(action, "Tạo sản phẩm thành công",
-          ControllerHelper.toItemMap(item), requestId);
+          ControllerHelper.toItemMap(item, itemManager), requestId);
     } catch (Exception e) {
       return Response.error(action, ControllerHelper.errorMessage(e), requestId);
     }
@@ -82,7 +96,7 @@ public class AuctionController {
     try {
       String sellerId = ControllerHelper.requireAuthenticatedUserId(session);
       List<Map<String, Object>> items = itemManager.findBySellerId(sellerId).stream()
-          .map(ControllerHelper::toItemMap)
+          .map(item -> ControllerHelper.toItemMap(item, itemManager))
           .toList();
       return Response.success(action, "Lấy danh sách sản phẩm thành công", items, requestId);
     } catch (Exception e) {
@@ -186,6 +200,53 @@ public class AuctionController {
       return Response.success(action, "Đóng phiên đấu giá thành công", result, requestId);
     } catch (Exception e) {
       return Response.error(action, ControllerHelper.errorMessage(e), requestId);
+    }
+  }
+
+  /**
+   * Mục tiêu: Xử lý yêu cầu xác nhận thanh toán của người thắng phiên đấu giá.
+   * Lý do: Chuyển phiên FINISHED sang PAID và ghi nhận doanh thu người bán đúng thời điểm.
+   * Triển khai: Xác thực phiên người dùng, gọi AuctionManager.payAuction và trả Auction DTO kèm số dư mới nhất.
+   */
+  public Response payAuction(Request request, Session session) {
+    String requestId = ControllerHelper.requestId(request);
+    try {
+      String winnerId = ControllerHelper.requireAuthenticatedUserId(session);
+      requireActiveSeller(winnerId);
+      Map<String, Object> data = ControllerHelper.dataOf(request);
+      String auctionId = ControllerHelper.getRequiredString(data, "auctionId", "auctionId");
+      Auction auction = auctionManager.payAuction(auctionId, winnerId);
+      Map<String, Object> result = ControllerHelper.toAuctionMap(auction, itemManager, userManager);
+      userManager.findById(winnerId).ifPresent(user -> result.put("balance", user.getBalance()));
+      return Response.success(ACTION_PAY_AUCTION, "Thanh toán phiên đấu giá thành công",
+          result, requestId);
+    } catch (Exception e) {
+      return Response.error(ACTION_PAY_AUCTION, ControllerHelper.errorMessage(e), requestId);
+    }
+  }
+
+  /**
+   * Mục tiêu: Xử lý yêu cầu bỏ nhận hàng của người thắng phiên đấu giá kèm phí phạt 40% giá khởi điểm.
+   * Lý do: Chuyển phiên FINISHED sang CANCELED, hoàn phần chênh lệch cho người thắng và bù phạt cho người bán.
+   * Triển khai: Xác thực phiên người dùng, gọi AuctionManager.forfeitAuction và trả Auction DTO kèm penalty và balance.
+   */
+  public Response forfeitAuction(Request request, Session session) {
+    String requestId = ControllerHelper.requestId(request);
+    try {
+      String winnerId = ControllerHelper.requireAuthenticatedUserId(session);
+      requireActiveSeller(winnerId);
+      Map<String, Object> data = ControllerHelper.dataOf(request);
+      String auctionId = ControllerHelper.getRequiredString(data, "auctionId", "auctionId");
+      BigDecimal penalty = auctionManager.forfeitAuction(auctionId, winnerId);
+      Map<String, Object> result = auctionManager.findById(auctionId)
+          .map(a -> ControllerHelper.toAuctionMap(a, itemManager, userManager))
+          .orElseGet(() -> new HashMap<>(Map.of("auctionId", auctionId)));
+      result.put("penalty", penalty);
+      userManager.findById(winnerId).ifPresent(user -> result.put("balance", user.getBalance()));
+      return Response.success(ACTION_FORFEIT_AUCTION,
+          "Đã bỏ nhận hàng và áp dụng phí phạt 40% giá khởi điểm", result, requestId);
+    } catch (Exception e) {
+      return Response.error(ACTION_FORFEIT_AUCTION, ControllerHelper.errorMessage(e), requestId);
     }
   }
 

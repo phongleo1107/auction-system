@@ -131,15 +131,17 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 | `GET_PROFILE` | `UserController` | *(trống, dùng `Session`)* | Safe User |
 | `UPDATE_PASSWORD` | `UserController` | `oldPassword`, `newPassword` | `null` |
 | `TOP_UP` | `UserController` | `amount` | Safe User (kèm `balance` mới) |
-| `CREATE_ITEM` | `AuctionController` | `name`, `startingPrice`, `category?`, `description?`, `condition?`, `attributes?` | Item DTO (`id`, `itemId`, `name`, `description`, `sellerId`, `startingPrice`, `category`, `condition`) |
+| `CREATE_ITEM` | `AuctionController` | `name`, `startingPrice`, `category?`, `description?`, `condition?`, `attributes?`, `imageUrl?` | Item DTO (`id`, `itemId`, `name`, `description`, `sellerId`, `startingPrice`, `category`, `condition`, `attributes`, `imageUrl?`) |
 | `MY_ITEMS` | `AuctionController` | *(trống, dùng `Session`)* | `List<Item DTO>` |
-| `LIST_AUCTIONS` | `AuctionController` | `status?`, `category?`, `keyword?` | `List<Auction DTO>` (kèm `itemName`, `category`, `sellerName`, `winnerName`, `minNextBid`, `remainingSeconds`) |
+| `LIST_AUCTIONS` | `AuctionController` | `status?`, `category?`, `keyword?` | `List<Auction DTO>` (dùng `Auction.getSnapshot()`, kèm `itemName`, `category`, `attributes`, `imageUrl?`, `sellerName`, `winnerName`, `minNextBid`, `remainingSeconds`) |
 | `GET_AUCTION` | `AuctionController` | `auctionId` | Auction DTO |
 | `CREATE_AUCTION` | `AuctionController` | `itemId`, `minBidStep`, `startTime?`, `endTime?` hoặc `durationMinutes` | Auction DTO |
 | `MY_AUCTIONS` | `AuctionController` | *(trống, dùng `Session`)* | `List<Auction DTO>` |
 | `CLOSE_MY_AUCTION` | `AuctionController` | `auctionId` | Auction DTO |
+| `PAY_AUCTION` | `AuctionController` | `auctionId` | Auction DTO (`status: "PAID"`, kèm `balance` mới nhất của người thắng; cộng doanh thu người bán) |
+| `FORFEIT_AUCTION` | `AuctionController` | `auctionId` | Auction DTO (`status: "CANCELED"`, kèm `penalty` 40% giá khởi điểm và `balance` sau hoàn chênh lệch) |
 | `PLACE_BID` | `BidController` | `auctionId`, `amount` | Bid DTO (`id`, `bidId`, `auctionId`, `bidderId`, `bidderName`, `amount`, `bidTime`, `status`, `currentPrice`, `totalBids`) |
-| `SET_AUTO_BID` | `BidController` | `auctionId`, `maxAmount` | AutoBid DTO (`id`, `auctionId`, `bidderId`, `maxAmount`, `active`) |
+| `SET_AUTO_BID` | `BidController` | `auctionId`, `maxAmount`, `step?` | AutoBid DTO (`id`, `auctionId`, `bidderId`, `maxAmount`, `active`, `step?`) |
 | `CANCEL_AUTO_BID` | `BidController` | `auctionId` | `{ "auctionId": "..." }` |
 | `BID_HISTORY` | `BidController` | `auctionId` | `List<Bid DTO>` |
 | `LIST_USERS` | `AdminController` | `keyword?` | `List<Safe User>` |
