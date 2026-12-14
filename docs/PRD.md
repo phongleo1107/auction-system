@@ -22,8 +22,8 @@
 * **F5. Quản trị (Admin Panel):**
   * Xem/tìm kiếm danh sách người dùng, khóa hoặc mở khóa tài khoản (`BAN_USER` / `UNBAN_USER`).
   * Xem/tìm kiếm phiên đấu giá và đóng cưỡng bức phiên (`ADMIN_CLOSE_AUCTION`).
-* **F6. Đồng thời & An toàn dữ liệu (In-Memory):**
-  * Lưu trữ tập trung qua `InMemory*Dao` (`ConcurrentHashMap` và danh sách đồng bộ theo phiên tại `InMemoryBidTransactionDao`).
+* **F6. Đồng thời & Lưu trữ Bền vững (MySQL + JDBC):**
+  * Lưu trữ bền vững trong **MySQL** thông qua tầng DAO JDBC (`persistence/db/DatabaseConnection` + `Jdbc*Dao` dùng `PreparedStatement` & transaction), khởi tạo schema qua `src/main/resources/sql/schema.sql` và `docker-compose.yml` (cấu hình qua `.env`). Vẫn giữ `InMemory*Dao` phục vụ unit test độc lập.
   * Tuân thủ thứ tự khóa `L2(User) ➔ L1(Auction) ➔ L2(User prev) ➔ L3(ClientHandler)` và `Auction.getSnapshot()` để chống lost update, đọc lệch trạng thái và deadlock.
 
 ---
@@ -48,7 +48,8 @@ flowchart LR
         CT["Controllers (User/Auction/Bid/Admin)"]
         SV["Services (User/Item/Auction/BidManager)"]
         OB["AuctionEventManager (Observer)"]
-        DAO["InMemory*Dao (ConcurrentHashMap)"]
+        DAO["Jdbc*Dao (MySQL / JDBC)"]
+        DB[("MySQL Database\n(schema.sql / Docker)")]
         MD["Model (Entity/Enums/Factory)"]
     end
 
@@ -61,6 +62,7 @@ flowchart LR
     RR --> CT
     CT --> SV
     SV --> DAO
+    DAO <-->|JDBC| DB
     SV --> MD
     DAO --> MD
     SV --> OB
@@ -113,6 +115,8 @@ classDiagram
         ELECTRONICS
         ART
         VEHICLE
+        FASHION
+        COLLECTIBLE
         OTHER
     }
 
@@ -124,6 +128,7 @@ classDiagram
         #BigDecimal startingPrice
         #ItemCategory category
         #ItemCondition condition
+        #String imageUrl
     }
 
     class Electronics {
@@ -158,6 +163,7 @@ classDiagram
         -AuctionStatus status
         +placeBid(String, BigDecimal) BidTransaction
         +extend(int) void
+        +getSnapshot() Snapshot
         +transitionTo(AuctionStatus) void
     }
 
@@ -173,6 +179,7 @@ classDiagram
         -String auctionId
         -String bidderId
         -BigDecimal maxAmount
+        -BigDecimal step
         -boolean active
     }
 
@@ -217,4 +224,4 @@ classDiagram
 * **Factory Method:** Áp dụng tại `ItemFactory` để khởi tạo `Electronics`, `Art`, `Vehicle`, `OtherItem` theo `ItemCategory`.
 * **Observer Pattern:** `AuctionObserver` / `AuctionEventManager` đẩy sự kiện realtime từ tầng Service tới các `ClientHandler` đang theo dõi phiên.
 * **Command Pattern:** `CommandHandler` + `AuthLevel` tại `RequestRouter` chuẩn hóa xử lý từng `ActionType` kèm kiểm tra phân quyền.
-* **DAO Pattern:** Tách biệt tầng truy xuất dữ liệu qua interface `*Dao` và cài đặt `InMemory*Dao` (`ConcurrentHashMap`).
+* **DAO Pattern:** Tách biệt tầng truy xuất dữ liệu qua interface `*Dao`; môi trường chạy thật dùng `Jdbc*Dao` kết nối MySQL qua JDBC (`DatabaseConnection`), còn unit test có thể tiêm `InMemory*Dao` hoặc mock.

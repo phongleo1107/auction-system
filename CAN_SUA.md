@@ -8,17 +8,21 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P1 - Cao] [Frontend / Model] Bổ sung các loại sản phẩm trên giao diện đấu giá:**
-  - Bổ sung đầy đủ các loại sản phẩm (`ItemCategory`: `ELECTRONICS`, `ART`, `VEHICLE`, `OTHER`) và các trường thuộc tính tương ứng trong giao diện đấu giá theo hợp đồng `ItemFactory` (`brand`, `model`, `warrantyMonths`, `artist`, `yearCreated`, `medium`, `make`, `year`, `mileageKm`).
-- [ ] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (phối hợp Phong & Tú):**
-  - Bổ sung trường lưu thông tin ảnh trên `Item` (ví dụ `imageUrl` hoặc `imageData`) để đồng bộ qua JSON giữa người bán và máy bidder, thay cho việc lưu cục bộ ở Client.
-  - Phối hợp chốt trường `step` trên `AutoBid` nếu Server hỗ trợ bước nhảy tùy chỉnh cho đặt giá tự động.
+- [ ] **[P1 - Cao] [Model / SQL] Bổ sung các loại sản phẩm & SQL Schema (`ItemCategory`, `ItemFactory`, `schema.sql`):**
+  - Bổ sung đầy đủ các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` và trường thuộc tính tương ứng theo giao diện đấu giá.
+  - Tạo `src/main/resources/sql/schema.sql`, `docker-compose.yml`, `.env.example` cho MySQL (`items` gồm cột chung + `attributes` `JSON` + `image_url`, `auto_bids` có `step`).
+- [ ] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (`Item`, `AutoBid`, `DataSeeder`):**
+  - Bổ sung `imageUrl` trên `Item`, `step` trên `AutoBid` và cập nhật `DataSeeder` seed idempotent vào MySQL.
 
 ---
 
-## 2. Lê Hải Phong – Lưu trữ In-Memory, Nghiệp vụ, Tài liệu & Kiểm thử
+## 2. Lê Hải Phong – Tầng JDBC DAO (MySQL), Nghiệp vụ, Tài liệu & Kiểm thử
 
 ### Lỗi / Đầu việc cần vá
+
+- [ ] **[P0 - Nghiêm trọng] [Lưu trữ MySQL] Chuyển tầng lưu trữ sang MySQL qua JDBC (`persistence/db/`, `Jdbc*Dao`, `Service`):**
+  - Thêm `mysql-connector-j` vào `pom.xml`, xây dựng `DatabaseConnection` (an toàn đa luồng, không dùng chung 1 `Connection` static) và 5 lớp `Jdbc*Dao`.
+  - Gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`tryReserve`, `release`, `placeBid`, `OUTBID`, `addRevenue`, `payAuction`, `forfeitAuction`), bọc Transaction khi đặt giá.
 
 - [x] **[P0 - Nghiêm trọng] [Hiệu năng / Đa luồng] Lag/đơ hệ thống khi Auto-Bid 900 bước nhảy (`BidManager`, `InMemoryBidTransactionDao`):**
   - Đã thay `CopyOnWriteArrayList` + sort mỗi lần đọc trong `InMemoryBidTransactionDao` bằng danh sách đồng bộ riêng theo từng phiên (ghi $O(1)$, `findLatestByAuctionId` $O(1)$, chỉ sort khi mốc thời gian lệch thứ tự).

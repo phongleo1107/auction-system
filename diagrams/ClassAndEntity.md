@@ -1,5 +1,5 @@
 # Sơ đồ Phần Phụ Trách – Nguyễn Văn Toàn
-*(Phạm vi: `model/` [entity, enums, exception, factory, observer], `config/`, `security/`, `bootstrap/`)*
+*(Phạm vi: `model/` [entity, enums, exception, factory, observer], `config/`, `security/`, `bootstrap/`, `resources/sql/schema.sql`, `docker-compose.yml`)*
 
 > **Ghi chú đối chiếu phạm vi:**
 > - `User` sử dụng `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`).
@@ -123,6 +123,8 @@ classDiagram
         +SNIPING_THRESHOLD_SECONDS int
         +SNIPING_EXTENSION_SECONDS int
         +LIFECYCLE_TICK_SECONDS int
+        +DB_HOST / DB_PORT / DB_NAME
+        +DB_USER / DB_PASSWORD
     }
 
     Entity <|-- User
@@ -150,13 +152,15 @@ classDiagram
 
 ```mermaid
 flowchart LR
+    SQL["schema.sql + docker-compose.yml"] -->|"0. Khởi tạo bảng MySQL"| DB[("MySQL Database")]
     DS["DataSeeder (bootstrap)"] -->|"1. Nạp tài khoản mẫu"| PE["PasswordEncoder (SHA-256 + Salt)"]
     PE -->|"2. Trả hash & salt"| US["User Entity (Role / UserStatus)"]
     DS -->|"3. Tạo sản phẩm mẫu"| IF["ItemFactory (createItem)"]
     IF -->|"4. Khởi tạo subclass theo ItemCategory"| IT["Electronics / Art / Vehicle / OtherItem"]
     DS -->|"5. Mở phiên đấu giá"| AU["Auction Entity (ReentrantLock)"]
-    AC["AppConfig"] -.->|"6. Cung cấp tham số Anti-Sniping & Port"| AU
-    AU -->|"7. Phát sự kiện qua Interface"| AO["AuctionObserver"]
+    DS -->|"6. Seed idempotent qua Service/JDBC"| DB
+    AC["AppConfig (.env)"] -.->|"7. Cung cấp cấu hình DB & Anti-Sniping"| AU
+    AU -->|"8. Phát sự kiện qua Interface"| AO["AuctionObserver"]
 ```
 
 ---
