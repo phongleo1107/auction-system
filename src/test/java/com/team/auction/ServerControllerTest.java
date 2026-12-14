@@ -145,6 +145,7 @@ class ServerControllerTest {
         eq(new BigDecimal("1000")), eq(ItemCondition.NEW), any())).thenReturn(item);
     when(itemManager.findBySellerId(sellerId)).thenReturn(List.of(item));
     when(itemManager.findById(itemId)).thenReturn(Optional.of(item));
+    when(itemManager.getImageUrl(itemId)).thenReturn("https://cdn.example.com/macbook.png");
     when(userManager.findById(sellerId)).thenReturn(Optional.of(seller));
     when(auctionManager.listAuctions(AuctionStatus.RUNNING, ItemCategory.ELECTRONICS, "Lap"))
         .thenReturn(List.of(auction));
@@ -156,8 +157,16 @@ class ServerControllerTest {
     Response createItemRes = controller.createItem(new Request(ActionType.CREATE_ITEM.name(),
         Map.of("category", "ELECTRONICS", "name", "Laptop", "description", "Pro",
             "startingPrice", 1000, "condition", "NEW", "brand", "RootBrand", "model", "RootModel",
+            "imageUrl", "https://cdn.example.com/macbook.png",
             "attributes", Map.of("brand", "NestedBrand")), "c1"), session);
     assertTrue(createItemRes.isSuccess());
+    verify(itemManager).setImageUrl(itemId, "https://cdn.example.com/macbook.png");
+    Map<String, Object> createdItemData = (Map<String, Object>) createItemRes.getData();
+    assertEquals("https://cdn.example.com/macbook.png", createdItemData.get("imageUrl"));
+    Map<String, Object> createdAttrs = (Map<String, Object>) createdItemData.get("attributes");
+    assertEquals("Apple", createdAttrs.get("brand"));
+    assertEquals("MacBook Pro", createdAttrs.get("model"));
+    assertEquals(12, createdAttrs.get("warrantyMonths"));
     org.mockito.ArgumentCaptor<Map<String, Object>> attributesCaptor =
         org.mockito.ArgumentCaptor.forClass(Map.class);
     verify(itemManager).createItem(eq(ItemCategory.ELECTRONICS), eq("Laptop"), eq("Pro"), eq(sellerId),
@@ -176,6 +185,10 @@ class ServerControllerTest {
     List<Map<String, Object>> listed = (List<Map<String, Object>>) listRes.getData();
     assertEquals("Laptop", listed.get(0).get("itemName"));
     assertEquals("seller1", listed.get(0).get("sellerName"));
+    assertEquals("https://cdn.example.com/macbook.png", listed.get(0).get("imageUrl"));
+    Map<String, Object> listedAttrs = (Map<String, Object>) listed.get(0).get("attributes");
+    assertEquals("Apple", listedAttrs.get("brand"));
+    assertEquals(12, listedAttrs.get("warrantyMonths"));
 
     Response getRes = controller.getAuction(
         new Request(ActionType.GET_AUCTION.name(), Map.of("auctionId", auctionId), "c4"));
@@ -193,6 +206,19 @@ class ServerControllerTest {
         new Request(ActionType.CLOSE_MY_AUCTION.name(), Map.of("auctionId", auctionId), "c7"), session);
     assertTrue(closeRes.isSuccess());
     verify(auctionManager).closeAuction(auctionId, sellerId, false);
+
+    when(auctionManager.payAuction(auctionId, sellerId)).thenReturn(auction);
+    Response payRes = controller.payAuction(
+        new Request(AuctionController.ACTION_PAY_AUCTION, Map.of("auctionId", auctionId), "c8"), session);
+    assertTrue(payRes.isSuccess());
+    verify(auctionManager).payAuction(auctionId, sellerId);
+
+    when(auctionManager.forfeitAuction(auctionId, sellerId)).thenReturn(new BigDecimal("400"));
+    Response forfeitRes = controller.forfeitAuction(
+        new Request(AuctionController.ACTION_FORFEIT_AUCTION, Map.of("auctionId", auctionId), "c9"), session);
+    assertTrue(forfeitRes.isSuccess());
+    assertEquals(new BigDecimal("400"), ((Map<String, Object>) forfeitRes.getData()).get("penalty"));
+    verify(auctionManager).forfeitAuction(auctionId, sellerId);
   }
 
   /** Kiểm tra người dùng bị khóa không thể tạo sản phẩm hoặc đóng phiên của mình. */

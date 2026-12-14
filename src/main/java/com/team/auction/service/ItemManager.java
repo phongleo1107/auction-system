@@ -12,6 +12,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * Mục tiêu: Singleton quản lý nghiệp vụ sản phẩm đấu giá.
@@ -22,6 +24,7 @@ public final class ItemManager {
 
   private static ItemManager instance;
   private ItemDao itemDao = new InMemoryItemDao();
+  private final ConcurrentMap<String, String> itemImages = new ConcurrentHashMap<>();
 
   /** Khởi tạo riêng tư phục vụ mô hình Singleton. */
   private ItemManager() {}
@@ -99,8 +102,29 @@ public final class ItemManager {
     return itemDao.count();
   }
 
-  /** Đặt lại ItemDao về trạng thái rỗng phục vụ kiểm thử. */
+  /** Lưu đường dẫn hoặc dữ liệu ảnh gắn với một sản phẩm theo itemId. */
+  public void setImageUrl(String itemId, String imageUrl) {
+    if (itemId == null || itemId.isBlank()) {
+      return;
+    }
+    if (imageUrl == null || imageUrl.isBlank()) {
+      itemImages.remove(itemId.trim());
+    } else {
+      itemImages.put(itemId.trim(), imageUrl.trim());
+    }
+  }
+
+  /** Lấy đường dẫn hoặc dữ liệu ảnh gắn với sản phẩm theo itemId nếu có. */
+  public String getImageUrl(String itemId) {
+    if (itemId == null || itemId.isBlank()) {
+      return null;
+    }
+    return itemImages.get(itemId.trim());
+  }
+
+  /** Đặt lại ItemDao và bộ nhớ ảnh về trạng thái rỗng phục vụ kiểm thử. */
   public synchronized void reset() {
     this.itemDao = new InMemoryItemDao();
+    this.itemImages.clear();
   }
 }

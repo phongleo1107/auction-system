@@ -1,15 +1,21 @@
 package com.team.auction.controller;
 
+import com.team.auction.model.entity.Art;
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.AutoBid;
 import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.Electronics;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.User;
+import com.team.auction.model.entity.Vehicle;
+import com.team.auction.model.enums.AuctionStatus;
+import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.protocol.Request;
 import com.team.auction.server.Session;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
@@ -170,8 +176,12 @@ final class ControllerHelper {
     return map;
   }
 
-  /** Chuyển đổi Auction kèm thông tin Item và username người bán/người thắng thành bản đồ JSON. */
+  /** Chuyển đổi Auction kèm ảnh chụp nhất quán, thông tin Item/attributes/ảnh và username thành bản đồ JSON. */
   static Map<String, Object> toAuctionMap(Auction auction, ItemManager itemManager, UserManager userManager) {
+    Auction.Snapshot snapshot = auction.getSnapshot();
+    AuctionStatus status = auction.getStatus();
+    long remainingSeconds = computeRemainingSeconds(status, auction.getStartTime(), snapshot.endTime());
+
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("id", auction.getId());
     map.put("auctionId", auction.getId());
@@ -179,15 +189,15 @@ final class ControllerHelper {
     map.put("sellerId", auction.getSellerId());
     map.put("sellerName", resolveUsername(userManager, auction.getSellerId()));
     map.put("startTime", auction.getStartTime());
-    map.put("endTime", auction.getEndTime());
+    map.put("endTime", snapshot.endTime());
     map.put("minBidStep", auction.getMinBidStep());
-    map.put("currentPrice", auction.getCurrentPrice());
-    map.put("currentWinnerId", auction.getCurrentWinnerId());
-    map.put("winnerName", resolveUsername(userManager, auction.getCurrentWinnerId()));
-    map.put("status", auction.getStatus() != null ? auction.getStatus().name() : null);
-    map.put("totalBids", auction.getTotalBids());
-    map.put("remainingSeconds", auction.getRemainingSeconds());
-    map.put("minNextBid", auction.minNextBid());
+    map.put("currentPrice", snapshot.currentPrice());
+    map.put("currentWinnerId", snapshot.currentWinnerId());
+    map.put("winnerName", resolveUsername(userManager, snapshot.currentWinnerId()));
+    map.put("status", status != null ? status.name() : null);
+    map.put("totalBids", snapshot.totalBids());
+    map.put("remainingSeconds", remainingSeconds);
+    map.put("minNextBid", snapshot.minNextBid());
     if (itemManager != null && auction.getItemId() != null) {
       itemManager.findById(auction.getItemId()).ifPresent(item -> {
         map.put("itemName", item.getName());
@@ -195,13 +205,23 @@ final class ControllerHelper {
         map.put("category", item.getCategory() != null ? item.getCategory().name() : null);
         map.put("condition", item.getCondition() != null ? item.getCondition().name() : null);
         map.put("startingPrice", item.getStartingPrice());
+        map.put("attributes", extractItemAttributes(item));
+        String imageUrl = itemManager.getImageUrl(item.getId());
+        if (imageUrl != null) {
+          map.put("imageUrl", imageUrl);
+        }
       });
     }
     return map;
   }
 
-  /** Chuyển đổi Item thành bản đồ JSON chuẩn hóa. */
+  /** Chuyển đổi Item thành bản đồ JSON chuẩn hóa kèm thuộc tính riêng của lớp con. */
   static Map<String, Object> toItemMap(Item item) {
+    return toItemMap(item, null);
+  }
+
+  /** Chuyển đổi Item thành bản đồ JSON chuẩn hóa kèm thuộc tính riêng và thông tin ảnh. */
+  static Map<String, Object> toItemMap(Item item, ItemManager itemManager) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("id", item.getId());
     map.put("itemId", item.getId());
@@ -211,7 +231,47 @@ final class ControllerHelper {
     map.put("startingPrice", item.getStartingPrice());
     map.put("category", item.getCategory() != null ? item.getCategory().name() : null);
     map.put("condition", item.getCondition() != null ? item.getCondition().name() : null);
+    map.put("attributes", extractItemAttributes(item));
+    if (itemManager != null && item.getId() != null) {
+      String imageUrl = itemManager.getImageUrl(item.getId());
+      if (imageUrl != null) {
+        map.put("imageUrl", imageUrl);
+      }
+    }
     return map;
+  }
+
+  /** Rút trích bản đồ thuộc tính đặc thù theo từng lớp con của Item (Electronics, Art, Vehicle). */
+  static Map<String, Object> extractItemAttributes(Item item) {
+    Map<String, Object> attrs = new LinkedHashMap<>();
+    if (item instanceof Electronics electronics) {
+      attrs.put(ItemFactory.ATTR_BRAND, electronics.getBrand());
+      attrs.put(ItemFactory.ATTR_MODEL, electronics.getModel());
+      attrs.put(ItemFactory.ATTR_WARRANTY_MONTHS, electronics.getWarrantyMonths());
+    } else if (item instanceof Art art) {
+      attrs.put(ItemFactory.ATTR_ARTIST, art.getArtist());
+      attrs.put(ItemFactory.ATTR_YEAR_CREATED, art.getYearCreated());
+      attrs.put(ItemFactory.ATTR_MEDIUM, art.getMedium());
+    } else if (item instanceof Vehicle vehicle) {
+      attrs.put(ItemFactory.ATTR_MAKE, vehicle.getMake());
+      attrs.put(ItemFactory.ATTR_MODEL, vehicle.getModel());
+      attrs.put(ItemFactory.ATTR_YEAR, vehicle.getYear());
+      attrs.put(ItemFactory.ATTR_MILEAGE_KM, vehicle.getMileageKm());
+    }
+    return attrs;
+  }
+
+  /** Tính số giây còn lại dựa trên trạng thái và endTime từ ảnh chụp nhất quán của phiên. */
+  private static long computeRemainingSeconds(AuctionStatus status, LocalDateTime startTime,
+      LocalDateTime endTime) {
+    if (status != AuctionStatus.RUNNING || endTime == null) {
+      return 0L;
+    }
+    LocalDateTime now = LocalDateTime.now();
+    if (startTime != null && now.isBefore(startTime)) {
+      return 0L;
+    }
+    return Math.max(0L, Duration.between(now, endTime).getSeconds());
   }
 
   /** Chuyển đổi BidTransaction kèm tên người đặt giá thành bản đồ JSON. */
