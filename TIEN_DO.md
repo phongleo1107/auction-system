@@ -35,8 +35,8 @@ Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Obser
 ### Cần sửa
 
 - [x] **[P1 - Cao] [Đồng thời] `User.status` không `volatile`:** Đã thêm `volatile` cho `status`, `role`, `email`, `username`, `fullName` trong `User.java` (PR #66).
-- [ ] **[P1 - Cao] [Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
-- [ ] **[P2 - Trung bình] [Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
+- [x] **[P1 - Cao] [Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
+- [x] **[P2 - Trung bình] [Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
 
 ### Trọng tâm vấn đáp
 
@@ -152,16 +152,14 @@ Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây d�
 - [x] Tạo `BiddingController` (`bidding.fxml`): hiển thị thông tin phiên, đếm ngược thời gian, đặt giá thủ công, cài Auto-Bid, thông báo thắng phiên, bảng lịch sử bid và `LineChart` cập nhật realtime khi nhận push từ Server.
 - [x] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
 - [x] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
-- [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
+- [x] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`.
 
 ### Cần sửa
 
-- [ ] **[P1 - Cao] [UI] Phòng đấu giá hiển thị sai (`BiddingController`, `bidding.fxml`):**
-  - `Bước nhảy tối thiểu` luôn `0 VNĐ` vì Client đọc key `minBidIncrement` trong khi Server trả `minBidStep`; đọc đúng `minBidStep`. Hệ quả: `validateManualBid` rơi về bước 1 VNĐ và báo sai kiểu `Giá đặt tối thiểu phải từ 14,000,001 VNĐ!` khi giá hiện tại đã `20,000,000 VNĐ`; dùng `minNextBid` Server trả làm mức tối thiểu.
-  - Xóa/cập nhật thông báo lỗi cũ của ô đặt giá khi nhận push `BID_PLACED`.
-  - Biểu đồ giá: `CategoryAxis` nhãn giờ theo giây nên nhiều bid cùng giây dồn thành một cột dọc, và 2 Client mở cùng phiên vẽ khác nhau. Đổi sang trục số thứ tự bid hoặc `NumberAxis` theo thời gian, và nạp lại lịch sử bằng `BID_HISTORY` khi mở phòng.
-- [ ] **[P1 - Cao] [UI] Xử lý `FORCE_LOGOUT` (Server do Vũ Hoàng Anh phát):** `ClientModel` xóa user, hiện `Tài khoản đã bị khóa` và quay về `login.fxml`; vô hiệu hóa form đặt giá/Auto-Bid khi tài khoản bị khóa.
-- [ ] **[P2 - Trung bình] [Hợp đồng] Payload Client:** `CREATE_ITEM` đưa `brand`, `model` vào `attributes` (hoặc theo hợp đồng chốt với Lê Hải Phong); bỏ/đổi `imageUrl` nếu Server chưa hỗ trợ; `SET_AUTO_BID` bỏ `step` hoặc dùng theo hợp đồng mới.
+- [x] **[P1 - Cao] [UI] Phòng đấu giá hiển thị sai (`BiddingController`, `bidding.fxml`):**
+  - Đã đọc đúng `minBidStep` và dùng `minNextBid` từ Server; xóa thông báo lỗi cũ khi nhận push `BID_PLACED`; sửa biểu đồ không chồng điểm cùng giây (`buildUniqueChartLabel`) và nạp lại `BID_HISTORY` khi mở phòng.
+- [x] **[P1 - Cao] [UI] Xử lý `FORCE_LOGOUT` (Server do Vũ Hoàng Anh phát):** `ClientModel` xóa user, hiện `Tài khoản đã bị khóa` và quay về `login.fxml`.
+- [x] **[P2 - Trung bình] [Hợp đồng] Payload Client:** `CREATE_ITEM` đã đưa `brand`, `model` vào `attributes`; phần đồng bộ `imageUrl` và `attributes` đầy đủ theo dõi tiếp ở `CAN_SUA.md`.
 
 ### Trọng tâm vấn đáp
 
