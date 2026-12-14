@@ -14,7 +14,7 @@ flowchart TD
     end
 
     subgraph ServerCore ["Lõi Server TCP (/server)"]
-        SM["ServerMain (ThreadPoolExecutor + SynchronousQueue)"]
+        SM["ServerMain (ThreadPoolExecutor + DB Init + DataSeeder)"]
         CH["ClientHandler (Socket NDJSON + volatile out)"]
         SS["Session (userId, username, role)"]
         RR["RequestRouter (EnumMap + AuthLevel)"]

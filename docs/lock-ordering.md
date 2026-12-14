@@ -32,3 +32,4 @@ Quy tắc bất biến:
 - **R2:** Không giữ **L1** khi gọi `notifyXxx(...)` tới `AuctionObserver`. Phải `lock.unlock()` trong `finally` trước khi notify.
 - **R3:** Không giữ 2 lock **L2** của 2 User khác nhau cùng lúc. Reserve User mới xong → thoát **L1** → hoàn tiền User cũ.
 - **R4:** `ClientHandler.send()` (**L3**) chỉ chạy từ observer chain hoặc request handler sau khi đã nhả **L1** và **L2**.
+- **R5 (MySQL JDBC):** Mỗi luồng/thao tác dùng `Connection` riêng từ `DatabaseConnection` (không dùng chung 1 `Connection` static); transaction cập nhật DB khi đặt giá được gói gọn và không giữ lock chồng chéo với **L3**.

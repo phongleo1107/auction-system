@@ -1,5 +1,5 @@
 # Sơ đồ Phần Phụ Trách – Lê Hải Phong
-*(Phạm vi: `controller/`, `service/`, `persistence/dao/`)*
+*(Phạm vi: `controller/`, `service/`, `persistence/db/`, `persistence/dao/` [MySQL JDBC + InMemory cho test])*
 
 ---
 
@@ -26,12 +26,14 @@ flowchart TB
         BM["BidManager"]
     end
 
-    subgraph Persistence["Tầng Lưu trữ RAM (/persistence/dao)"]
-        UD["InMemoryUserDao"]
-        ID["InMemoryItemDao"]
-        AD["InMemoryAuctionDao"]
-        BD["InMemoryBidTransactionDao"]
-        ABD["InMemoryAutoBidDao"]
+    subgraph Persistence["Tầng Lưu trữ MySQL (/persistence/dao & db)"]
+        DBC["DatabaseConnection (JDBC)"]
+        UD["JdbcUserDao"]
+        ID["JdbcItemDao"]
+        AD["JdbcAuctionDao"]
+        BD["JdbcBidTransactionDao"]
+        ABD["JdbcAutoBidDao"]
+        DB[("MySQL Database\n(schema.sql)")]
     end
 
     R --> UC & AC & BC & ADC
@@ -44,6 +46,8 @@ flowchart TB
     IM --> ID
     AM --> AD
     BM --> BD & ABD
+    UD & ID & AD & BD & ABD --> DBC
+    DBC <-->|"JDBC"| DB
 ```
 
 ---
@@ -52,15 +56,16 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    UT["Unit Test (BidManagerTest)"] -->|"Test trực tiếp đa luồng"| SV["Service Managers (User/Item/Auction/Bid)"]
+    UT["Unit Test (BidManagerTest + InMemory*Dao)"] -->|"Test trực tiếp đa luồng"| SV["Service Managers (User/Item/Auction/Bid)"]
     RR["RequestRouter (Tầng mạng)"] -->|"1. Request + Session"| CT["Adapter Controllers (User/Auction/Bid/Admin)"]
     CT -->|"2. Tham số Java thuần"| SV
-    SV -->|"3. Đọc/Ghi Entity"| DAO["InMemory*Dao (JVM Heap)"]
-    DAO -->|"4. Trả Entity (User/Auction/Bid)"| SV
-    SV -->|"5. Cập nhật an toàn luồng"| MD["Model Entities (tryReserve / placeBid / release)"]
-    SV -.->|"6. Phát sự kiện"| OB["AuctionObserver (Real / Mockito)"]
-    SV -->|"7. Entity hoặc Exception"| CT
-    CT -->|"8. Response (DTO/Error)"| RR
+    SV -->|"3. Đọc/Ghi qua *Dao"| DAO["Jdbc*Dao + DatabaseConnection"]
+    DAO <-->|"4. SQL PreparedStatement"| DB[("MySQL Database")]
+    DAO -->|"5. Trả Entity (User/Auction/Bid)"| SV
+    SV -->|"6. Cập nhật an toàn luồng"| MD["Model Entities (tryReserve / placeBid / release)"]
+    SV -.->|"7. Phát sự kiện"| OB["AuctionObserver (Real / Mockito)"]
+    SV -->|"8. Entity hoặc Exception"| CT
+    CT -->|"9. Response (DTO/Error)"| RR
 ```
 
 ---
@@ -72,19 +77,19 @@ sequenceDiagram
     participant RR as "RequestRouter"
     participant BC as "BidController"
     participant BM as "BidManager"
-    participant DAO as "InMemory*Dao (JVM Heap)"
+    participant DAO as "Jdbc*Dao (MySQL JDBC)"
     participant Entity as "User / Auction Entity"
     participant Obs as "AuctionObserver"
 
     RR->>BC: "placeBid(Request, Session)"
     BC->>BC: "Lấy userId từ Session, parse auctionId & amount"
     BC->>BM: "placeBid(auctionId, bidderId, amount)"
-    BM->>DAO: "Tìm Auction & User trong RAM"
+    BM->>DAO: "Truy vấn Auction & User từ MySQL"
     DAO-->>BM: "Trả về Auction, User"
     BM->>Entity: "user.tryReserve(reserveAmount)"
     BM->>Entity: "auction.placeBid(bidderId, amount)"
     BM->>Entity: "Hoàn tiền người bị vượt giá (release)"
-    BM->>DAO: "Đánh dấu bid cũ OUTBID (O(1)) & lưu BidTransaction mới"
+    BM->>DAO: "Cập nhật balance/auction, đánh dấu OUTBID & INSERT BidTransaction"
     BM-->>Obs: "onBidPlaced(auction, bid) [ngoài khóa]"
     BM->>BM: "processAutoBids(auctionId) - tính chốt cạnh tranh"
     BM-->>BC: "Trả về BidTransaction (hoặc ném Exception)"

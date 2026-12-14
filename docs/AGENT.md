@@ -9,7 +9,7 @@
 
 ## Context nhanh
 
-- Dự án BTL Java 17, Maven, JavaFX 21, TCP Socket + JSON (`Gson`), lưu trữ In-Memory (`InMemory*Dao` dùng `ConcurrentHashMap`); package gốc là `com.team.auction`.
+- Dự án BTL Java 17, Maven, JavaFX 21, TCP Socket + JSON (`Gson`), lưu trữ **MySQL qua JDBC** (`Jdbc*Dao` + `DatabaseConnection`, cấu hình bằng `.env` / `docker-compose.yml` + `src/main/resources/sql/schema.sql`; vẫn giữ `InMemory*Dao` cho unit test); package gốc là `com.team.auction`.
 - Hiện tại dự án đang ở dạng khung xương (skeleton) với các hàm `TODO` ném `UnsupportedOperationException("TODO: ...")`.
 - Client và Server chỉ giao tiếp qua `protocol/` (NDJSON: 1 dòng = 1 JSON object), tuyệt đối không dùng Java `ObjectInputStream`/`ObjectOutputStream`.
 
@@ -27,7 +27,7 @@
 |---|---|
 | `bootstrap/`, `config/`, `security/`, `util/` | `DataSeeder`, `AppConfig`, `PasswordEncoder`, `JsonHelper`, `MoneyHelper` |
 | `model/entity/`, `model/enums/`, `model/exception/`, `model/factory/`, `model/observer/` | Domain model (`User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`), Factory và Observer |
-| `persistence/dao/` | Interface `*Dao` và `InMemory*Dao` (`ConcurrentHashMap`) |
+| `persistence/dao/` & `persistence/db/` | `DatabaseConnection`, interface `*Dao`, `Jdbc*Dao` (MySQL) và `InMemory*Dao` (test) |
 | `service/`, `controller/` | `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và Server Controllers |
 | `protocol/`, `server/` | `ActionType`, `Request`, `Response`, `ServerMain`, `RequestRouter`, `Session`, `ClientHandler`, `AuctionEventManager` |
 | `client/`, `resources/fxml/`, `resources/css/` | JavaFX Client (`ClientApp`, `ClientModel`, `ServerConnection`, 7 Controllers, FXML + `style.css`) |
