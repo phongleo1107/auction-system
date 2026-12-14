@@ -9,12 +9,13 @@
   * Phân quyền theo `Role`: `NORMAL` (vừa mua vừa bán) và `ADMIN` (quản trị hệ thống).
   * Quản lý trạng thái tài khoản (`ACTIVE` / `BANNED`), số dư (`balance`) và doanh thu (`revenue`) với cơ chế tạm giữ/hoàn tiền nguyên tử (`User.tryReserve`, `User.release`).
 * **F2. Quản lý Sản phẩm:**
-  * Tạo sản phẩm thuộc 4 loại: `Electronics`, `Art`, `Vehicle`, `OtherItem` thông qua `ItemFactory` và `ItemCategory`.
-  * Hỗ trợ tình trạng sản phẩm (`NEW`, `LIKE_NEW`, `USED`).
+  * Tạo sản phẩm thuộc các danh mục trong `ItemCategory` thông qua `ItemFactory`: hiện tại có `Electronics` (`ELECTRONICS`), `Art` (`ART`), `Vehicle` (`VEHICLE`), `OtherItem` (`OTHER`). *(Lưu ý: Frontend trang chủ đang liệt kê thêm `FASHION` và `COLLECTIBLE` — cần đồng bộ bổ sung vào `ItemCategory` & `ItemFactory`).*
+  * Hỗ trợ tình trạng sản phẩm (`NEW`, `LIKE_NEW`, `USED`) và ảnh sản phẩm (`imageUrl`).
 * **F3. Phiên đấu giá & Đặt giá Realtime:**
   * Đặt giá thủ công hợp lệ (phiên đang `RUNNING`, người đặt không phải người bán, số dư đủ, giá >= giá hiện tại + bước nhảy tối thiểu).
-  * **Auto-Bid:** người mua đặt mức giá tối đa (`AutoBid`), hệ thống tự động nâng giá thay mặt khi có đối thủ vượt giá.
-  * **Realtime Push:** `AuctionEventManager` đẩy sự kiện `BID_PLACED`, `AUCTION_EXTENDED`, `AUCTION_CLOSED` qua NDJSON tới các Client đang theo dõi.
+  * **Auto-Bid:** người mua đặt mức giá tối đa (`AutoBid`, tùy chọn `step`), hệ thống tự động giải quyết cạnh tranh an toàn đa luồng.
+  * **Thanh toán & Bỏ nhận hàng:** người thắng xác nhận thanh toán (`PAY_AUCTION` → `PAID`, cộng doanh thu người bán) hoặc bỏ nhận hàng (`FORFEIT_AUCTION` → `CANCELED`, chịu phạt 40% giá khởi điểm).
+  * **Realtime Push:** `AuctionEventManager` đẩy sự kiện `BID_PLACED`, `AUCTION_EXTENDED`, `AUCTION_CLOSED`, `FORCE_LOGOUT` qua NDJSON tới các Client đang theo dõi.
 * **F4. Vòng đời Phiên tự động & Anti-Sniping:**
   * State Machine tự động chuyển trạng thái: `PENDING` ➔ `RUNNING` ➔ `FINISHED` / `PAID` / `CANCELED`.
   * **Anti-Sniping:** tự động gia hạn thêm `SNIPING_EXTENSION_SECONDS` (60s) nếu có bid hợp lệ trong `SNIPING_THRESHOLD_SECONDS` (30s) cuối.
@@ -22,8 +23,8 @@
   * Xem/tìm kiếm danh sách người dùng, khóa hoặc mở khóa tài khoản (`BAN_USER` / `UNBAN_USER`).
   * Xem/tìm kiếm phiên đấu giá và đóng cưỡng bức phiên (`ADMIN_CLOSE_AUCTION`).
 * **F6. Đồng thời & An toàn dữ liệu (In-Memory):**
-  * Lưu trữ tập trung qua `InMemory*Dao` (`ConcurrentHashMap` / `CopyOnWriteArrayList`).
-  * Tuân thủ thứ tự khóa `L2(User) ➔ L1(Auction) ➔ L2(User prev) ➔ L3(ClientHandler)` để chống lost update và deadlock.
+  * Lưu trữ tập trung qua `InMemory*Dao` (`ConcurrentHashMap` và danh sách đồng bộ theo phiên tại `InMemoryBidTransactionDao`).
+  * Tuân thủ thứ tự khóa `L2(User) ➔ L1(Auction) ➔ L2(User prev) ➔ L3(ClientHandler)` và `Auction.getSnapshot()` để chống lost update, đọc lệch trạng thái và deadlock.
 
 ---
 
@@ -79,6 +80,18 @@ classDiagram
         +getId() String
     }
 
+    class Role {
+        <<enumeration>>
+        NORMAL
+        ADMIN
+    }
+
+    class UserStatus {
+        <<enumeration>>
+        ACTIVE
+        BANNED
+    }
+
     class User {
         -String username
         -String passwordHash
@@ -92,6 +105,15 @@ classDiagram
         +tryReserve(BigDecimal) boolean
         +release(BigDecimal) void
         +addRevenue(BigDecimal) void
+        +isActive() boolean
+    }
+
+    class ItemCategory {
+        <<enumeration>>
+        ELECTRONICS
+        ART
+        VEHICLE
+        OTHER
     }
 
     class Item {
@@ -165,6 +187,9 @@ classDiagram
         +onAuctionClosed(Auction)
     }
 
+    User --> Role : role
+    User --> UserStatus : status
+    Item --> ItemCategory : category
     Entity <|-- User
     Entity <|-- Item
     Entity <|-- Auction
