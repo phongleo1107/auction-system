@@ -18,6 +18,8 @@ import java.util.Map;
  */
 public class UserController {
 
+  private static final BigDecimal MAX_INITIAL_BALANCE = new BigDecimal("100000");
+
   private final UserManager userManager;
 
   /** Khởi tạo UserController dùng thể hiện Singleton mặc định của UserManager. */
@@ -62,6 +64,9 @@ public class UserController {
       BigDecimal initialBalance = ControllerHelper.getOptionalBigDecimal(data, "balance");
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) < 0) {
         throw new IllegalArgumentException("Số dư ban đầu không được âm");
+      }
+      if (initialBalance != null && initialBalance.compareTo(MAX_INITIAL_BALANCE) > 0) {
+        throw new IllegalArgumentException("Số dư ban đầu không được vượt quá 100000");
       }
       User user = userManager.register(username, password, email, fullName, Role.NORMAL);
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) > 0) {

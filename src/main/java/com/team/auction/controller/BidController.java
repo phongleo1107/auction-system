@@ -60,7 +60,7 @@ public class BidController {
     }
   }
 
-  /** Xử lý yêu cầu thiết lập hoặc cập nhật đặt giá tự động. */
+  /** Xử lý yêu cầu thiết lập hoặc cập nhật đặt giá tự động (hỗ trợ bước nhảy step tùy chọn). */
   public Response setAutoBid(Request request, Session session) {
     String action = ActionType.SET_AUTO_BID.name();
     String requestId = ControllerHelper.requestId(request);
@@ -69,9 +69,16 @@ public class BidController {
       Map<String, Object> data = ControllerHelper.dataOf(request);
       String auctionId = ControllerHelper.getRequiredString(data, "auctionId", "auctionId");
       BigDecimal maxAmount = ControllerHelper.getRequiredBigDecimal(data, "maxAmount", "maxAmount");
-      AutoBid autoBid = bidManager.setAutoBid(auctionId, bidderId, maxAmount);
+      BigDecimal step = ControllerHelper.getOptionalBigDecimal(data, "step");
+      AutoBid autoBid = (step != null)
+          ? bidManager.setAutoBid(auctionId, bidderId, maxAmount, step)
+          : bidManager.setAutoBid(auctionId, bidderId, maxAmount);
+      Map<String, Object> payload = ControllerHelper.toAutoBidMap(autoBid);
+      if (step != null) {
+        payload.put("step", step);
+      }
       return Response.success(action, "Thiết lập đặt giá tự động thành công",
-          ControllerHelper.toAutoBidMap(autoBid), requestId);
+          payload, requestId);
     } catch (Exception e) {
       return Response.error(action, ControllerHelper.errorMessage(e), requestId);
     }

@@ -256,10 +256,10 @@ class AuctionManagerTest {
     assertEquals(AuctionStatus.CANCELED, auctionNoBid.getStatus());
     assertEquals(0, BigDecimal.ZERO.compareTo(seller.getRevenue()));
 
-    // Admin đóng cưỡng bức phiên đã có bid -> FINISHED, cộng doanh thu cho Seller
+    // Admin đóng cưỡng bức phiên đã có bid -> FINISHED, chưa cộng doanh thu cho tới khi người thắng thanh toán
     auctionManager.closeAuction(auctionWithBid.getId(), "admin-id", true);
     assertEquals(AuctionStatus.FINISHED, auctionWithBid.getStatus());
-    assertEquals(0, new BigDecimal("1200").compareTo(seller.getRevenue()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(seller.getRevenue()));
 
     // Không được đóng lại phiên đã kết thúc
     assertThrows(IllegalAuctionStateException.class,
@@ -267,6 +267,68 @@ class AuctionManagerTest {
 
     verify(observer, times(1)).onAuctionClosed(auctionNoBid);
     verify(observer, times(1)).onAuctionClosed(auctionWithBid);
+  }
+
+  /** Kiểm tra người thắng thanh toán (PAID -> cộng doanh thu) và bỏ nhận hàng (CANCELED + phạt 40% giá khởi điểm). */
+  @Test
+  @DisplayName("payAuction & forfeitAuction: xác nhận thanh toán cộng doanh thu, bỏ nhận hàng phạt 40% và hoàn phần dư")
+  void testPayAuctionAndForfeitAuction() {
+    User seller = userManager.register("sellerPay", "pass123", "sp@test.com", "Seller", Role.NORMAL);
+    User winner = userManager.register("winnerPay", "pass123", "wp@test.com", "Winner", Role.NORMAL);
+    User stranger = userManager.register("strangerPay", "pass123", "st@test.com", "Stranger", Role.NORMAL);
+    userManager.topUp(winner.getId(), new BigDecimal("10000"));
+
+    Item itemPay = itemManager.createItem(
+        ItemCategory.ELECTRONICS, "Loa", "Bluetooth", seller.getId(),
+        new BigDecimal("1000"), ItemCondition.NEW, Map.of());
+    Item itemForfeit = itemManager.createItem(
+        ItemCategory.ART, "Tranh", "Sơn dầu", seller.getId(),
+        new BigDecimal("1000"), ItemCondition.NEW, Map.of());
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auctionPay = auctionManager.createAuction(
+        itemPay.getId(), seller.getId(), new BigDecimal("100"),
+        now.minusMinutes(1), now.plusMinutes(10));
+    Auction auctionForfeit = auctionManager.createAuction(
+        itemForfeit.getId(), seller.getId(), new BigDecimal("100"),
+        now.minusMinutes(1), now.plusMinutes(10));
+
+    // Đặt giá: tổng tạm giữ 1500 + 2000 = 3500 -> số dư còn 6500
+    bidManager.placeBid(auctionPay.getId(), winner.getId(), new BigDecimal("1500"));
+    bidManager.placeBid(auctionForfeit.getId(), winner.getId(), new BigDecimal("2000"));
+    assertEquals(0, new BigDecimal("6500").compareTo(winner.getBalance()));
+
+    // Chưa FINISHED thì không thể thanh toán hoặc bỏ nhận hàng
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auctionManager.payAuction(auctionPay.getId(), winner.getId()));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auctionManager.forfeitAuction(auctionForfeit.getId(), winner.getId()));
+
+    auctionManager.closeAuction(auctionPay.getId(), seller.getId(), false);
+    auctionManager.closeAuction(auctionForfeit.getId(), seller.getId(), false);
+    assertEquals(0, BigDecimal.ZERO.compareTo(seller.getRevenue()));
+
+    // Người không thắng không được thanh toán hoặc bỏ nhận hàng
+    assertThrows(AuthenticationException.class,
+        () -> auctionManager.payAuction(auctionPay.getId(), stranger.getId()));
+    assertThrows(AuthenticationException.class,
+        () -> auctionManager.forfeitAuction(auctionForfeit.getId(), stranger.getId()));
+
+    // Thanh toán thành công -> PAID, cộng doanh thu 1500 cho người bán
+    auctionManager.payAuction(auctionPay.getId(), winner.getId());
+    assertEquals(AuctionStatus.PAID, auctionPay.getStatus());
+    assertEquals(0, new BigDecimal("1500").compareTo(seller.getRevenue()));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auctionManager.payAuction(auctionPay.getId(), winner.getId()));
+
+    // Bỏ nhận hàng -> CANCELED, phạt 40% của 1000 = 400 (cộng cho seller -> 1900), hoàn 1600 cho winner (-> 8100)
+    BigDecimal penalty = auctionManager.forfeitAuction(auctionForfeit.getId(), winner.getId());
+    assertEquals(0, new BigDecimal("400").compareTo(penalty));
+    assertEquals(AuctionStatus.CANCELED, auctionForfeit.getStatus());
+    assertEquals(0, new BigDecimal("8100").compareTo(winner.getBalance()));
+    assertEquals(0, new BigDecimal("1900").compareTo(seller.getRevenue()));
+    assertThrows(IllegalAuctionStateException.class,
+        () -> auctionManager.forfeitAuction(auctionForfeit.getId(), winner.getId()));
   }
 
   /** Kiểm tra tickLifecycle tự chuyển PENDING -> RUNNING và RUNNING/PENDING quá hạn -> FINISHED/CANCELED. */
@@ -314,7 +376,7 @@ class AuctionManagerTest {
     assertEquals(AuctionStatus.CANCELED, expiredNoBid.getStatus());
     assertEquals(AuctionStatus.FINISHED, expiredWithWinner.getStatus());
     assertEquals(AuctionStatus.CANCELED, missedWindow.getStatus());
-    assertEquals(0, new BigDecimal("350").compareTo(seller.getRevenue()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(seller.getRevenue()));
 
     verify(observer, never()).onAuctionClosed(toStart);
     verify(observer, times(1)).onAuctionClosed(expiredNoBid);

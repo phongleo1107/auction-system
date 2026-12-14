@@ -8,33 +8,34 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P1 - Cao] [Frontend / Model] Bổ sung các loại sản phẩm trên giao diện đấu giá:**
-  - Bổ sung đầy đủ các loại sản phẩm (`ItemCategory`: `ELECTRONICS`, `ART`, `VEHICLE`, `OTHER`) và các trường thuộc tính tương ứng trong giao diện đấu giá theo hợp đồng `ItemFactory` (`brand`, `model`, `warrantyMonths`, `artist`, `yearCreated`, `medium`, `make`, `year`, `mileageKm`).
-- [ ] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (phối hợp Phong & Tú):**
-  - Bổ sung trường lưu thông tin ảnh trên `Item` (ví dụ `imageUrl` hoặc `imageData`) để đồng bộ qua JSON giữa người bán và máy bidder, thay cho việc lưu cục bộ ở Client.
-  - Phối hợp chốt trường `step` trên `AutoBid` nếu Server hỗ trợ bước nhảy tùy chỉnh cho đặt giá tự động.
+- [ ] **[P1 - Cao] [Model / SQL] Bổ sung các loại sản phẩm & SQL Schema (`ItemCategory`, `ItemFactory`, `schema.sql`):**
+  - Bổ sung đầy đủ các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` và trường thuộc tính tương ứng theo giao diện đấu giá.
+  - Tạo `src/main/resources/sql/schema.sql`, `docker-compose.yml`, `.env.example` cho MySQL (`items` gồm cột chung + `attributes` `JSON` + `image_url`, `auto_bids` có `step`).
+- [ ] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (`Item`, `AutoBid`, `DataSeeder`):**
+  - Bổ sung `imageUrl` trên `Item`, `step` trên `AutoBid` và cập nhật `DataSeeder` seed idempotent vào MySQL.
 
 ---
 
-## 2. Lê Hải Phong – Lưu trữ In-Memory, Nghiệp vụ, Tài liệu & Kiểm thử
+## 2. Lê Hải Phong – Tầng JDBC DAO (MySQL), Nghiệp vụ, Tài liệu & Kiểm thử
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P0 - Nghiêm trọng] [Hiệu năng / Đa luồng] Lag/đơ hệ thống khi Auto-Bid 900 bước nhảy (`BidManager`, `InMemoryBidTransactionDao`):**
-  - `BidManager.processAutoBids` đang chạy đồng bộ trên luồng `ClientHandler` tối đa `MAX_AUTO_BID_ROUNDS = 1000` vòng, mỗi vòng chỉ tăng đúng 1 `minBidStep` (bỏ qua `step` từ Client) và gọi `notifyBidPlaced(...)` ngay trong `synchronized (bidLock)`, đẩy 900 gói `BID_PLACED` liên tiếp.
-  - `BidManager.markPreviousBidsOutbid` gọi `bidDao.findByAuctionId(auctionId)` ở **mỗi lượt bid**, trong khi `InMemoryBidTransactionDao` dùng `CopyOnWriteArrayList` và `stream().sorted(...).toList()` mỗi lần truy vấn $\Rightarrow$ độ phức tạp $O(N^2 \log N)$ khi có 900 lượt bid.
-  - **Hướng vá:** Tối ưu cấu trúc lưu trữ lịch sử bid (tránh copy mảng `CopyOnWriteArrayList` và sort lại toàn bộ mỗi lượt bid), chỉ cập nhật trạng thái bid dẫn đầu trước đó thay vì quét toàn bộ danh sách, và tính toán bước nhảy/giải quyết cạnh tranh Auto-Bid hiệu quả hơn (hỗ trợ `step` hoặc tính trực tiếp mức giá thắng) để tránh phát hàng trăm broadcast thừa.
-- [ ] **[P0 - Nghiêm trọng] [Bảo mật] Lỗ hổng tự cấp tiền vô hạn khi `REGISTER` (`UserController.java`):**
-  - Commit `640325b` đã xóa kiểm tra giới hạn `initialBalance <= 100000` trong `UserController.register`, cho phép người dùng gửi `"balance"` tùy ý khi đăng ký (trái với mô tả Javadoc và `TIEN_DO.md`).
-  - **Hướng vá:** Khôi phục kiểm tra giới hạn số dư khởi tạo hợp lệ khi đăng ký công khai.
-- [ ] **[P0 - Nghiêm trọng] [Nghiệp vụ] Thanh toán thắng phiên (`PAID`) & Bỏ nhận hàng (`CANCELED` + phạt 40%) chưa có ở Server; Cộng doanh thu sai thời điểm (`AuctionManager.java`):**
-  - `AuctionManager.closeAuction` và `tickLifecycle` đang gọi `creditSellerRevenue(sellerId, finalPrice)` ngay khi phiên vừa chuyển `FINISHED`, trước khi người thắng thanh toán hoặc kể cả khi người thắng bỏ nhận hàng.
-  - Server chưa có xử lý API cho việc người thắng xác nhận thanh toán (`PAID`) hoặc bỏ nhận hàng chịu phí phạt 40% (`CANCELED`).
-  - **Hướng vá:** Bổ sung nghiệp vụ + controller endpoint thanh toán/từ bỏ nhận hàng ở Server và chỉ cộng `creditSellerRevenue` khi người thắng thanh toán thành công.
-- [ ] **[P1 - Cao] [Hợp đồng / Đồng thời] `ControllerHelper.toAuctionMap` & `toItemMap` thiếu thuộc tính con của `Item` và chưa dùng `Auction.getSnapshot()`:**
-  - `toAuctionMap` đang đọc rời rạc `currentPrice`, `currentWinnerId`, `totalBids`, `minNextBid()` ngoài `Auction.getLock()` thay vì dùng `auction.getSnapshot()`.
-  - `toItemMap` và `toAuctionMap` chưa trả các thuộc tính riêng của `Electronics`, `Art`, `Vehicle` và trường ảnh của `Item`.
-  - **Hướng vá:** Dùng `auction.getSnapshot()` trong `toAuctionMap` và bổ sung đầy đủ `attributes` + thông tin ảnh vào DTO trả về.
+- [ ] **[P0 - Nghiêm trọng] [Lưu trữ MySQL] Chuyển tầng lưu trữ sang MySQL qua JDBC (`persistence/db/`, `Jdbc*Dao`, `Service`):**
+  - Thêm `mysql-connector-j` vào `pom.xml`, xây dựng `DatabaseConnection` (an toàn đa luồng, không dùng chung 1 `Connection` static) và 5 lớp `Jdbc*Dao`.
+  - Gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`tryReserve`, `release`, `placeBid`, `OUTBID`, `addRevenue`, `payAuction`, `forfeitAuction`), bọc Transaction khi đặt giá.
+
+- [x] **[P0 - Nghiêm trọng] [Hiệu năng / Đa luồng] Lag/đơ hệ thống khi Auto-Bid 900 bước nhảy (`BidManager`, `InMemoryBidTransactionDao`):**
+  - Đã thay `CopyOnWriteArrayList` + sort mỗi lần đọc trong `InMemoryBidTransactionDao` bằng danh sách đồng bộ riêng theo từng phiên (ghi $O(1)$, `findLatestByAuctionId` $O(1)$, chỉ sort khi mốc thời gian lệch thứ tự).
+  - Đã đổi `BidManager.markPreviousBidOutbid` sang cập nhật trực tiếp bid dẫn đầu gần nhất trong $O(1)$ và đưa `notifyBidPlaced`/`notifyAuctionExtended` ra ngoài `synchronized (bidLock)`.
+  - Đã hỗ trợ `step` tùy chọn trong `BidManager.setAutoBid`/`BidController.setAutoBid` và tính trực tiếp điểm kết thúc cạnh tranh Auto-Bid (`resolveAutoBidDuel`) để rút gọn 900 bước nhảy xuống tối đa 2 lượt bid/broadcast; đã bổ sung unit test trong `BidManagerTest`.
+- [x] **[P0 - Nghiêm trọng] [Bảo mật] Lỗ hổng tự cấp tiền vô hạn khi `REGISTER` (`UserController.java`):**
+  - Đã khôi phục kiểm tra `initialBalance <= 100000` (`MAX_INITIAL_BALANCE`) trong `UserController.register`, giữ nguyên test xác minh trong `ServerControllerTest`.
+- [x] **[P0 - Nghiêm trọng] [Nghiệp vụ] Thanh toán thắng phiên (`PAID`) & Bỏ nhận hàng (`CANCELED` + phạt 40%) chưa có ở Server; Cộng doanh thu sai thời điểm (`AuctionManager.java`):**
+  - Đã bỏ `creditSellerRevenue` khỏi `AuctionManager.closeAuction` và `tickLifecycle` khi phiên vừa chuyển `FINISHED`.
+  - Đã bổ sung `AuctionManager.payAuction` (`FINISHED -> PAID` + cộng doanh thu người bán) và `AuctionManager.forfeitAuction` (`FINISHED -> CANCELED` + phạt 40% giá khởi điểm cộng người bán + hoàn phần dư cho người thắng), cùng endpoint `AuctionController.payAuction` (`PAY_AUCTION`) và `forfeitAuction` (`FORFEIT_AUCTION`). Đã cập nhật `docs/api-design.md`, `AuctionManagerTest`, `AuctionLifecycleIntegrationTest` và `ServerControllerTest` (chờ Vũ Hoàng Anh đăng ký `ActionType` + route `RequestRouter`).
+- [x] **[P1 - Cao] [Hợp đồng / Đồng thời] `ControllerHelper.toAuctionMap` & `toItemMap` thiếu thuộc tính con của `Item` và chưa dùng `Auction.getSnapshot()`:**
+  - `ControllerHelper.toAuctionMap` đã dùng `auction.getSnapshot()` cho `currentPrice`, `currentWinnerId`, `totalBids`, `endTime`, `minNextBid` và tính `remainingSeconds` nhất quán.
+  - `ControllerHelper.toItemMap` và `toAuctionMap` đã trả đầy đủ `attributes` của `Electronics`, `Art`, `Vehicle` và `imageUrl` (lưu tại `ItemManager` khi `CREATE_ITEM` truyền `imageUrl`/`imagePath`); đã bổ sung test trong `ServerControllerTest`.
 
 ---
 
