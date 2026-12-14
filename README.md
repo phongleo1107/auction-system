@@ -55,7 +55,8 @@ Chi tiết thiết kế xem thêm tại [`docs/packages.md`](docs/packages.md), 
 
 ```text
 auction-system/
-├── docs/                           # Tài liệu thiết kế (packages, api-design, lock-ordering)
+├── diagrams/                       # Sơ đồ Mermaid kiến trúc, luồng dữ liệu & tuần tự (ClassAndEntity, ServiceAndDao, NetworkAndServer, JavaFXClient)
+├── docs/                           # Tài liệu thiết kế (packages, api-design, lock-ordering, PRD)
 ├── pom.xml                         # Cấu hình Maven, JavaFX 21, Gson, JUnit 5, Mockito, Shade profiles
 ├── README.md                       # Tài liệu hướng dẫn build, chạy và demo hệ thống
 └── src/
