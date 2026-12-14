@@ -48,7 +48,7 @@ Mỗi `ClientHandler` giữ một `Session` (`userId`, `username`, `role`). `Req
 | Level | Yêu cầu | Action tiêu biểu |
 | --- | --- | --- |
 | `PUBLIC` | Không cần đăng nhập | `PING`, `LOGIN`, `REGISTER`, `LIST_AUCTIONS`, `GET_AUCTION`, `BID_HISTORY`, `WATCH_AUCTION`, `UNWATCH_AUCTION` |
-| `USER` | Đã đăng nhập | `LOGOUT`, `GET_PROFILE`, `UPDATE_PASSWORD`, `TOP_UP`, `CREATE_ITEM`, `MY_ITEMS`, `CREATE_AUCTION`, `MY_AUCTIONS`, `CLOSE_MY_AUCTION`, `PLACE_BID`, `SET_AUTO_BID`, `CANCEL_AUTO_BID` |
+| `USER` | Đã đăng nhập | `LOGOUT`, `GET_PROFILE`, `UPDATE_PASSWORD`, `TOP_UP`, `CREATE_ITEM`, `MY_ITEMS`, `CREATE_AUCTION`, `MY_AUCTIONS`, `CLOSE_MY_AUCTION`, `PAY_AUCTION`, `FORFEIT_AUCTION`, `PLACE_BID`, `SET_AUTO_BID`, `CANCEL_AUTO_BID` |
 | `ADMIN` | Đăng nhập + `Role.ADMIN` | `LIST_USERS`, `BAN_USER`, `UNBAN_USER`, `ADMIN_CLOSE_AUCTION` |
 
 ---
@@ -138,6 +138,8 @@ Khi Client theo dõi một phiên đấu giá, `AuctionEventManager` implement `
 | `CREATE_AUCTION` | `AuctionController` | `itemId`, `minBidStep`, `startTime?`, `endTime?` hoặc `durationMinutes` | Auction DTO |
 | `MY_AUCTIONS` | `AuctionController` | *(trống, dùng `Session`)* | `List<Auction DTO>` |
 | `CLOSE_MY_AUCTION` | `AuctionController` | `auctionId` | Auction DTO |
+| `PAY_AUCTION` | `AuctionController` | `auctionId` | Auction DTO (`status = PAID`, kèm thông tin số dư mới nếu có) |
+| `FORFEIT_AUCTION` | `AuctionController` | `auctionId` | Auction DTO (`status = CANCELED`, trừ phí phạt 40%) |
 | `PLACE_BID` | `BidController` | `auctionId`, `amount` | Bid DTO (`id`, `bidId`, `auctionId`, `bidderId`, `bidderName`, `amount`, `bidTime`, `status`, `currentPrice`, `totalBids`) |
 | `SET_AUTO_BID` | `BidController` | `auctionId`, `maxAmount` | AutoBid DTO (`id`, `auctionId`, `bidderId`, `maxAmount`, `active`) |
 | `CANCEL_AUTO_BID` | `BidController` | `auctionId` | `{ "auctionId": "..." }` |
