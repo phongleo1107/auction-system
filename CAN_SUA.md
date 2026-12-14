@@ -42,10 +42,10 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P1 - Cao] [Đồng thời / Mạng] `ClientHandler.out` thiếu từ khóa `volatile` (`ClientHandler.java`):**
+- [x] **[P1 - Cao] [Đồng thời / Mạng] `ClientHandler.out` thiếu từ khóa `volatile` (`ClientHandler.java`):**
   - Dòng 29 hiện khai báo `private PrintWriter out;` (thiếu `volatile` dù Javadoc và mô tả trước đó ghi đã thêm), trong khi `close()` gán `this.out = null` không đồng bộ với `synchronized send(...)`.
   - **Hướng vá:** Thêm `volatile` cho `out` (hoặc đồng bộ hóa truy cập `out` giữa `send()` và `close()`).
-- [ ] **[P1 - Cao] [Protocol / Routing] Bổ sung route & `ActionType` cho thanh toán / bỏ nhận hàng và chống nghẽn broadcast:**
+- [x] **[P1 - Cao] [Protocol / Routing] Bổ sung route & `ActionType` cho thanh toán / bỏ nhận hàng và chống nghẽn broadcast:**
   - Thêm `ActionType` và đăng ký route `AuthLevel.USER` trong `RequestRouter` cho thao tác thanh toán thắng phiên / từ bỏ nhận hàng (phối hợp Phong & Tú).
   - Phối hợp kiểm soát luồng đẩy `BID_PLACED` trong `AuctionEventManager` khi Auto-Bid phát sinh nhiều sự kiện liên tiếp.
 
