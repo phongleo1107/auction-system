@@ -39,10 +39,10 @@ Xây dựng tầng kết nối & lưu trữ **MySQL qua JDBC** (`persistence/db/
 
 ### Công việc cần làm
 
-- [ ] Thêm dependency `mysql-connector-j` vào `pom.xml` và xây dựng `persistence/db/DatabaseConnection.java` (mở connection an toàn theo từng thao tác/pool, không dùng chung 1 `Connection` static giữa các luồng).
-- [ ] Triển khai `JdbcUserDao`, `JdbcItemDao`, `JdbcAuctionDao`, `JdbcBidTransactionDao`, `JdbcAutoBidDao` thay thế `InMemory*Dao` mặc định trong các Manager khi chạy Server (giữ `InMemory*Dao` cho unit test).
-- [ ] Bổ sung gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`BidManager`: `tryReserve`, `release`, `placeBid`, `OUTBID`; `AuctionManager`: `addRevenue`, chuyển trạng thái phiên, `payAuction`, `forfeitAuction`) và bọc Transaction khi đặt giá.
-- [ ] Bổ sung kiểm thử tích hợp xác minh dữ liệu bền vững trên MySQL.
+- [x] Thêm dependency `mysql-connector-j` vào `pom.xml` và xây dựng `persistence/db/DatabaseConnection.java` (mở connection an toàn theo từng thao tác/pool, không dùng chung 1 `Connection` static giữa các luồng).
+- [x] Triển khai `JdbcUserDao`, `JdbcItemDao`, `JdbcAuctionDao`, `JdbcBidTransactionDao`, `JdbcAutoBidDao` thay thế `InMemory*Dao` mặc định trong các Manager khi chạy Server (giữ `InMemory*Dao` cho unit test).
+- [x] Bổ sung gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`BidManager`: `tryReserve`, `release`, `placeBid`, `OUTBID`; `AuctionManager`: `addRevenue`, chuyển trạng thái phiên, `payAuction`, `forfeitAuction`) và bọc Transaction khi đặt giá.
+- [x] Bổ sung kiểm thử tích hợp xác minh dữ liệu bền vững trên MySQL.
 
 ---
 

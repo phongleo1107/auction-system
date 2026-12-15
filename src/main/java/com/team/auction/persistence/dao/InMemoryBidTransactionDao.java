@@ -56,6 +56,20 @@ public class InMemoryBidTransactionDao implements BidTransactionDao {
     private boolean sorted = true;
 
     synchronized void append(BidTransaction bid) {
+      String bidId = bid.getId();
+      if (bidId != null && !bids.isEmpty()) {
+        int lastIdx = bids.size() - 1;
+        if (bidId.equals(bids.get(lastIdx).getId())) {
+          bids.set(lastIdx, bid);
+          return;
+        }
+        for (int i = lastIdx - 1; i >= 0; i--) {
+          if (bidId.equals(bids.get(i).getId())) {
+            bids.set(i, bid);
+            return;
+          }
+        }
+      }
       if (!bids.isEmpty() && sorted) {
         LocalDateTime lastTime = bids.get(bids.size() - 1).getBidTime();
         LocalDateTime nextTime = bid.getBidTime();

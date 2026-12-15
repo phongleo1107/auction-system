@@ -17,6 +17,7 @@ import java.util.logging.Logger;
 
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.config.AppConfig;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.protocol.Response;
 import com.team.auction.server.observer.AuctionEventManager;
 import com.team.auction.service.AuctionManager;
@@ -47,9 +48,35 @@ public class ServerMain {
    */
 
   public static void main(String[] args) {
+    configureStorage();
     ServerMain server = new ServerMain();
     Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "server-shutdown"));
     server.start(AppConfig.getServerPort());
+  }
+
+  /**
+   * Mục tiêu: Cấu hình tầng lưu trữ MySQL (JDBC) mặc định khi khởi chạy Server thực tế.
+   * Lý do: Đảm bảo dữ liệu bền vững qua MySQL, đồng thời cho phép chuyển STORAGE_MODE=memory khi cần.
+   * Triển khai: Kiểm tra AppConfig.getStorageMode(), test kết nối MySQL và gọi DatabaseConnection.configureServices().
+   */
+  public static void configureStorage() {
+    String mode = AppConfig.getStorageMode();
+    if ("memory".equalsIgnoreCase(mode)) {
+      DatabaseConnection.resetDefault();
+      log.info("Khởi chạy Server với chế độ lưu trữ In-Memory (STORAGE_MODE=memory)");
+      return;
+    }
+
+    DatabaseConnection db = DatabaseConnection.fromConfig();
+    if (!db.testConnection()) {
+      String message = "Không thể kết nối MySQL tại " + db.getUrl()
+          + ". Hãy chạy 'docker compose up -d' để khởi động MySQL hoặc đặt STORAGE_MODE=memory.";
+      log.severe(message);
+      throw new IllegalStateException(message);
+    }
+
+    DatabaseConnection.configureServices(db);
+    log.info("Đã kết nối MySQL JDBC thành công tại " + db.getUrl());
   }
 
   /**

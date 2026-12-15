@@ -19,6 +19,7 @@ import com.team.auction.persistence.dao.AutoBidDao;
 import com.team.auction.persistence.dao.BidTransactionDao;
 import com.team.auction.persistence.dao.InMemoryAutoBidDao;
 import com.team.auction.persistence.dao.InMemoryBidTransactionDao;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.util.AppLogger;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -214,91 +215,104 @@ public final class BidManager {
       throw new InvalidBidException("Giá đặt phải lớn hơn 0");
     }
 
-    Auction auction = AuctionManager.getInstance().findById(auctionId)
-        .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
-    User bidder = UserManager.getInstance().findById(bidderId)
-        .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + bidderId));
-
-    if (bidder.getStatus() == UserStatus.BANNED) {
-      throw new AuthenticationException("Tài khoản đã bị khóa");
-    }
-    if (bidderId.equals(auction.getSellerId())) {
-      throw new InvalidBidException("Người bán không thể tự đặt giá cho phiên của mình");
-    }
-
+    final Auction[] auctionHolder = new Auction[1];
+    final LocalDateTime[] extendedEndTimeHolder = new LocalDateTime[1];
     BidTransaction transaction;
-    LocalDateTime extendedEndTime = null;
 
     Object bidLock = auctionBidLocks.computeIfAbsent(auctionId, ignored -> new Object());
     synchronized (bidLock) {
-      BigDecimal reserveAmount = amount;
-      auction.getLock().lock();
-      try {
-        if (bidderId.equals(auction.getCurrentWinnerId())) {
-          reserveAmount = amount.subtract(auction.getCurrentPrice()).max(BigDecimal.ZERO);
+      transaction = DatabaseConnection.runInTransactionIfEnabled(() -> {
+        Auction auction = AuctionManager.getInstance().findById(auctionId)
+            .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+        User bidder = UserManager.getInstance().findById(bidderId)
+            .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng: " + bidderId));
+
+        if (bidder.getStatus() == UserStatus.BANNED) {
+          throw new AuthenticationException("Tài khoản đã bị khóa");
         }
-      } finally {
-        auction.getLock().unlock();
-      }
-
-      if (reserveAmount.signum() > 0 && !bidder.tryReserve(reserveAmount)) {
-        throw new InsufficientBalanceException("Số dư tài khoản không đủ để đặt giá");
-      }
-
-      String previousWinnerId = null;
-      BigDecimal previousPrice = null;
-      int previousTotalBids = 0;
-      boolean bidAccepted = false;
-
-      auction.getLock().lock();
-      try {
-        if (auction.getStatus() != AuctionStatus.RUNNING) {
-          throw new AuctionClosedException("Phiên đấu giá không ở trạng thái đang diễn ra");
-        }
-        LocalDateTime now = LocalDateTime.now();
-        if (auction.getEndTime() != null && !now.isBefore(auction.getEndTime())) {
-          throw new AuctionClosedException("Phiên đấu giá đã hết thời gian");
+        if (bidderId.equals(auction.getSellerId())) {
+          throw new InvalidBidException("Người bán không thể tự đặt giá cho phiên của mình");
         }
 
-        previousWinnerId = auction.getCurrentWinnerId();
-        previousPrice = auction.getCurrentPrice();
-        previousTotalBids = auction.getTotalBids();
-
-        transaction = auction.placeBid(bidderId, amount);
-        bidAccepted = true;
-
-        if (previousTotalBids > 0) {
-          markPreviousBidOutbid(auctionId);
+        BigDecimal reserveAmount = amount;
+        auction.getLock().lock();
+        try {
+          if (bidderId.equals(auction.getCurrentWinnerId())) {
+            reserveAmount = amount.subtract(auction.getCurrentPrice()).max(BigDecimal.ZERO);
+          }
+        } finally {
+          auction.getLock().unlock();
         }
-        bidDao.save(transaction);
-        latestValidBids.put(auctionId, transaction);
 
-        LocalDateTime endTime = auction.getEndTime();
-        if (endTime != null) {
-          long remainingSeconds = Duration.between(now, endTime).getSeconds();
-          if (remainingSeconds <= AppConfig.SNIPING_THRESHOLD_SECONDS) {
-            auction.extend(AppConfig.SNIPING_EXTENSION_SECONDS);
-            extendedEndTime = auction.getEndTime();
+        if (reserveAmount.signum() > 0 && !bidder.tryReserve(reserveAmount)) {
+          throw new InsufficientBalanceException("Số dư tài khoản không đủ để đặt giá");
+        }
+
+        String previousWinnerId = null;
+        BigDecimal previousPrice = null;
+        int previousTotalBids = 0;
+        boolean bidAccepted = false;
+        BidTransaction createdTx;
+
+        auction.getLock().lock();
+        try {
+          if (auction.getStatus() != AuctionStatus.RUNNING) {
+            throw new AuctionClosedException("Phiên đấu giá không ở trạng thái đang diễn ra");
+          }
+          LocalDateTime now = LocalDateTime.now();
+          if (auction.getEndTime() != null && !now.isBefore(auction.getEndTime())) {
+            throw new AuctionClosedException("Phiên đấu giá đã hết thời gian");
+          }
+
+          previousWinnerId = auction.getCurrentWinnerId();
+          previousPrice = auction.getCurrentPrice();
+          previousTotalBids = auction.getTotalBids();
+
+          createdTx = auction.placeBid(bidderId, amount);
+          bidAccepted = true;
+
+          LocalDateTime endTime = auction.getEndTime();
+          if (endTime != null) {
+            long remainingSeconds = Duration.between(now, endTime).getSeconds();
+            if (remainingSeconds <= AppConfig.SNIPING_THRESHOLD_SECONDS) {
+              auction.extend(AppConfig.SNIPING_EXTENSION_SECONDS);
+              extendedEndTimeHolder[0] = auction.getEndTime();
+            }
+          }
+
+          if (reserveAmount.signum() > 0) {
+            UserManager.getInstance().save(bidder);
+          }
+          AuctionManager.getInstance().save(auction);
+          if (previousTotalBids > 0) {
+            markPreviousBidOutbid(auctionId);
+          }
+          bidDao.save(createdTx);
+          latestValidBids.put(auctionId, createdTx);
+        } finally {
+          auction.getLock().unlock();
+          if (!bidAccepted && reserveAmount.signum() > 0) {
+            bidder.release(reserveAmount);
           }
         }
-      } finally {
-        auction.getLock().unlock();
-        if (!bidAccepted && reserveAmount.signum() > 0) {
-          bidder.release(reserveAmount);
-        }
-      }
 
-      if (previousTotalBids > 0 && previousWinnerId != null && previousPrice != null
-          && !previousWinnerId.equals(bidderId)) {
-        final BigDecimal refundAmount = previousPrice;
-        UserManager.getInstance().findById(previousWinnerId)
-            .ifPresent(prevWinner -> prevWinner.release(refundAmount));
-      }
+        if (previousTotalBids > 0 && previousWinnerId != null && previousPrice != null
+            && !previousWinnerId.equals(bidderId)) {
+          final BigDecimal refundAmount = previousPrice;
+          UserManager.getInstance().findById(previousWinnerId).ifPresent(prevWinner -> {
+            prevWinner.release(refundAmount);
+            UserManager.getInstance().save(prevWinner);
+          });
+        }
+
+        auctionHolder[0] = auction;
+        return createdTx;
+      });
     }
 
-    notifyBidPlaced(auction, transaction);
-    if (extendedEndTime != null) {
-      notifyAuctionExtended(auction, extendedEndTime);
+    notifyBidPlaced(auctionHolder[0], transaction);
+    if (extendedEndTimeHolder[0] != null) {
+      notifyAuctionExtended(auctionHolder[0], extendedEndTimeHolder[0]);
     }
     return transaction;
   }
@@ -520,18 +534,20 @@ public final class BidManager {
     return auctionId + ":" + bidderId;
   }
 
-  /** Đánh dấu lượt đặt giá dẫn đầu trước đó của phiên thành OUTBID trong O(1). */
+  /** Đánh dấu lượt đặt giá dẫn đầu trước đó của phiên thành OUTBID trong O(1) và đồng bộ xuống DAO. */
   private void markPreviousBidOutbid(String auctionId) {
     BidTransaction previous = latestValidBids.get(auctionId);
     if (previous != null) {
       if (previous.getStatus() == BidStatus.VALID) {
         previous.setStatus(BidStatus.OUTBID);
+        bidDao.save(previous);
       }
       return;
     }
     bidDao.findLatestByAuctionId(auctionId).ifPresent(latest -> {
       if (latest.getStatus() == BidStatus.VALID) {
         latest.setStatus(BidStatus.OUTBID);
+        bidDao.save(latest);
       }
     });
   }
