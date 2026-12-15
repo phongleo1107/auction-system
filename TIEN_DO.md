@@ -80,7 +80,7 @@ Khắc phục triệt để lỗi đơ UI khi nhận nhiều push, kết nối c
 
 ### Công việc cần làm
 
-- [ ] Sửa `BiddingController.onBidPlacedPush` / `refreshChartAndHistoryViews` để không vẽ lại toàn bộ `AreaChart` ở mỗi push (tránh đơ UI khi nhận nhiều `BID_PLACED`).
-- [ ] Kết nối `handlePayWinner()` và `handleForfeitWinner()` với API thật trên Server (`PAY_AUCTION`, `FORFEIT_AUCTION`) thay vì đổi trạng thái giả lập cục bộ.
-- [ ] Đồng bộ form tạo `Item` & đặt giá khớp toàn bộ `attributes` của Toàn; bổ sung chọn lịch tạo phiên (`startTime`, `endTime`) ở `SellerDashboardController`; dùng `imageUrl` từ Server thay cho `localItemImages`.
+- [x] Sửa `BiddingController.onBidPlacedPush` / `refreshChartAndHistoryViews` để không vẽ lại toàn bộ `AreaChart` ở mỗi push (tránh đơ UI khi nhận nhiều `BID_PLACED`).
+- [x] Kết nối `handlePayWinner()` và `handleForfeitWinner()` với API thật trên Server (`PAY_AUCTION`, `FORFEIT_AUCTION`) thay vì đổi trạng thái giả lập cục bộ.
+- [x] Đồng bộ form tạo `Item` & đặt giá khớp toàn bộ `attributes` của Toàn; bổ sung chọn lịch tạo phiên (`startTime`, `endTime`) ở `SellerDashboardController`; dùng `imageUrl` từ Server thay cho `localItemImages`.
 - [ ] Quay video demo hệ thống (4–6 phút) và cập nhật link vào `README.md`.

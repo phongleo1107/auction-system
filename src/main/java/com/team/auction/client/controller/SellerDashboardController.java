@@ -4,10 +4,18 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.ProductImageCodec;
+import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -19,7 +27,9 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -28,6 +38,8 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 /**
@@ -47,8 +59,20 @@ public class SellerDashboardController {
   @FXML protected TextArea itemDescriptionArea;
   @FXML protected TextField itemStartPriceField;
   @FXML protected ComboBox<String> conditionComboBox;
+  @FXML protected VBox electronicsAttrsBox;
   @FXML protected TextField itemBrandField;
   @FXML protected TextField itemModelField;
+  @FXML protected TextField itemWarrantyField;
+  @FXML protected VBox artAttrsBox;
+  @FXML protected TextField artArtistField;
+  @FXML protected TextField artYearField;
+  @FXML protected TextField artMediumField;
+  @FXML protected VBox vehicleAttrsBox;
+  @FXML protected TextField vehicleMakeField;
+  @FXML protected TextField vehicleModelField;
+  @FXML protected TextField vehicleYearField;
+  @FXML protected TextField vehicleMileageField;
+  @FXML protected Label otherAttrsLabel;
   @FXML protected ImageView itemImagePreview;
   @FXML protected Button createItemButton;
   @FXML protected Label itemMessageLabel;
@@ -68,10 +92,15 @@ public class SellerDashboardController {
   @FXML protected TextField auctionItemIdField;
   @FXML protected TextField auctionDurationField;
   @FXML protected TextField auctionStepField;
+  @FXML protected CheckBox scheduleStartCheckBox;
+  @FXML protected HBox scheduleInputsBox;
+  @FXML protected DatePicker auctionStartDatePicker;
+  @FXML protected TextField auctionStartTimeField;
   @FXML protected Button createAuctionButton;
   @FXML protected Label auctionMessageLabel;
 
   protected String selectedImageUri;
+  protected String selectedImageDataUri;
 
   /**
    * Mục tiêu: Khởi tạo các lựa chọn ComboBox, bộ định dạng tiền và thông tin doanh thu trên TopBar.
@@ -84,10 +113,20 @@ public class SellerDashboardController {
       categoryComboBox.setItems(
           FXCollections.observableArrayList("ELECTRONICS", "ART", "VEHICLE", "OTHER"));
       categoryComboBox.getSelectionModel().selectFirst();
+      categoryComboBox.valueProperty().addListener(
+          (obs, oldVal, newVal) -> updateAttributeFieldsForCategory(newVal));
+      updateAttributeFieldsForCategory(categoryComboBox.getValue());
     }
     if (conditionComboBox != null) {
       conditionComboBox.setItems(FXCollections.observableArrayList("NEW", "LIKE_NEW", "USED"));
       conditionComboBox.getSelectionModel().selectFirst();
+    }
+    LocalDateTime defaultSchedule = LocalDateTime.now().plusMinutes(10);
+    if (auctionStartDatePicker != null) {
+      auctionStartDatePicker.setValue(defaultSchedule.toLocalDate());
+    }
+    if (auctionStartTimeField != null) {
+      auctionStartTimeField.setText(defaultSchedule.format(DateTimeFormatter.ofPattern("HH:mm")));
     }
     MoneyInputFormatter.attach(itemStartPriceField);
     MoneyInputFormatter.attach(auctionStepField);
@@ -280,24 +319,67 @@ public class SellerDashboardController {
   }
 
   /**
-   * Mục tiêu: Mở hộp thoại FileChooser chọn ảnh sản phẩm từ máy tính và hiển thị ảnh xem trước.
-   * Lý do: Giúp người bán trực quan kiểm tra ảnh sản phẩm trước khi đăng lên hệ thống.
-   * Triển khai: Lọc định dạng ảnh phổ biến, lưu URI vào selectedImageUri và nạp lên itemImagePreview.
+   * Mục tiêu: Ẩn/hiện các ô nhập thuộc tính sản phẩm khớp với từng danh mục trong ItemFactory.
+   * Lý do: Mỗi danh mục (ELECTRONICS, ART, VEHICLE, OTHER) có bộ thuộc tính riêng biệt theo mô hình Item.
+   * Triển khai: Bật visible và managed cho duy nhất nhóm VBox/Label tương ứng với danh mục đang chọn.
+   */
+  protected void updateAttributeFieldsForCategory(String category) {
+    String cat = category != null ? category.trim().toUpperCase(Locale.ROOT) : "OTHER";
+    boolean isElec = "ELECTRONICS".equals(cat);
+    boolean isArt = "ART".equals(cat);
+    boolean isVeh = "VEHICLE".equals(cat);
+    boolean isOther = !isElec && !isArt && !isVeh;
+
+    setNodeVisible(electronicsAttrsBox, isElec);
+    setNodeVisible(artAttrsBox, isArt);
+    setNodeVisible(vehicleAttrsBox, isVeh);
+    setNodeVisible(otherAttrsLabel, isOther);
+  }
+
+  /** Bật/tắt hiển thị khu vực chọn ngày giờ bắt đầu khi người bán bật chế độ lên lịch phiên. */
+  @FXML
+  public void handleScheduleToggle() {
+    boolean scheduled = scheduleStartCheckBox != null && scheduleStartCheckBox.isSelected();
+    setNodeVisible(scheduleInputsBox, scheduled);
+  }
+
+  /** Đặt đồng bộ thuộc tính visible và managed cho một Node JavaFX. */
+  private void setNodeVisible(javafx.scene.Node node, boolean visible) {
+    if (node != null) {
+      node.setVisible(visible);
+      node.setManaged(visible);
+    }
+  }
+
+  /**
+   * Mục tiêu: Mở hộp thoại FileChooser chọn ảnh sản phẩm từ máy tính, nén Base64 gọn nhẹ và hiển thị ảnh xem trước.
+   * Lý do: Mã hóa ảnh thành Data URI giúp mọi máy Bidder qua mạng LAN nhận và hiển thị được đúng ảnh sản phẩm.
+   * Triển khai: Lọc định dạng ảnh phổ biến, gọi ProductImageCodec.encodeFileToDataUri() và nạp lên itemImagePreview.
    */
   @FXML
   public void handleChooseItemImage() {
     FileChooser chooser = new FileChooser();
     chooser.setTitle("Chọn ảnh sản phẩm");
-    chooser.getExtensionFilters().add(
+    chooser.getExtensionFilters().addAll(
         new FileChooser.ExtensionFilter(
-            "Ảnh (*.png, *.jpg, *.jpeg, *.gif)", "*.png", "*.jpg", "*.jpeg", "*.gif"));
+            "Ảnh (*.png, *.jpg, *.jpeg, *.gif, *.bmp)",
+            "*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.gif", "*.GIF", "*.bmp", "*.BMP"),
+        new FileChooser.ExtensionFilter("Tất cả tệp", "*.*"));
 
     File file = chooser.showOpenDialog(ClientApp.getPrimaryStage());
     if (file != null && file.exists()) {
       selectedImageUri = file.toURI().toString();
+      try {
+        selectedImageDataUri = ProductImageCodec.encodeFileToDataUri(file);
+      } catch (IOException e) {
+        selectedImageDataUri = null;
+      }
       if (itemImagePreview != null) {
-        Image img = new Image(selectedImageUri, 60, 60, true, true);
-        if (!img.isError()) {
+        Image img = selectedImageDataUri != null
+            ? ProductImageCodec.loadJavaFxImage(selectedImageDataUri)
+            : new Image(selectedImageUri, 60, 60, true, true);
+        if (img != null && !img.isError()) {
+          itemImagePreview.setSmooth(true);
           itemImagePreview.setImage(img);
         }
       }
@@ -306,9 +388,9 @@ public class SellerDashboardController {
   }
 
   /**
-   * Mục tiêu: Kiểm tra dữ liệu nhập và gửi yêu cầu CREATE_ITEM bất đồng bộ lên Server.
-   * Lý do: Tạo sản phẩm mới không chặn JavaFX Application Thread và báo kết quả ngay dưới nút.
-   * Triển khai: Gọi validateNewItem(...), đóng gói payload JSON, gửi qua ClientModel và xóa trắng form khi thành công.
+   * Mục tiêu: Kiểm tra dữ liệu nhập, đóng gói attributes đúng hợp đồng ItemFactory và gửi CREATE_ITEM bất đồng bộ.
+   * Lý do: Tạo sản phẩm mới đúng thuộc tính từng danh mục và đồng bộ ảnh sản phẩm tới mọi máy Bidder.
+   * Triển khai: Gọi validateNewItem(...), buildCategoryAttributes(...), nhúng ảnh Base64 vào description và gửi qua ClientModel.
    */
   @FXML
   public void handleCreateItem() {
@@ -316,14 +398,20 @@ public class SellerDashboardController {
     String name = itemNameField != null ? itemNameField.getText().trim() : "";
     String description = itemDescriptionArea != null ? itemDescriptionArea.getText().trim() : "";
     String condition = conditionComboBox != null ? conditionComboBox.getValue() : "NEW";
-    String brand = itemBrandField != null ? itemBrandField.getText().trim() : "";
-    String modelAttr = itemModelField != null ? itemModelField.getText().trim() : "";
     BigDecimal startPrice = MoneyInputFormatter.parseAmount(
         itemStartPriceField != null ? itemStartPriceField.getText().trim() : "");
 
     String error = validateNewItem(name, category, condition, startPrice);
     if (error != null) {
       setLabelMessage(itemMessageLabel, error, true);
+      return;
+    }
+
+    Map<String, Object> attributes;
+    try {
+      attributes = collectCategoryAttributes(category);
+    } catch (IllegalArgumentException e) {
+      setLabelMessage(itemMessageLabel, e.getMessage(), true);
       return;
     }
 
@@ -336,6 +424,9 @@ public class SellerDashboardController {
     setButtonDisabled(createItemButton, true);
     setLabelMessage(itemMessageLabel, "Đang thêm sản phẩm...", false);
 
+    final String imageDataSnapshot = selectedImageDataUri;
+    final String imageUriSnapshot = selectedImageUri;
+
     Thread worker = new Thread(() -> {
       try {
         Map<String, Object> payload = new HashMap<>();
@@ -344,19 +435,14 @@ public class SellerDashboardController {
         payload.put("description", description);
         payload.put("startingPrice", startPrice);
         payload.put("condition", condition);
-        Map<String, Object> attributes = new HashMap<>();
-        if (!brand.isBlank()) {
-          attributes.put("brand", brand);
-        }
-        if (!modelAttr.isBlank()) {
-          attributes.put("model", modelAttr);
-        }
         if (!attributes.isEmpty()) {
           payload.put("attributes", attributes);
         }
-        String imageUriSnapshot = selectedImageUri;
-        if (imageUriSnapshot != null && !imageUriSnapshot.isBlank()) {
-          payload.put("imageUrl", imageUriSnapshot);
+        String effectiveImage = (imageDataSnapshot != null && !imageDataSnapshot.isBlank())
+            ? imageDataSnapshot
+            : imageUriSnapshot;
+        if (effectiveImage != null && !effectiveImage.isBlank()) {
+          payload.put("imageUrl", effectiveImage);
         }
 
         Response res = model.sendAndWait(ActionType.CREATE_ITEM.name(), payload, RESPONSE_TIMEOUT_MS);
@@ -365,14 +451,14 @@ public class SellerDashboardController {
           return;
         }
         if (res.isSuccess()) {
-          if (imageUriSnapshot != null && !imageUriSnapshot.isBlank()) {
-            model.putLocalItemImage(name, imageUriSnapshot);
+          if (effectiveImage != null && !effectiveImage.isBlank()) {
+            model.putLocalItemImage(name, effectiveImage);
             if (res.getData() instanceof Map<?, ?> createdMap) {
               Object rawId = createdMap.containsKey("itemId")
                   ? createdMap.get("itemId")
                   : createdMap.get("id");
               if (rawId != null && !rawId.toString().isBlank()) {
-                model.putLocalItemImage(rawId.toString(), imageUriSnapshot);
+                model.putLocalItemImage(rawId.toString(), effectiveImage);
               }
             }
           }
@@ -397,9 +483,103 @@ public class SellerDashboardController {
     worker.start();
   }
 
+  /** Đọc và kiểm tra hợp lệ bản đồ thuộc tính theo danh mục đang chọn trên form. */
+  private Map<String, Object> collectCategoryAttributes(String category) {
+    String cat = category != null ? category.trim().toUpperCase(Locale.ROOT) : "OTHER";
+    if ("ELECTRONICS".equals(cat)) {
+      return buildElectronicsAttributes(
+          safeText(itemBrandField), safeText(itemModelField), safeText(itemWarrantyField));
+    }
+    if ("ART".equals(cat)) {
+      return buildArtAttributes(
+          safeText(artArtistField), safeText(artYearField), safeText(artMediumField));
+    }
+    if ("VEHICLE".equals(cat)) {
+      return buildVehicleAttributes(
+          safeText(vehicleMakeField),
+          safeText(vehicleModelField),
+          safeText(vehicleYearField),
+          safeText(vehicleMileageField));
+    }
+    return Collections.emptyMap();
+  }
+
+  /** Xây dựng bản đồ thuộc tính ELECTRONICS khớp ItemFactory (brand, model, warrantyMonths). */
+  public static Map<String, Object> buildElectronicsAttributes(
+      String brand, String model, String warrantyMonthsText) {
+    Map<String, Object> attrs = new HashMap<>();
+    if (brand != null && !brand.isBlank()) {
+      attrs.put(ItemFactory.ATTR_BRAND, brand.trim());
+    }
+    if (model != null && !model.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MODEL, model.trim());
+    }
+    if (warrantyMonthsText != null && !warrantyMonthsText.isBlank()) {
+      attrs.put(ItemFactory.ATTR_WARRANTY_MONTHS,
+          parseNonNegativeIntField(warrantyMonthsText, "Số tháng bảo hành"));
+    }
+    return attrs;
+  }
+
+  /** Xây dựng bản đồ thuộc tính ART khớp ItemFactory (artist, yearCreated, medium). */
+  public static Map<String, Object> buildArtAttributes(
+      String artist, String yearCreatedText, String medium) {
+    Map<String, Object> attrs = new HashMap<>();
+    if (artist != null && !artist.isBlank()) {
+      attrs.put(ItemFactory.ATTR_ARTIST, artist.trim());
+    }
+    if (yearCreatedText != null && !yearCreatedText.isBlank()) {
+      attrs.put(ItemFactory.ATTR_YEAR_CREATED,
+          parseNonNegativeIntField(yearCreatedText, "Năm sáng tác"));
+    }
+    if (medium != null && !medium.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MEDIUM, medium.trim());
+    }
+    return attrs;
+  }
+
+  /** Xây dựng bản đồ thuộc tính VEHICLE khớp ItemFactory (make, model, year, mileageKm). */
+  public static Map<String, Object> buildVehicleAttributes(
+      String make, String model, String yearText, String mileageKmText) {
+    Map<String, Object> attrs = new HashMap<>();
+    if (make != null && !make.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MAKE, make.trim());
+    }
+    if (model != null && !model.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MODEL, model.trim());
+    }
+    if (yearText != null && !yearText.isBlank()) {
+      attrs.put(ItemFactory.ATTR_YEAR, parseNonNegativeIntField(yearText, "Năm sản xuất"));
+    }
+    if (mileageKmText != null && !mileageKmText.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MILEAGE_KM, parseNonNegativeIntField(mileageKmText, "Số km đã đi"));
+    }
+    return attrs;
+  }
+
+  /** Kiểm tra và chuyển chuỗi nhập liệu thành số nguyên không âm cho các thuộc tính số của Item. */
+  private static int parseNonNegativeIntField(String raw, String fieldLabel) {
+    String cleaned = raw.trim().replace(",", "");
+    try {
+      int value = Integer.parseInt(cleaned);
+      if (value < 0) {
+        throw new IllegalArgumentException(fieldLabel + " không được là số âm!");
+      }
+      return value;
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(fieldLabel + " phải là số nguyên không âm!");
+    }
+  }
+
+  /** Đọc text an toàn từ TextField (trả về chuỗi rỗng nếu null). */
+  private static String safeText(TextField field) {
+    return (field != null && field.getText() != null) ? field.getText().trim() : "";
+  }
+
   /** Xóa trắng các trường nhập liệu trên form Thêm sản phẩm sau khi đăng thành công. */
   private void clearItemForm() {
     selectedImageUri = null;
+    selectedImageDataUri = null;
     Platform.runLater(() -> {
       if (itemNameField != null) {
         itemNameField.clear();
@@ -410,11 +590,15 @@ public class SellerDashboardController {
       if (itemStartPriceField != null) {
         itemStartPriceField.clear();
       }
-      if (itemBrandField != null) {
-        itemBrandField.clear();
-      }
-      if (itemModelField != null) {
-        itemModelField.clear();
+      TextField[] attrFields = {
+          itemBrandField, itemModelField, itemWarrantyField,
+          artArtistField, artYearField, artMediumField,
+          vehicleMakeField, vehicleModelField, vehicleYearField, vehicleMileageField
+      };
+      for (TextField tf : attrFields) {
+        if (tf != null) {
+          tf.clear();
+        }
       }
       if (itemImagePreview != null) {
         itemImagePreview.setImage(null);
@@ -548,6 +732,19 @@ public class SellerDashboardController {
       return;
     }
 
+    boolean isScheduled = scheduleStartCheckBox != null && scheduleStartCheckBox.isSelected();
+    LocalDateTime scheduledStart = null;
+    if (isScheduled) {
+      LocalDate date = auctionStartDatePicker != null ? auctionStartDatePicker.getValue() : null;
+      String timeText = auctionStartTimeField != null ? auctionStartTimeField.getText().trim() : "";
+      try {
+        scheduledStart = parseScheduledStartTime(date, timeText, LocalDateTime.now());
+      } catch (IllegalArgumentException e) {
+        setLabelMessage(auctionMessageLabel, e.getMessage(), true);
+        return;
+      }
+    }
+
     int durationMinutes = Integer.parseInt(durationText);
     ClientModel model = ClientModel.getInstance();
     if (!model.isConnected()) {
@@ -558,12 +755,17 @@ public class SellerDashboardController {
     setButtonDisabled(createAuctionButton, true);
     setLabelMessage(auctionMessageLabel, "Đang tạo phiên đấu giá...", false);
 
+    final LocalDateTime finalScheduledStart = scheduledStart;
     Thread worker = new Thread(() -> {
       try {
         Map<String, Object> payload = new HashMap<>();
         payload.put("itemId", itemId);
         payload.put("durationMinutes", durationMinutes);
         payload.put("minBidStep", step);
+        if (finalScheduledStart != null) {
+          payload.put("startTime", finalScheduledStart.toString());
+          payload.put("endTime", finalScheduledStart.plusMinutes(durationMinutes).toString());
+        }
 
         Response res = model.sendAndWait(ActionType.CREATE_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
         if (res == null) {
@@ -571,7 +773,11 @@ public class SellerDashboardController {
           return;
         }
         if (res.isSuccess()) {
-          setLabelMessage(auctionMessageLabel, "✓ Đã tạo phiên đấu giá thành công!", false);
+          String okMsg = finalScheduledStart != null
+              ? "✓ Đã lên lịch phiên đấu giá bắt đầu lúc "
+                  + finalScheduledStart.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + "!"
+              : "✓ Đã tạo phiên đấu giá thành công!";
+          setLabelMessage(auctionMessageLabel, okMsg, false);
           Platform.runLater(() -> {
             if (auctionItemIdField != null) {
               auctionItemIdField.clear();
@@ -594,6 +800,36 @@ public class SellerDashboardController {
     }, "client-create-auction-worker");
     worker.setDaemon(true);
     worker.start();
+  }
+
+  /**
+   * Mục tiêu: Phân tích và kiểm tra hợp lệ ngày/giờ bắt đầu khi người bán lên lịch mở phiên đấu giá.
+   * Lý do: Ngăn lên lịch thời điểm trong quá khứ hoặc sai định dạng HH:mm trước khi gửi yêu cầu CREATE_AUCTION.
+   * Triển khai: Parse LocalTime theo mẫu HH:mm (hoặc HH:mm:ss), ghép với LocalDate và kiểm tra lớn hơn thời điểm hiện tại.
+   */
+  public static LocalDateTime parseScheduledStartTime(
+      LocalDate date, String timeText, LocalDateTime now) {
+    if (date == null) {
+      throw new IllegalArgumentException("Vui lòng chọn ngày bắt đầu phiên!");
+    }
+    if (timeText == null || timeText.isBlank()) {
+      throw new IllegalArgumentException("Vui lòng nhập giờ bắt đầu theo định dạng HH:mm (VD: 14:30)!");
+    }
+    LocalTime time;
+    try {
+      String clean = timeText.trim();
+      time = clean.length() <= 5
+          ? LocalTime.parse(clean, DateTimeFormatter.ofPattern("H:mm"))
+          : LocalTime.parse(clean, DateTimeFormatter.ofPattern("H:mm:ss"));
+    } catch (DateTimeParseException e) {
+      throw new IllegalArgumentException("Giờ bắt đầu không hợp lệ! Hãy nhập theo dạng HH:mm (VD: 14:30).");
+    }
+    LocalDateTime scheduled = LocalDateTime.of(date, time);
+    LocalDateTime reference = now != null ? now : LocalDateTime.now();
+    if (!scheduled.isAfter(reference)) {
+      throw new IllegalArgumentException("Thời điểm bắt đầu phải nằm trong tương lai!");
+    }
+    return scheduled;
   }
 
   /**

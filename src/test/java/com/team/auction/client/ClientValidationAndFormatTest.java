@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.client.controller.AdminPanelController;
@@ -15,9 +16,14 @@ import com.team.auction.client.controller.SellerDashboardController;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.ProductImageCodec;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -168,5 +174,48 @@ class ClientValidationAndFormatTest {
     assertEquals(
         "file:///tmp/custom.png",
         AuctionCardFactory.resolveProductImageUrl("", "item-99", "Custom", "OTHER"));
+  }
+
+  @Test
+  void sellerDynamicAttributesSchedulingAndImageCodecWork() throws IOException {
+    Map<String, Object> elec = SellerDashboardController.buildElectronicsAttributes("Apple", "iPhone 15", "12");
+    assertEquals("Apple", elec.get("brand"));
+    assertEquals("iPhone 15", elec.get("model"));
+    assertEquals(12, elec.get("warrantyMonths"));
+
+    Map<String, Object> art = SellerDashboardController.buildArtAttributes("Bùi Xuân Phái", "1985", "Sơn dầu");
+    assertEquals("Bùi Xuân Phái", art.get("artist"));
+    assertEquals(1985, art.get("yearCreated"));
+    assertEquals("Sơn dầu", art.get("medium"));
+
+    Map<String, Object> veh = SellerDashboardController.buildVehicleAttributes("Toyota", "Camry", "2022", "15,000");
+    assertEquals("Toyota", veh.get("make"));
+    assertEquals("Camry", veh.get("model"));
+    assertEquals(2022, veh.get("year"));
+    assertEquals(15000, veh.get("mileageKm"));
+
+    LocalDateTime now = LocalDateTime.of(2026, 12, 13, 12, 0);
+    LocalDateTime scheduled = SellerDashboardController.parseScheduledStartTime(
+        LocalDate.of(2026, 12, 13), "14:30", now);
+    assertEquals(LocalDateTime.of(2026, 12, 13, 14, 30), scheduled);
+    assertThrows(IllegalArgumentException.class, () ->
+        SellerDashboardController.parseScheduledStartTime(LocalDate.of(2026, 12, 13), "11:00", now));
+
+    BufferedImage sample = new BufferedImage(80, 60, BufferedImage.TYPE_INT_RGB);
+    String dataUri = ProductImageCodec.encodeBufferedImageToDataUri(sample);
+    assertNotNull(dataUri);
+    assertTrue(dataUri.startsWith("data:image/jpeg;base64,"));
+
+    String embedded = ProductImageCodec.embedImageInDescription("Máy mới 99%", dataUri);
+    assertEquals("Máy mới 99%", ProductImageCodec.stripImageMarker(embedded));
+    assertEquals(dataUri, ProductImageCodec.extractImageDataUri(embedded));
+    assertEquals(
+        dataUri,
+        AuctionCardFactory.resolveProductImageUrl("", "id-new", "SP Mới", "OTHER", embedded));
+    String attrSummary = BiddingController.formatItemAttributesSummary(
+        Map.of("brand", "Apple", "model", "iPhone 15", "warrantyMonths", 12));
+    assertTrue(attrSummary.contains("Thương hiệu: Apple"));
+    assertTrue(attrSummary.contains("Mẫu mã: iPhone 15"));
+    assertTrue(attrSummary.contains("Bảo hành (tháng): 12"));
   }
 }

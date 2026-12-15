@@ -89,11 +89,11 @@ public final class AuctionCardFactory {
     box.setMinHeight(140.0);
     box.setMaxHeight(140.0);
 
-    String resolvedUrl = resolveProductImageUrl(imageUrl, itemName, category);
+    String resolvedUrl = resolveProductImageUrl(imageUrl, null, itemName, category, null);
     if (resolvedUrl != null && !resolvedUrl.isBlank()) {
       try {
-        Image img = new Image(resolvedUrl, 0, 0, true, true, false);
-        if (!img.isError()) {
+        Image img = ProductImageCodec.loadJavaFxImage(resolvedUrl);
+        if (img != null && !img.isError()) {
           ImageView iv = new ImageView(img);
           iv.setFitWidth(236.0);
           iv.setFitHeight(140.0);
@@ -132,8 +132,22 @@ public final class AuctionCardFactory {
    */
   public static String resolveProductImageUrl(
       String imageUrl, String itemId, String itemName, String category) {
+    return resolveProductImageUrl(imageUrl, itemId, itemName, category, null);
+  }
+
+  /**
+   * Mục tiêu: Xác định nguồn ảnh sản phẩm theo thứ tự ưu tiên: imageUrl -> ảnh Base64 nhúng trong description -> cache cục bộ -> ảnh đóng gói sẵn.
+   * Lý do: Đảm bảo mọi máy Bidder qua mạng LAN đều hiển thị đúng ảnh sản phẩm do Seller tải lên.
+   * Triển khai: Kiểm tra imageUrl, gọi ProductImageCodec.extractImageDataUri(description), tra ClientModel rồi fallback sang /images/*.png.
+   */
+  public static String resolveProductImageUrl(
+      String imageUrl, String itemId, String itemName, String category, String description) {
     if (imageUrl != null && !imageUrl.isBlank()) {
       return imageUrl.trim();
+    }
+    String embeddedDataUri = ProductImageCodec.extractImageDataUri(description);
+    if (embeddedDataUri != null && !embeddedDataUri.isBlank()) {
+      return embeddedDataUri;
     }
     String localUri = ClientModel.getInstance().findLocalItemImage(itemId, itemName);
     if (localUri != null && !localUri.isBlank()) {
