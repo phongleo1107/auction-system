@@ -3,6 +3,10 @@ package com.team.auction;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.model.entity.Art;
@@ -13,11 +17,20 @@ import com.team.auction.model.entity.User;
 import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.AuctionStatus;
 import com.team.auction.model.enums.Role;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.service.AuctionManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,9 +42,11 @@ import org.junit.jupiter.api.Test;
  */
 class DataSeederTest {
 
-  /** Đặt lại UserManager, ItemManager và AuctionManager về trạng thái rỗng trước mỗi test. */
+  /** Đặt lại DatabaseConnection, UserManager, ItemManager và AuctionManager về trạng thái sạch. */
   @BeforeEach
+  @AfterEach
   void resetManagers() {
+    DatabaseConnection.resetDefault();
     UserManager.getInstance().reset();
     ItemManager.getInstance().reset();
     AuctionManager.getInstance().reset();
@@ -79,6 +94,10 @@ class DataSeederTest {
     assertTrue(aliceItems.stream().anyMatch(Electronics.class::isInstance));
     assertTrue(aliceItems.stream().anyMatch(Art.class::isInstance));
     assertTrue(aliceItems.stream().anyMatch(Vehicle.class::isInstance));
+    for (Item seededItem : aliceItems) {
+      assertNotNull(seededItem.getImageUrl());
+      assertEquals(seededItem.getImageUrl(), ItemManager.getInstance().getImageUrl(seededItem.getId()));
+    }
 
     List<Auction> auctions = AuctionManager.getInstance().getSellerAuctions(alice.getId());
     assertEquals(3, auctions.size());
@@ -91,5 +110,66 @@ class DataSeederTest {
     assertEquals(3, UserManager.getInstance().count());
     assertEquals(3, ItemManager.getInstance().count());
     assertEquals(3, AuctionManager.getInstance().count());
+  }
+
+  /** Kiểm tra schema.sql, docker-compose.yml, .env.example và DataSeeder.run() idempotent trên JDBC MySQL. */
+  @Test
+  @DisplayName("Schema MySQL đầy đủ 5 bảng chuẩn và DataSeeder hoạt động idempotent ở chế độ JDBC")
+  void testSchemaFilesAndIdempotentJdbcSeeding() throws SQLException {
+    assertTrue(Files.isRegularFile(Path.of("src/main/resources/sql/schema.sql")));
+    assertTrue(Files.isRegularFile(Path.of("docker-compose.yml")));
+    assertTrue(Files.isRegularFile(Path.of(".env.example")));
+
+    List<String> ddl = DataSeeder.loadTableDdlStatements();
+    assertEquals(5, ddl.size());
+    String joinedDdl = String.join("\n", ddl);
+    assertTrue(joinedDdl.contains("CREATE TABLE IF NOT EXISTS users"));
+    assertTrue(joinedDdl.contains("CREATE TABLE IF NOT EXISTS items"));
+    assertTrue(joinedDdl.contains("attributes JSON"));
+    assertTrue(joinedDdl.contains("image_url"));
+    assertTrue(joinedDdl.contains("CREATE TABLE IF NOT EXISTS auctions"));
+    assertTrue(joinedDdl.contains("CREATE TABLE IF NOT EXISTS bid_transactions"));
+    assertTrue(joinedDdl.contains("CREATE TABLE IF NOT EXISTS auto_bids"));
+    assertTrue(joinedDdl.contains("step DECIMAL(18, 2)"));
+
+    Connection conn = mock(Connection.class);
+    Statement stmt = mock(Statement.class);
+    PreparedStatement countPs = mock(PreparedStatement.class);
+    ResultSet countRs = mock(ResultSet.class);
+    PreparedStatement imgPs = mock(PreparedStatement.class);
+    ResultSet imgRs = mock(ResultSet.class);
+
+    when(conn.getAutoCommit()).thenReturn(true);
+    when(conn.createStatement()).thenReturn(stmt);
+    when(conn.prepareStatement(anyString())).thenAnswer(inv -> {
+      String sql = inv.getArgument(0);
+      if (sql.contains("SELECT COUNT(*) FROM users")) {
+        return countPs;
+      }
+      if (sql.contains("SELECT id, image_url FROM items")) {
+        return imgPs;
+      }
+      return mock(PreparedStatement.class);
+    });
+    when(countPs.executeQuery()).thenReturn(countRs);
+    when(countRs.next()).thenReturn(true);
+    when(countRs.getInt(1)).thenReturn(3);
+    when(imgPs.executeQuery()).thenReturn(imgRs);
+    when(imgRs.next()).thenReturn(true, false);
+    when(imgRs.getString("id")).thenReturn("item-db-1");
+    when(imgRs.getString("image_url")).thenReturn("images/item_iphone.png");
+
+    DatabaseConnection mockDb = new DatabaseConnection("jdbc:mysql://mock:3306/auction_db", "u", "p") {
+      @Override
+      public Connection openConnection() {
+        return conn;
+      }
+    };
+    DatabaseConnection.configureServices(mockDb);
+
+    DataSeeder.run();
+
+    verify(conn).createStatement();
+    assertEquals("images/item_iphone.png", ItemManager.getInstance().getImageUrl("item-db-1"));
   }
 }

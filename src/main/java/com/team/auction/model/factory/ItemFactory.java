@@ -1,7 +1,9 @@
 package com.team.auction.model.factory;
 
 import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.OtherItem;
 import com.team.auction.model.entity.Vehicle;
@@ -15,7 +17,7 @@ import java.util.Map;
 /**
  * Mục tiêu: Áp dụng Factory Method để khởi tạo đúng lớp con của Item theo danh mục.
  * Lý do: Tách logic khởi tạo sản phẩm và chốt hợp đồng khóa attributes rõ ràng cho Controller/Client.
- * Triển khai: Công khai hằng số khóa ATTR_*, bảng khóa theo ItemCategory và phân nhánh tạo Electronics, Art, Vehicle, OtherItem.
+ * Triển khai: Công khai hằng số khóa ATTR_*, bảng khóa theo 6 ItemCategory và phân nhánh tạo Electronics, Art, Vehicle, Fashion, Collectible, OtherItem.
  *
  * <p>Hợp đồng khóa {@code attributes} theo từng {@link ItemCategory}:
  * <ul>
@@ -29,12 +31,18 @@ import java.util.Map;
  *       {@code model} (String, mặc định "Chưa rõ"),
  *       {@code year} (int &gt;= 0, mặc định năm hiện tại),
  *       {@code mileageKm} (int &gt;= 0, mặc định 0).</li>
+ *   <li>{@link ItemCategory#FASHION}: {@code brand} (String, mặc định "Chưa rõ"),
+ *       {@code size} (String, mặc định "Chưa rõ"),
+ *       {@code material} (String, chấp nhận khóa dự phòng {@code medium}, mặc định "Chưa rõ").</li>
+ *   <li>{@link ItemCategory#COLLECTIBLE}: {@code origin} (String, mặc định "Chưa rõ"),
+ *       {@code year} (int &gt;= 0, chấp nhận khóa dự phòng {@code yearCreated}, mặc định năm hiện tại),
+ *       {@code rarity} (String, mặc định "Chưa rõ").</li>
  *   <li>{@link ItemCategory#OTHER}: không yêu cầu khóa riêng trong {@code attributes}.</li>
  * </ul>
  */
 public final class ItemFactory {
 
-  /** Khóa thuộc tính thương hiệu (ELECTRONICS; khóa dự phòng cho make ở VEHICLE). */
+  /** Khóa thuộc tính thương hiệu (ELECTRONICS, FASHION; khóa dự phòng cho make ở VEHICLE). */
   public static final String ATTR_BRAND = "brand";
 
   /** Khóa thuộc tính mẫu mã/dòng sản phẩm (ELECTRONICS, VEHICLE). */
@@ -49,17 +57,32 @@ public final class ItemFactory {
   /** Khóa thuộc tính năm sáng tác không âm (ART; dự phòng khóa year, mặc định năm hiện tại). */
   public static final String ATTR_YEAR_CREATED = "yearCreated";
 
-  /** Khóa thuộc tính chất liệu tác phẩm (ART). */
+  /** Khóa thuộc tính chất liệu tác phẩm (ART; dự phòng cho material ở FASHION). */
   public static final String ATTR_MEDIUM = "medium";
 
   /** Khóa thuộc tính hãng sản xuất phương tiện (VEHICLE; dự phòng khóa brand). */
   public static final String ATTR_MAKE = "make";
 
-  /** Khóa thuộc tính năm sản xuất không âm (VEHICLE; khóa dự phòng cho yearCreated ở ART). */
+  /** Khóa thuộc tính năm sản xuất/phát hành không âm (VEHICLE, COLLECTIBLE; dự phòng cho yearCreated ở ART). */
   public static final String ATTR_YEAR = "year";
 
   /** Khóa thuộc tính số km đã đi không âm (VEHICLE, mặc định 0). */
   public static final String ATTR_MILEAGE_KM = "mileageKm";
+
+  /** Khóa thuộc tính kích cỡ trang phục/phụ kiện (FASHION). */
+  public static final String ATTR_SIZE = "size";
+
+  /** Khóa thuộc tính chất liệu thời trang (FASHION; dự phòng khóa medium). */
+  public static final String ATTR_MATERIAL = "material";
+
+  /** Khóa thuộc tính nguồn gốc/xuất xứ vật phẩm sưu tầm (COLLECTIBLE). */
+  public static final String ATTR_ORIGIN = "origin";
+
+  /** Khóa thuộc tính độ hiếm/phiên bản vật phẩm sưu tầm (COLLECTIBLE). */
+  public static final String ATTR_RARITY = "rarity";
+
+  /** Khóa tùy chọn chứa đường dẫn hoặc Data URI ảnh sản phẩm trong attributes. */
+  public static final String ATTR_IMAGE_URL = "imageUrl";
 
   private static final String DEFAULT_TEXT = "Chưa rõ";
 
@@ -67,6 +90,8 @@ public final class ItemFactory {
       ItemCategory.ELECTRONICS, List.of(ATTR_BRAND, ATTR_MODEL, ATTR_WARRANTY_MONTHS),
       ItemCategory.ART, List.of(ATTR_ARTIST, ATTR_YEAR_CREATED, ATTR_MEDIUM),
       ItemCategory.VEHICLE, List.of(ATTR_MAKE, ATTR_MODEL, ATTR_YEAR, ATTR_MILEAGE_KM),
+      ItemCategory.FASHION, List.of(ATTR_BRAND, ATTR_SIZE, ATTR_MATERIAL),
+      ItemCategory.COLLECTIBLE, List.of(ATTR_ORIGIN, ATTR_YEAR, ATTR_RARITY),
       ItemCategory.OTHER, List.of());
 
   /** Ngăn khởi tạo thể hiện của lớp tiện ích ItemFactory. */
@@ -89,6 +114,13 @@ public final class ItemFactory {
   public static Item createItem(ItemCategory category, String name, String description,
       String sellerId, BigDecimal startingPrice, ItemCondition condition,
       Map<String, Object> attributes) {
+    return createItem(category, name, description, sellerId, startingPrice, condition, attributes, null);
+  }
+
+  /** Tạo đối tượng Item cụ thể theo danh mục sản phẩm, bản đồ thuộc tính và đường dẫn/Data URI ảnh. */
+  public static Item createItem(ItemCategory category, String name, String description,
+      String sellerId, BigDecimal startingPrice, ItemCondition condition,
+      Map<String, Object> attributes, String imageUrl) {
     if (category == null) {
       throw new IllegalArgumentException("Danh mục sản phẩm không được để trống");
     }
@@ -109,7 +141,7 @@ public final class ItemFactory {
     Map<String, Object> attrs = attributes != null ? attributes : Map.of();
     int currentYear = LocalDate.now().getYear();
 
-    return switch (category) {
+    Item item = switch (category) {
       case ELECTRONICS -> new Electronics(
           cleanName,
           cleanDesc,
@@ -139,6 +171,25 @@ public final class ItemFactory {
           readString(attrs, ATTR_MODEL, DEFAULT_TEXT),
           readNonNegativeInt(attrs, ATTR_YEAR, currentYear),
           readNonNegativeInt(attrs, ATTR_MILEAGE_KM, 0));
+      case FASHION -> new Fashion(
+          cleanName,
+          cleanDesc,
+          cleanSellerId,
+          startingPrice,
+          resolvedCondition,
+          readString(attrs, ATTR_BRAND, DEFAULT_TEXT),
+          readString(attrs, ATTR_SIZE, DEFAULT_TEXT),
+          readString(attrs, ATTR_MATERIAL, readString(attrs, ATTR_MEDIUM, DEFAULT_TEXT)));
+      case COLLECTIBLE -> new Collectible(
+          cleanName,
+          cleanDesc,
+          cleanSellerId,
+          startingPrice,
+          resolvedCondition,
+          readString(attrs, ATTR_ORIGIN, DEFAULT_TEXT),
+          readNonNegativeInt(attrs, ATTR_YEAR,
+              readNonNegativeInt(attrs, ATTR_YEAR_CREATED, currentYear)),
+          readString(attrs, ATTR_RARITY, DEFAULT_TEXT));
       case OTHER -> new OtherItem(
           cleanName,
           cleanDesc,
@@ -146,6 +197,14 @@ public final class ItemFactory {
           startingPrice,
           resolvedCondition);
     };
+
+    String resolvedImageUrl = (imageUrl != null && !imageUrl.isBlank())
+        ? imageUrl.trim()
+        : readString(attrs, ATTR_IMAGE_URL, null);
+    if (resolvedImageUrl != null) {
+      item.setImageUrl(resolvedImageUrl);
+    }
+    return item;
   }
 
   /** Đọc chuỗi thuộc tính tùy chọn từ map hoặc trả về giá trị mặc định nếu thiếu. */

@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 /**
  * Mục tiêu: Lớp trừu tượng đại diện cho sản phẩm mang ra đấu giá.
  * Lý do: Chia sẻ các thuộc tính chung của mọi sản phẩm và hỗ trợ đa hình theo danh mục.
- * Triển khai: Lưu tên, mô tả, mã người bán, giá khởi điểm, danh mục và tình trạng sản phẩm.
+ * Triển khai: Lưu tên, mô tả, mã người bán, giá khởi điểm, danh mục, tình trạng và ảnh sản phẩm.
  */
 public abstract class Item extends Entity {
 
@@ -17,6 +17,7 @@ public abstract class Item extends Entity {
   protected BigDecimal startingPrice;
   protected ItemCategory category;
   protected ItemCondition condition;
+  protected volatile String imageUrl;
 
   /** Khởi tạo sản phẩm rỗng với định danh mặc định. */
   protected Item() {
@@ -26,6 +27,12 @@ public abstract class Item extends Entity {
   /** Khởi tạo sản phẩm với đầy đủ thông tin cơ bản, danh mục và tình trạng. */
   protected Item(String name, String description, String sellerId,
       BigDecimal startingPrice, ItemCategory category, ItemCondition condition) {
+    this(name, description, sellerId, startingPrice, category, condition, null);
+  }
+
+  /** Khởi tạo sản phẩm với đầy đủ thông tin cơ bản, danh mục, tình trạng và ảnh sản phẩm. */
+  protected Item(String name, String description, String sellerId,
+      BigDecimal startingPrice, ItemCategory category, ItemCondition condition, String imageUrl) {
     super();
     this.name = name;
     this.description = description;
@@ -33,6 +40,7 @@ public abstract class Item extends Entity {
     this.startingPrice = startingPrice;
     this.category = category;
     this.condition = condition;
+    this.imageUrl = normalizeImageUrl(imageUrl);
   }
 
   /** Lấy tên của sản phẩm đấu giá. */
@@ -83,5 +91,20 @@ public abstract class Item extends Entity {
   /** Lấy tình trạng vật lý của sản phẩm. */
   public ItemCondition getCondition() {
     return condition;
+  }
+
+  /** Lấy đường dẫn hoặc chuỗi Data URI ảnh minh họa của sản phẩm. */
+  public String getImageUrl() {
+    return imageUrl;
+  }
+
+  /** Cập nhật đường dẫn hoặc chuỗi Data URI ảnh minh họa của sản phẩm (chuỗi rỗng sẽ chuyển về null). */
+  public void setImageUrl(String imageUrl) {
+    this.imageUrl = normalizeImageUrl(imageUrl);
+  }
+
+  /** Chuẩn hóa chuỗi đường dẫn ảnh (cắt khoảng trắng thừa và chuyển chuỗi trống về null). */
+  private static String normalizeImageUrl(String imageUrl) {
+    return (imageUrl == null || imageUrl.isBlank()) ? null : imageUrl.trim();
   }
 }

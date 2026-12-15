@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.team.auction.bootstrap.DataSeeder;
 import com.team.auction.config.AppConfig;
 import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.OtherItem;
 import com.team.auction.model.entity.Vehicle;
@@ -66,6 +68,12 @@ class BacklogTodoTest {
     Item vehicle = ItemFactory.createItem(ItemCategory.VEHICLE, "Xe", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.NEW, Map.of());
     assertInstanceOf(Vehicle.class, vehicle);
+    Item fashion = ItemFactory.createItem(ItemCategory.FASHION, "Áo", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.NEW, Map.of());
+    assertInstanceOf(Fashion.class, fashion);
+    Item collectible = ItemFactory.createItem(ItemCategory.COLLECTIBLE, "Tem cổ", "Mô tả", "s1",
+        BigDecimal.TEN, ItemCondition.USED, Map.of());
+    assertInstanceOf(Collectible.class, collectible);
     Item other = ItemFactory.createItem(ItemCategory.OTHER, "Vật phẩm khác", "Mô tả", "s1",
         BigDecimal.TEN, ItemCondition.USED, Map.of());
     assertInstanceOf(OtherItem.class, other);

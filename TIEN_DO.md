@@ -18,10 +18,10 @@ Mở rộng tầng `model/` theo danh mục sản phẩm mới và xây dựng b
 
 ### Công việc cần làm
 
-- [ ] Bổ sung thêm các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` (khớp với danh mục đang liệt kê trên frontend).
-- [ ] Bổ sung trường `imageUrl` trên `Item` và trường `step` trên `AutoBid` để lưu trữ/đồng bộ xuống MySQL.
-- [ ] Tạo `src/main/resources/sql/schema.sql` (bảng `items` dùng các cột chung + cột `attributes` `JSON` + `image_url`; `auto_bids` có `step`; `DECIMAL(18,2)` cho tiền tệ), `docker-compose.yml` và `.env.example` cho MySQL; bổ sung cấu hình đọc biến môi trường DB vào `AppConfig`.
-- [ ] Cập nhật `DataSeeder` seed dữ liệu idempotent vào MySQL.
+- [x] Bổ sung thêm các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` (khớp với danh mục đang liệt kê trên frontend).
+- [x] Bổ sung trường `imageUrl` trên `Item` và trường `step` trên `AutoBid` để lưu trữ/đồng bộ xuống MySQL.
+- [x] Tạo `src/main/resources/sql/schema.sql` (bảng `items` dùng các cột chung + cột `attributes` `JSON` + `image_url`; `auto_bids` có `step`; `DECIMAL(18,2)` cho tiền tệ), `docker-compose.yml` và `.env.example` cho MySQL; bổ sung cấu hình đọc biến môi trường DB vào `AppConfig`.
+- [x] Cập nhật `DataSeeder` seed dữ liệu idempotent vào MySQL.
 
 ---
 

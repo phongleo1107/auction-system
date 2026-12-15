@@ -6,48 +6,162 @@ import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.factory.ItemFactory;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.service.AuctionManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
 import com.team.auction.util.AppLogger;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 
 /**
- * Mục tiêu: Khởi tạo dữ liệu mẫu khi Server bắt đầu chạy với bộ nhớ In-Memory trống.
- * Lý do: Giúp demo ngay tài khoản admin, alice, bob, 3 sản phẩm thuộc 3 danh mục và 3 phiên đấu giá mẫu.
- * Triển khai: Đảm bảo idempotent theo UserManager.count() và gọi trực tiếp tầng Service (UserManager, ItemManager, AuctionManager).
+ * Mục tiêu: Khởi tạo bảng schema (nếu cần) và nạp dữ liệu mẫu idempotent vào MySQL hoặc In-Memory khi Server khởi động.
+ * Lý do: Giúp demo ngay tài khoản admin, alice, bob, 3 sản phẩm kèm ảnh minh họa và 3 phiên đấu giá mẫu mà không bị trùng dữ liệu.
+ * Triển khai: Đảm bảo bảng MySQL sẵn sàng từ sql/schema.sql, kiểm tra UserManager.count() và bọc toàn bộ quá trình seed trong Transaction JDBC.
  */
 public final class DataSeeder {
+
+  /** Đường dẫn tài nguyên SQL khởi tạo schema MySQL trong classpath. */
+  public static final String SCHEMA_RESOURCE_PATH = "/sql/schema.sql";
 
   private static final Logger LOGGER = AppLogger.get(DataSeeder.class);
 
   private static final BigDecimal ALICE_INITIAL_BALANCE = new BigDecimal("20000000");
   private static final BigDecimal BOB_INITIAL_BALANCE = new BigDecimal("50000000");
 
+  private static final String PHONE_IMAGE_URL = "images/item_iphone.png";
+  private static final String PAINTING_IMAGE_URL = "images/item_painting.png";
+  private static final String CAR_IMAGE_URL = "images/item_camry.png";
+
   /** Ngăn khởi tạo trực tiếp lớp tiện ích nạp dữ liệu mẫu. */
   private DataSeeder() {}
 
-  /** Chạy quy trình nạp dữ liệu mẫu khi khởi động Server (an toàn luồng và idempotent khi gọi lặp lại). */
+  /** Chạy quy trình nạp dữ liệu mẫu khi khởi động Server (an toàn luồng, hỗ trợ MySQL Transaction và idempotent). */
   public static synchronized void run() {
+    ensureMySqlSchemaIfNeeded();
+
     UserManager userManager = UserManager.getInstance();
+    ItemManager itemManager = ItemManager.getInstance();
+    AuctionManager auctionManager = AuctionManager.getInstance();
+
     if (userManager.count() > 0) {
+      syncItemImagesFromMySql(itemManager);
       LOGGER.info("Bỏ qua DataSeeder vì hệ thống đã có dữ liệu người dùng");
       return;
     }
 
     LOGGER.info("Bắt đầu nạp dữ liệu mẫu cho hệ thống đấu giá...");
-    Map<String, User> users = seedUsers(userManager);
-    Map<String, Item> items = seedItems(ItemManager.getInstance(), users.get("alice"));
-    seedAuctions(AuctionManager.getInstance(), users.get("alice"), items);
+    DatabaseConnection.runInTransactionIfEnabled(() -> {
+      if (userManager.count() > 0) {
+        return;
+      }
+      Map<String, User> users = seedUsers(userManager);
+      Map<String, Item> items = seedItems(itemManager, users.get("alice"));
+      seedAuctions(auctionManager, users.get("alice"), items);
+    });
     LOGGER.info(() -> String.format(
         "Đã nạp xong dữ liệu mẫu: %d user, %d item, %d auction",
         userManager.count(),
-        ItemManager.getInstance().count(),
-        AuctionManager.getInstance().count()));
+        itemManager.count(),
+        auctionManager.count()));
+  }
+
+  /** Đọc và tách danh sách các câu lệnh CREATE TABLE từ tệp tài nguyên /sql/schema.sql. */
+  public static List<String> loadTableDdlStatements() {
+    InputStream in = DataSeeder.class.getResourceAsStream(SCHEMA_RESOURCE_PATH);
+    if (in == null) {
+      return List.of();
+    }
+    StringBuilder cleaned = new StringBuilder();
+    try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        String trimmed = line.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith("--")) {
+          continue;
+        }
+        cleaned.append(line).append('\n');
+      }
+    } catch (IOException e) {
+      LOGGER.warning("Không thể đọc tệp schema.sql từ classpath: " + e.getMessage());
+      return List.of();
+    }
+
+    List<String> ddlStatements = new ArrayList<>();
+    for (String rawStmt : cleaned.toString().split(";")) {
+      String stmt = rawStmt.trim();
+      if (stmt.isEmpty()) {
+        continue;
+      }
+      String upper = stmt.toUpperCase(Locale.ROOT);
+      if (upper.startsWith("CREATE DATABASE") || upper.startsWith("USE ")) {
+        continue;
+      }
+      ddlStatements.add(stmt);
+    }
+    return List.copyOf(ddlStatements);
+  }
+
+  /** Đảm bảo 5 bảng MySQL đã tồn tại trước khi kiểm tra count() hoặc seed dữ liệu ở chế độ JDBC. */
+  private static void ensureMySqlSchemaIfNeeded() {
+    if (!DatabaseConnection.isJdbcEnabled()) {
+      return;
+    }
+    List<String> statements = loadTableDdlStatements();
+    if (statements.isEmpty()) {
+      return;
+    }
+    DatabaseConnection.getDefault().withConnectionVoid(conn -> {
+      try (Statement stmt = conn.createStatement()) {
+        if (stmt == null) {
+          return;
+        }
+        for (String ddl : statements) {
+          stmt.execute(ddl);
+        }
+      }
+    });
+  }
+
+  /** Khôi phục bộ đệm imageUrl trên ItemManager từ cột image_url của MySQL khi Server khởi động lại. */
+  private static void syncItemImagesFromMySql(ItemManager itemManager) {
+    if (!DatabaseConnection.isJdbcEnabled()) {
+      return;
+    }
+    String sql = "SELECT id, image_url FROM items WHERE image_url IS NOT NULL";
+    DatabaseConnection.getDefault().withConnectionVoid(conn -> {
+      try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        if (ps == null) {
+          return;
+        }
+        try (ResultSet rs = ps.executeQuery()) {
+          if (rs == null) {
+            return;
+          }
+          while (rs.next()) {
+            String id = rs.getString("id");
+            String imageUrl = rs.getString("image_url");
+            if (id != null && imageUrl != null && !imageUrl.isBlank()) {
+              itemManager.setImageUrl(id, imageUrl);
+            }
+          }
+        }
+      }
+    });
   }
 
   /** Nạp 3 tài khoản mẫu (admin, alice, bob) qua UserManager.register và nạp số dư qua topUp. */
@@ -69,7 +183,7 @@ public final class DataSeeder {
     return seeded;
   }
 
-  /** Nạp 3 sản phẩm mẫu (Electronics, Art, Vehicle) cho người bán alice qua ItemManager. */
+  /** Nạp 3 sản phẩm mẫu (Electronics, Art, Vehicle) kèm imageUrl cho người bán alice. */
   private static Map<String, Item> seedItems(ItemManager itemManager, User seller) {
     Map<String, Object> phoneAttrs = Map.of(
         ItemFactory.ATTR_BRAND, "Apple",
@@ -93,6 +207,8 @@ public final class DataSeeder {
         new BigDecimal("25000000"),
         ItemCondition.NEW,
         phoneAttrs);
+    attachSeededImage(itemManager, phone, PHONE_IMAGE_URL);
+
     Item painting = itemManager.createItem(
         ItemCategory.ART,
         "Tranh sơn dầu Hà Nội phố",
@@ -101,6 +217,8 @@ public final class DataSeeder {
         new BigDecimal("3000000"),
         ItemCondition.USED,
         artAttrs);
+    attachSeededImage(itemManager, painting, PAINTING_IMAGE_URL);
+
     Item car = itemManager.createItem(
         ItemCategory.VEHICLE,
         "Toyota Camry 2.5Q 2022",
@@ -109,12 +227,33 @@ public final class DataSeeder {
         new BigDecimal("950000000"),
         ItemCondition.USED,
         carAttrs);
+    attachSeededImage(itemManager, car, CAR_IMAGE_URL);
 
     Map<String, Item> seeded = new HashMap<>();
     seeded.put("phone", phone);
     seeded.put("painting", painting);
     seeded.put("car", car);
     return seeded;
+  }
+
+  /** Gắn imageUrl vào Item, ItemManager và đồng bộ cột image_url/attributes xuống bảng items MySQL nếu bật JDBC. */
+  private static void attachSeededImage(ItemManager itemManager, Item item, String imageUrl) {
+    item.setImageUrl(imageUrl);
+    itemManager.setImageUrl(item.getId(), imageUrl);
+    if (!DatabaseConnection.isJdbcEnabled()) {
+      return;
+    }
+    String sql = "UPDATE items SET image_url = ?, attributes = attributes_json WHERE id = ?";
+    DatabaseConnection.getDefault().withConnectionVoid(conn -> {
+      try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        if (ps == null) {
+          return;
+        }
+        ps.setString(1, imageUrl);
+        ps.setString(2, item.getId());
+        ps.executeUpdate();
+      }
+    });
   }
 
   /** Tạo các phiên đấu giá mẫu gồm 2 phiên đang chạy (RUNNING) và 1 phiên sắp diễn ra (PENDING). */
