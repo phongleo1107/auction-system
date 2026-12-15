@@ -533,4 +533,107 @@ class NetworkTest {
         .toList();
     assertEquals(c1BidIds, c2BidIds);
   }  
+
+    @Test
+  @SuppressWarnings("unchecked")
+  void testBidPlacedBurstCoalescingPreservesFinalPrice() {
+    AuctionEventManager eventManager = new AuctionEventManager(5, 2000L);
+    CapturingClientHandler client = new CapturingClientHandler();
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction("item-burst", "seller-1",
+        new BigDecimal("1000"), new BigDecimal("100"), now, now.plusMinutes(10));
+    eventManager.subscribe(auction.getId(), client);
+
+    for (int i = 1; i <= 50; i++) {
+      BidTransaction bid = new BidTransaction(
+          auction.getId(), "bidder-1", BigDecimal.valueOf(1000L + i * 100L));
+      eventManager.onBidPlaced(auction, bid);
+    }
+
+    // Chỉ 5 gói đầu trong cửa sổ được gửi ngay, 45 gói sau được gộp
+    assertEquals(5, client.sent.size());
+
+    // Khi phiên đóng, gói BID_PLACED mới nhất (6000) phải được xả ra trước AUCTION_CLOSED
+    eventManager.onAuctionClosed(auction);
+    assertEquals(7, client.sent.size());
+    assertEquals("BID_PLACED", client.sent.get(5).getAction());
+    assertEquals("AUCTION_CLOSED", client.sent.get(6).getAction());
+
+    Map<String, Object> finalBidData = (Map<String, Object>) client.sent.get(5).getData();
+    assertEquals(0, new BigDecimal("6000").compareTo((BigDecimal) finalBidData.get("currentPrice")));
+  }
+
+  @Test
+  void testPayAndForfeitAuctionRoutesRequireUserAuth() {
+    RequestRouter router = new RequestRouter();
+
+    // 1. Chưa đăng nhập -> bị chặn bởi AuthLevel.USER
+    Session guest = new Session();
+    Response payGuest = router.route(
+        new Request(ActionType.PAY_AUCTION.name(), Map.of("auctionId", "a-1"), "pay-guest"),
+        guest);
+    assertEquals(ResponseStatus.ERROR, payGuest.getStatus());
+    assertTrue(payGuest.getMessage().contains("đăng nhập"));
+
+    Response forfeitGuest = router.route(
+        new Request(ActionType.FORFEIT_AUCTION.name(), Map.of("auctionId", "a-1"), "forfeit-guest"),
+        guest);
+    assertEquals(ResponseStatus.ERROR, forfeitGuest.getStatus());
+    assertTrue(forfeitGuest.getMessage().contains("đăng nhập"));
+
+    // 2. Đã đăng nhập USER -> đi qua lớp kiểm tra quyền vào đúng route đã đăng ký
+    String suffix = String.valueOf(System.nanoTime());
+    User activeUser = UserManager.getInstance().register(
+        "paycheck_" + suffix, "secret123", "paycheck_" + suffix + "@test.com",
+        "Pay Check", Role.NORMAL);
+    Session userSession = new Session();
+    userSession.login(activeUser.getId(), activeUser.getUsername(), activeUser.getRole());
+
+    Response payUser = router.route(
+        new Request(ActionType.PAY_AUCTION.name(), Map.of("auctionId", "a-1"), "pay-user"),
+        userSession);
+    assertEquals(ActionType.PAY_AUCTION.name(), payUser.getAction());
+    assertFalse(payUser.getMessage().contains("đăng nhập"));
+    assertTrue(payUser.getMessage().contains("Không tìm thấy phiên đấu giá"));
+
+    Response forfeitUser = router.route(
+        new Request(ActionType.FORFEIT_AUCTION.name(), Map.of("auctionId", "a-1"), "forfeit-user"),
+        userSession);
+    assertEquals(ActionType.FORFEIT_AUCTION.name(), forfeitUser.getAction());
+    assertFalse(forfeitUser.getMessage().contains("đăng nhập"));
+    assertTrue(forfeitUser.getMessage().contains("Không tìm thấy phiên đấu giá"));
+  }
+
+  @Test
+  void testServerMainInitializesStorageAndRunsSafely() throws Exception {
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager()),
+        "test-server-storage-init");
+    serverThread.start();
+
+    try {
+      waitUntilRunning(server);
+      assertTrue(server.getBoundPort() > 0);
+
+      // DataSeeder phải nạp được tài khoản admin mẫu khi ServerMain khởi động
+      assertTrue(UserManager.getInstance().findAll().stream()
+              .anyMatch(u -> "admin".equals(u.getUsername())),
+          "DataSeeder phải nạp tài khoản admin mẫu khi ServerMain khởi động");
+
+      // Kiểm tra trạng thái DB không gây crash và Server vẫn phản hồi PING bình thường
+      server.isDatabaseConnected();
+      try (TestTcpClient client = new TestTcpClient("127.0.0.1", server.getBoundPort())) {
+        client.send(new Request("PING", Map.of(), "storage-ping"));
+        Response pong = client.readResponse();
+        assertTrue(pong.isSuccess());
+        assertEquals("PONG", pong.getMessage());
+      }
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+    }
+  }
+    
 }

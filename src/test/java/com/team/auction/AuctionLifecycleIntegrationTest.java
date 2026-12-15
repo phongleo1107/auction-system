@@ -82,9 +82,14 @@ class AuctionLifecycleIntegrationTest {
 
     auctionManager.closeAuction(paintingAuction.getId(), alice.getId(), false);
     assertEquals(AuctionStatus.FINISHED, paintingAuction.getStatus());
-    assertEquals(0, bid2.compareTo(alice.getRevenue()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(alice.getRevenue()));
     assertEquals(1, observer.closedEvents.size());
     assertEquals(paintingAuction.getId(), observer.closedEvents.get(0).getId());
+
+    auctionManager.payAuction(paintingAuction.getId(), dave.getId());
+    assertEquals(AuctionStatus.PAID, paintingAuction.getStatus());
+    assertEquals(0, bid2.compareTo(alice.getRevenue()));
+    assertEquals(2, observer.closedEvents.size());
   }
 
   /** Kiểm tra đặt giá trong cửa sổ Anti-Sniping tự gia hạn endTime và bắn onAuctionExtended. */

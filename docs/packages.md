@@ -1,6 +1,6 @@
 # Package Map — Auction System
 
-Tài liệu mô tả vai trò từng package trong `src/main/java/com/team/auction/**` và quy tắc phụ thuộc (kiến trúc phân tầng, lưu trữ In-Memory).
+Tài liệu mô tả vai trò từng package trong `src/main/java/com/team/auction/**` và quy tắc phụ thuộc (kiến trúc phân tầng, lưu trữ MySQL qua JDBC).
 
 ---
 
@@ -12,7 +12,8 @@ flowchart TB
     SV_NET["server"] <-->|"JSON"| CL["client"]
     SV_NET -->|"điều phối"| CT["controller"]
     CT -->|"gọi"| SV
-    SV -->|"truy vấn"| PS["persistence.dao"]
+    SV -->|"truy vấn"| PS["persistence.dao (Jdbc*Dao) & persistence.db"]
+    PS <-->|"JDBC"| DB[("MySQL")]
     PS -->|"trả về"| MD["model"]
     SV -->|"dùng"| MD
     SV & CL & CT -->|"dùng chung"| LEAF["Leaf: protocol, security, config, util"]
@@ -75,7 +76,8 @@ flowchart LR
 - `com.team.auction.model.exception`: *(Đã xong)* Domain exceptions (`AuctionException` và các subclass).
 - `com.team.auction.model.factory` (`ItemFactory`): *(Đã xong)* Factory Method tạo subclass `Item`.
 - `com.team.auction.model.observer` (`AuctionObserver`): *(Đã xong)* Interface Observer cho sự kiện phiên đấu giá.
-- `com.team.auction.persistence.dao`: *(Đã xong)* Interface `*Dao` và `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
+- `com.team.auction.persistence.dao` & `persistence.db`: Interface `*Dao`, `DatabaseConnection` (JDBC MySQL đọc từ `AppConfig`/`.env`), bộ `Jdbc*Dao` cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid` (và giữ `InMemory*Dao` cho unit test nhanh).
+- `src/main/resources/sql/schema.sql` & `docker-compose.yml`: Script khởi tạo bảng MySQL (`users`, `items`, `auctions`, `bid_transactions`, `auto_bids`) và container MySQL.
 - `com.team.auction.service` (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`): *(Đã xong)* Tầng nghiệp vụ (tất cả hỗ trợ Singleton + tiêm DAO qua setter để unit test).
 - `com.team.auction.controller` (`UserController`, `AuctionController`, `BidController`, `AdminController`, `ControllerHelper`): *(Đã xong)* Adapter mỏng nhận `Request`, xác thực `Session`, gọi `service` và trả `Response` kèm DTO an toàn (ẩn `passwordHash`/`passwordSalt`).
 - `com.team.auction.server` (`ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/*`, `observer/AuctionEventManager`): *(Đã xong phần lõi)* `Session`, `ClientHandler` (NDJSON), `AuctionEventManager` đã xong; `RequestRouter` đăng ký các action server-side và `ServerMain` khởi động `startLifecycleScheduler()`.

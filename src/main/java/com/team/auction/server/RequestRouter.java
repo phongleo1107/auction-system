@@ -87,6 +87,8 @@ public class RequestRouter {
     register(ActionType.CREATE_AUCTION, AuthLevel.USER, auctionController::createAuction);
     register(ActionType.MY_AUCTIONS, AuthLevel.USER, auctionController::myAuctions);
     register(ActionType.CLOSE_MY_AUCTION, AuthLevel.USER, auctionController::closeMyAuction);
+    register(ActionType.PAY_AUCTION, AuthLevel.USER, auctionController::payAuction);
+    register(ActionType.FORFEIT_AUCTION, AuthLevel.USER, auctionController::forfeitAuction);
 
     // Bid
     register(ActionType.BID_HISTORY, AuthLevel.PUBLIC,

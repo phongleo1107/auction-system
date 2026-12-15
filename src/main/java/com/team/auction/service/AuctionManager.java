@@ -14,8 +14,10 @@ import com.team.auction.model.exception.IllegalAuctionStateException;
 import com.team.auction.model.observer.AuctionObserver;
 import com.team.auction.persistence.dao.AuctionDao;
 import com.team.auction.persistence.dao.InMemoryAuctionDao;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.util.AppLogger;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -34,6 +36,9 @@ import java.util.logging.Logger;
  * Triển khai: Dùng AuctionDao, danh sách AuctionObserver và ScheduledExecutorService theo thứ tự khóa L1 -> L2 -> Observer.
  */
 public final class AuctionManager {
+
+  /** Tỷ lệ phí phạt (40% giá khởi điểm) khi người thắng bỏ nhận hàng. */
+  public static final BigDecimal FORFEIT_PENALTY_RATE = new BigDecimal("0.40");
 
   private static final Logger LOGGER = AppLogger.get(AuctionManager.class);
   private static AuctionManager instance;
@@ -154,8 +159,6 @@ public final class AuctionManager {
     }
 
     AuctionStatus closedStatus;
-    String sellerId;
-    BigDecimal finalPrice;
 
     auction.getLock().lock();
     try {
@@ -168,8 +171,6 @@ public final class AuctionManager {
 
       boolean hasWinner = auction.getTotalBids() > 0 && auction.getCurrentWinnerId() != null;
       closedStatus = hasWinner ? AuctionStatus.FINISHED : AuctionStatus.CANCELED;
-      sellerId = auction.getSellerId();
-      finalPrice = auction.getCurrentPrice();
 
       auction.setStatus(closedStatus);
       auctionDao.save(auction);
@@ -177,10 +178,122 @@ public final class AuctionManager {
       auction.getLock().unlock();
     }
 
-    if (closedStatus == AuctionStatus.FINISHED) {
-      creditSellerRevenue(sellerId, finalPrice);
-    }
     notifyAuctionClosed(auction);
+  }
+
+  /**
+   * Mục tiêu: Xác nhận thanh toán thắng phiên đấu giá và cộng doanh thu cho người bán.
+   * Lý do: Chỉ ghi nhận doanh thu khi người thắng thực sự hoàn tất thanh toán (FINISHED -> PAID).
+   * Triển khai: Khóa L1 kiểm tra trạng thái FINISHED và người thắng, chuyển sang PAID, nhả L1 rồi cộng doanh thu người bán.
+   */
+  public Auction payAuction(String auctionId, String winnerId) {
+    if (auctionId == null || auctionId.isBlank()) {
+      throw new AuctionException("Mã phiên đấu giá không được để trống");
+    }
+    if (winnerId == null || winnerId.isBlank()) {
+      throw new AuthenticationException("Mã người thanh toán không được để trống");
+    }
+
+    Auction auction = DatabaseConnection.runInTransactionIfEnabled(() -> {
+      Auction loaded = auctionDao.findById(auctionId)
+          .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+
+      String sellerId;
+      BigDecimal finalPrice;
+      loaded.getLock().lock();
+      try {
+        if (loaded.getStatus() != AuctionStatus.FINISHED) {
+          throw new IllegalAuctionStateException(
+              "Chỉ có thể thanh toán phiên đấu giá ở trạng thái FINISHED");
+        }
+        if (!winnerId.equals(loaded.getCurrentWinnerId())) {
+          throw new AuthenticationException("Chỉ người thắng phiên mới có thể thanh toán");
+        }
+        sellerId = loaded.getSellerId();
+        finalPrice = loaded.getCurrentPrice();
+        loaded.transitionTo(AuctionStatus.PAID);
+        auctionDao.save(loaded);
+      } finally {
+        loaded.getLock().unlock();
+      }
+
+      creditSellerRevenue(sellerId, finalPrice);
+      return loaded;
+    });
+
+    notifyAuctionClosed(auction);
+    return auction;
+  }
+
+  /**
+   * Mục tiêu: Xử lý người thắng bỏ nhận hàng, chuyển phiên sang CANCELED và áp dụng phí phạt 40% giá khởi điểm.
+   * Lý do: Bảo vệ người bán bằng khoản bồi thường 40% và hoàn trả phần chênh lệch đã tạm giữ cho người thắng.
+   * Triển khai: Khóa L1 xác thực FINISHED/người thắng và đổi sang CANCELED, nhả L1 rồi hoàn tiền thừa (L2 winner) và cộng phạt (L2 seller).
+   */
+  public BigDecimal forfeitAuction(String auctionId, String winnerId) {
+    if (auctionId == null || auctionId.isBlank()) {
+      throw new AuctionException("Mã phiên đấu giá không được để trống");
+    }
+    if (winnerId == null || winnerId.isBlank()) {
+      throw new AuthenticationException("Mã người thao tác không được để trống");
+    }
+
+    final Auction[] closedAuctionHolder = new Auction[1];
+    BigDecimal penalty = DatabaseConnection.runInTransactionIfEnabled(() -> {
+      Auction auction = auctionDao.findById(auctionId)
+          .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+
+      String sellerId;
+      BigDecimal finalPrice;
+      BigDecimal startingPrice;
+      auction.getLock().lock();
+      try {
+        if (auction.getStatus() != AuctionStatus.FINISHED) {
+          throw new IllegalAuctionStateException(
+              "Chỉ có thể bỏ nhận hàng cho phiên đấu giá ở trạng thái FINISHED");
+        }
+        if (!winnerId.equals(auction.getCurrentWinnerId())) {
+          throw new AuthenticationException("Chỉ người thắng phiên mới có thể bỏ nhận hàng");
+        }
+        sellerId = auction.getSellerId();
+        finalPrice = auction.getCurrentPrice();
+        startingPrice = auction.getStartingPrice();
+        auction.setStatus(AuctionStatus.CANCELED);
+        auctionDao.save(auction);
+      } finally {
+        auction.getLock().unlock();
+      }
+
+      BigDecimal computedPenalty = calculateForfeitPenalty(startingPrice, finalPrice);
+      BigDecimal refund = (finalPrice != null ? finalPrice : BigDecimal.ZERO).subtract(computedPenalty);
+      if (refund.compareTo(BigDecimal.ZERO) > 0) {
+        UserManager.getInstance().findById(winnerId).ifPresent(winner -> {
+          winner.release(refund);
+          UserManager.getInstance().save(winner);
+        });
+      }
+      if (computedPenalty.compareTo(BigDecimal.ZERO) > 0) {
+        creditSellerRevenue(sellerId, computedPenalty);
+      }
+      closedAuctionHolder[0] = auction;
+      return computedPenalty;
+    });
+
+    notifyAuctionClosed(closedAuctionHolder[0]);
+    return penalty;
+  }
+
+  /** Tính phí phạt 40% giá khởi điểm (làm tròn HALF_UP và không vượt quá số tiền đã tạm giữ). */
+  public static BigDecimal calculateForfeitPenalty(BigDecimal startingPrice, BigDecimal finalPrice) {
+    if (startingPrice == null || startingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+      return BigDecimal.ZERO;
+    }
+    BigDecimal rawPenalty = startingPrice.multiply(FORFEIT_PENALTY_RATE)
+        .setScale(0, RoundingMode.HALF_UP);
+    if (finalPrice != null && finalPrice.compareTo(BigDecimal.ZERO) >= 0) {
+      return rawPenalty.min(finalPrice);
+    }
+    return rawPenalty;
   }
 
   /** Khởi động bộ lập lịch định kỳ để tự động cập nhật trạng thái các phiên đấu giá. */
@@ -212,9 +325,6 @@ public final class AuctionManager {
 
     for (Auction auction : auctionDao.findAll()) {
       boolean closed = false;
-      boolean hasWinner = false;
-      String sellerId = null;
-      BigDecimal finalPrice = null;
 
       auction.getLock().lock();
       try {
@@ -223,10 +333,8 @@ public final class AuctionManager {
             && auction.getStartTime() != null
             && !now.isBefore(auction.getStartTime())) {
           if (auction.getEndTime() != null && !now.isBefore(auction.getEndTime())) {
-            hasWinner = auction.getTotalBids() > 0 && auction.getCurrentWinnerId() != null;
+            boolean hasWinner = auction.getTotalBids() > 0 && auction.getCurrentWinnerId() != null;
             auction.setStatus(hasWinner ? AuctionStatus.FINISHED : AuctionStatus.CANCELED);
-            sellerId = auction.getSellerId();
-            finalPrice = auction.getCurrentPrice();
             auctionDao.save(auction);
             closed = true;
           } else {
@@ -236,10 +344,8 @@ public final class AuctionManager {
         } else if (status == AuctionStatus.RUNNING
             && auction.getEndTime() != null
             && !now.isBefore(auction.getEndTime())) {
-          hasWinner = auction.getTotalBids() > 0 && auction.getCurrentWinnerId() != null;
+          boolean hasWinner = auction.getTotalBids() > 0 && auction.getCurrentWinnerId() != null;
           auction.setStatus(hasWinner ? AuctionStatus.FINISHED : AuctionStatus.CANCELED);
-          sellerId = auction.getSellerId();
-          finalPrice = auction.getCurrentPrice();
           auctionDao.save(auction);
           closed = true;
         }
@@ -248,9 +354,6 @@ public final class AuctionManager {
       }
 
       if (closed) {
-        if (hasWinner) {
-          creditSellerRevenue(sellerId, finalPrice);
-        }
         notifyAuctionClosed(auction);
       }
     }
@@ -259,6 +362,13 @@ public final class AuctionManager {
   /** Tìm kiếm thông tin chi tiết một phiên đấu giá theo mã định danh. */
   public Optional<Auction> findById(String auctionId) {
     return auctionDao.findById(auctionId);
+  }
+
+  /** Lưu đồng bộ trạng thái phiên đấu giá xuống tầng DAO. */
+  public void save(Auction auction) {
+    if (auction != null) {
+      auctionDao.save(auction);
+    }
   }
 
   /** Đếm tổng số phiên đấu giá hiện có trong hệ thống. */
@@ -305,13 +415,15 @@ public final class AuctionManager {
     return nameMatch || descMatch;
   }
 
-  /** Cộng doanh thu bán hàng cho người bán sau khi đã nhả khóa phiên đấu giá. */
+  /** Cộng doanh thu bán hàng cho người bán và đồng bộ xuống DAO sau khi đã nhả khóa phiên. */
   private void creditSellerRevenue(String sellerId, BigDecimal amount) {
     if (sellerId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
-    UserManager.getInstance().findById(sellerId)
-        .ifPresent(seller -> seller.addRevenue(amount));
+    UserManager.getInstance().findById(sellerId).ifPresent(seller -> {
+      seller.addRevenue(amount);
+      UserManager.getInstance().save(seller);
+    });
   }
 
   /** Thông báo sự kiện đóng phiên đến toàn bộ Observer sau khi đã nhả khóa L1. */

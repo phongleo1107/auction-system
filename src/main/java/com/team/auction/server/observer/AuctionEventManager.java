@@ -7,6 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 import com.team.auction.model.entity.Auction;
@@ -26,9 +29,39 @@ import com.team.auction.util.AppLogger;
 public class AuctionEventManager implements AuctionObserver {
 
   private static final Logger log = AppLogger.get(AuctionEventManager.class); 
+  public static final int DEFAULT_MAX_BIDS_PER_WINDOW = 30;
+  public static final long DEFAULT_BID_WINDOW_MILLIS = 200L;
+
+  private final int maxBidsPerWindow;
+  private final long bidWindowNanos;
   private final MapSubscriptions subscriptions = new MapSubscriptions();
   private final Set<ClientHandler> activeClients = ConcurrentHashMap.newKeySet();
   private final ConcurrentHashMap<String, Object> broadcastLocks = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, BidBurstState> bidBurstStates = new ConcurrentHashMap<>();
+  private final ScheduledExecutorService flushScheduler =
+      Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "auction-bid-flush");
+        t.setDaemon(true);
+        return t;
+      });
+
+
+  /** Khởi tạo AuctionEventManager với ngưỡng chống nghẽn broadcast mặc định. */
+  public AuctionEventManager() {
+    this(DEFAULT_MAX_BIDS_PER_WINDOW, DEFAULT_BID_WINDOW_MILLIS);
+  }
+
+
+  /**
+   * Mục tiêu: Khởi tạo AuctionEventManager với ngưỡng kiểm soát burst BID_PLACED tùy chỉnh.
+   * Lý do: Cho phép kiểm thử và tinh chỉnh tần suất đẩy sự kiện khi Auto-Bid chạy liên tiếp.
+   * Triển khai: Lưu giới hạn số gói mỗi cửa sổ thời gian và đổi windowMillis sang nano giây.
+   */
+
+  public AuctionEventManager(int maxBidsPerWindow, long windowMillis) {
+    this.maxBidsPerWindow = Math.max(1, maxBidsPerWindow);
+    this.bidWindowNanos = TimeUnit.MILLISECONDS.toNanos(Math.max(10L, windowMillis));
+  }
 
   /**
    * Mục tiêu: Đăng ký một ClientHandler nhận thông báo realtime của phiên đấu giá.
@@ -123,6 +156,10 @@ public class AuctionEventManager implements AuctionObserver {
       return; // Không có dữ liệu để broadcast
     }
 
+    if (subscriptions.getSubscribers(auction.getId()).isEmpty()) {
+      return; // Không có Client nào đang theo dõi phiên này
+    }
+
     BigDecimal bidPrice = bid.getAmount() != null ? bid.getAmount() : auction.getCurrentPrice();
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("auctionId", auction.getId());
@@ -133,7 +170,7 @@ public class AuctionEventManager implements AuctionObserver {
     data.put("currentPrice", bidPrice);
     data.put("totalBids", auction.getTotalBids());
     data.put("bidTime", bid.getBidTime());
-    broadcast(auction.getId(), Response.push("BID_PLACED", "Có lượt đặt giá mới", data));
+    broadcastBidPlaced(auction.getId(), Response.push("BID_PLACED", "Có lượt đặt giá mới", data));
   }
 
   /**
@@ -171,25 +208,84 @@ public class AuctionEventManager implements AuctionObserver {
     broadcast(auction.getId(), Response.push("AUCTION_CLOSED", "Phiên đấu giá đã kết thúc", data));
   }
 
+  private void broadcastBidPlaced(String auctionId, Response push) {
+    if (auctionId == null || push == null) {
+      return;
+    }
+
+    Object auctionLock = broadcastLocks.computeIfAbsent(auctionId, k -> new Object());
+    BidBurstState state = bidBurstStates.computeIfAbsent(auctionId, k -> new BidBurstState());
+
+    synchronized (auctionLock) {
+      long now = System.nanoTime();
+      if (now - state.windowStartNanos >= bidWindowNanos) {
+        state.windowStartNanos = now;
+        state.sentInWindow = 0;
+      }
+
+      if (state.sentInWindow < maxBidsPerWindow) {
+        state.sentInWindow++;
+        state.pendingLatest = null;
+        sendToSubscribersLocked(auctionId, push);
+      } else {
+        // Đang trong chuỗi Auto-Bid liên tiếp: gộp gói và hẹn flush gói mới nhất
+        state.pendingLatest = push;
+        if (!state.flushScheduled) {
+          state.flushScheduled = true;
+          long delayMs = Math.max(10L, TimeUnit.NANOSECONDS.toMillis(bidWindowNanos));
+          flushScheduler.schedule(() -> flushPendingBid(auctionId), delayMs, TimeUnit.MILLISECONDS);
+        }
+      }
+    }
+  }
+
+  private void flushPendingBid(String auctionId) {
+    Object auctionLock = broadcastLocks.get(auctionId);
+    BidBurstState state = bidBurstStates.get(auctionId);
+    if (auctionLock == null || state == null) {
+      return;
+    }
+
+    synchronized (auctionLock) {
+      state.flushScheduled = false;
+      Response latest = state.pendingLatest;
+      state.pendingLatest = null;
+      if (latest != null) {
+        state.windowStartNanos = System.nanoTime();
+        state.sentInWindow = 1;
+        sendToSubscribersLocked(auctionId, latest);
+      }
+    }
+  }
+
   private void broadcast(String auctionId, Response push) {
     if (auctionId == null || push == null) {
       return; // Không có dữ liệu để broadcast
     }
 
     Object auctionLock = broadcastLocks.computeIfAbsent(auctionId, k -> new Object());
+    BidBurstState state = bidBurstStates.get(auctionId);
 
     synchronized (auctionLock) {
-      for (ClientHandler client : subscriptions.getSubscribers(auctionId)) {
-        try {
-          client.send(push);
+      // Xả gói BID_PLACED đang gộp (nếu có) trước khi phát AUCTION_EXTENDED / AUCTION_CLOSED
+      if (state != null && state.pendingLatest != null) {
+        Response latest = state.pendingLatest;
+        state.pendingLatest = null;
+        sendToSubscribersLocked(auctionId, latest);
+      }
+      sendToSubscribersLocked(auctionId, push);
+    }
+  }
 
-        } catch (Exception e) {
-          log.warning(() -> "Lỗi gửi push tới cho client phiên " + auctionId + ": " + e.getMessage());
-
-        }
+  private void sendToSubscribersLocked(String auctionId, Response push) {
+    for (ClientHandler client : subscriptions.getSubscribers(auctionId)) {
+      try {
+        client.send(push);
+      } catch (Exception e) {
+        log.warning(() -> "Lỗi gửi push tới cho client phiên " + auctionId + ": " + e.getMessage());
       }
     }
-  }  
+  }
 
   private String resolveUsername(String userId) {
     if (userId == null) {
@@ -228,5 +324,12 @@ public class AuctionEventManager implements AuctionObserver {
       Set<ClientHandler> set = map.get(auctionId);
       return set != null ? set : Collections.emptySet();
     }
+  }
+
+  private static final class BidBurstState {
+    long windowStartNanos = System.nanoTime();
+    int sentInWindow = 0;
+    Response pendingLatest = null;
+    boolean flushScheduled = false;
   }
 }

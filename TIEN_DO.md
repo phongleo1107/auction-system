@@ -1,170 +1,86 @@
-# TIEN_DO – Phân Công Công Việc Theo Scope Refactor (In-Memory + JSON Socket)
+# TIEN_DO – Phân Công Công Việc Mới (MySQL + JDBC & Hoàn Thiện Hệ Thống)
 
-Ưu tiên hoàn thành độc lập trong phạm vi package/file của từng thành viên. Trước khi sửa đổi API công khai hoặc protocol liên quan đến thành viên khác, cần thống nhất hợp đồng dữ liệu trước.
-
----
-
-## 1. Nguyễn Văn Toàn – Model, Cấu hình, Bảo mật & DataSeeder
-
-### Công việc tổng quan
-
-Chuẩn hóa toàn bộ tầng `model/` (Entity, Enum, Exception, Factory, Observer), `config/`, `security/` và `bootstrap/`. Đảm bảo tính đóng gói, kế thừa, đa hình và invariant dữ liệu dùng `BigDecimal`.
-
-### Output rõ ràng
-
-- Bộ `model/entity/`, `model/enums/`, `model/exception/`, `model/factory/`, `model/observer/` hoàn chỉnh, loại bỏ `factory/ItemFactory` bị trùng.
-- `AppConfig` quản lý port và thông số Anti-Sniping tập trung.
-- `PasswordEncoder` hash + verify mật khẩu bằng SHA-256 + salt.
-- `DataSeeder` tự động nạp tài khoản mẫu (`admin`/`admin123`, user mẫu), item và phiên đấu giá khi Server khởi động.
-
-### Công việc rõ ràng (Task list)
-
-- [x] Rà soát `Entity`, `User`, `Item` (`Electronics`, `Art`, `Vehicle`, `OtherItem`), `Auction`, `BidTransaction`, `AutoBid`; chuyển toàn bộ giá/số dư từ `double` sang `BigDecimal`.
-- [x] Thay mô hình kế thừa `Bidder`/`Seller`/`Admin` bằng `User` + enum `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`); bổ sung `tryReserve(BigDecimal)`, `release(BigDecimal)` và `addRevenue(BigDecimal)` an toàn luồng.
-- [x] Hoàn thiện `Auction` (`placeBid(...)`, `transitionTo(...)`, `extend(int)`, `minNextBid()`, `isActive()`, `getRemainingSeconds()`, `isInSnipingWindow(int)`, khóa `ReentrantLock` `transient` an toàn khi giải tuần tự JSON) kiểm tra trạng thái phiên, bước giá tối thiểu, chặn người bán tự đặt giá và cập nhật đồng bộ giá hiện tại, người dẫn đầu, tổng lượt bid.
-- [x] Bổ sung `AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition` và các exception `InsufficientBalanceException`, `IllegalAuctionStateException` (đầy đủ `serialVersionUID`).
-- [x] Gộp và chuẩn hóa `ItemFactory` về `model/factory/ItemFactory.java`; xóa file trùng ở `factory/ItemFactory.java`.
-- [x] Tạo `model/observer/AuctionObserver` cho các sự kiện `onBidPlaced`, `onAuctionExtended`, `onAuctionClosed`.
-- [x] Tạo `config/AppConfig.java` chứa `SERVER_PORT`, `SERVER_MAX_THREADS`, `SNIPING_THRESHOLD_SECONDS`, `SNIPING_EXTENSION_SECONDS`, `LIFECYCLE_TICK_SECONDS`.
-- [x] Tạo `security/PasswordEncoder.java` hash và kiểm tra mật khẩu với salt ngẫu nhiên.
-- [x] Tạo `bootstrap/DataSeeder.java` seed sẵn `admin`, `alice`, `bob` (có sẵn số dư), các item thuộc 3 loại và phiên đấu giá đang chạy/sắp chạy; đảm bảo idempotent.
-- [x] Viết/cập nhật unit test và integration test cho tầng `model/`, `config/`, `security/` và `bootstrap/` (`PasswordEncoderTest`, `UserWalletTest`, `EntityIdentityTest`, `ItemFactoryTest`, `AuctionModelTest`, `BidAndAutoBidTest`, `DataSeederTest`, `AuctionLifecycleIntegrationTest`).
-
-> **Tổng kết Mục 1:** Hoàn thành 10/10 hạng mục, chuẩn hóa Javadoc tiếng Việt (Mục tiêu – Lý do – Triển khai), 0 cảnh báo `javac --release 17 -Xlint:all -Werror`.
-
-### Cần sửa
-
-- [x] **[P1 - Cao] [Đồng thời] `User.status` không `volatile`:** Đã thêm `volatile` cho `status`, `role`, `email`, `username`, `fullName` trong `User.java` (PR #66).
-- [ ] **[P1 - Cao] [Đồng thời] Ảnh chụp trạng thái `Auction` không nhất quán:** `minNextBid()`, `getCurrentPrice()`, `getTotalBids()` đọc rời nhau ngoài khóa `L1`. Thêm hàm lấy snapshot (giá, người dẫn đầu, tổng bid, `endTime`, `minNextBid`) trong `lock` để `ControllerHelper` và `AuctionEventManager` dùng.
-- [ ] **[P2 - Trung bình] [Hợp đồng] Khóa `attributes` của `ItemFactory`:** chốt và ghi rõ danh sách khóa (`brand`, `model`, `warrantyMonths`, `artist`, ...) để Controller và Client gửi đúng; bổ sung test `ItemFactoryTest`.
-
-### Trọng tâm vấn đáp
-
-- Quan hệ kế thừa giữa `Entity`, `User`, `Item` và cách áp dụng Factory Method, Observer Pattern.
-- Vì sao dùng `BigDecimal` cho tiền tệ và cách `User.tryReserve` + `Auction.placeBid` giữ invariant dữ liệu.
-- Cơ chế hash + salt trong `PasswordEncoder` và vai trò của `DataSeeder` khi dùng lưu trữ In-Memory.
+Ưu tiên hoàn thành độc lập trong phạm vi package/file của từng thành viên. Trước khi sửa đổi API công khai, schema SQL hoặc protocol liên quan đến thành viên khác, cần thống nhất hợp đồng dữ liệu trước.
 
 ---
 
-## 2. Lê Hải Phong – Lưu trữ In-Memory, Nghiệp vụ, Tài liệu & Kiểm thử
+## 1. Nguyễn Văn Toàn – Model, Cấu hình DB & SQL Schema
 
 ### Công việc tổng quan
 
-Xây dựng tầng `persistence/dao/` In-Memory (`ConcurrentHashMap`), tách và hoàn thiện tầng `service/` + `controller/` server-side, phụ trách kiểm thử (JUnit 5 + Mockito) và tài liệu dự án (`docs/`, `README.md`).
+Mở rộng tầng `model/` theo danh mục sản phẩm mới và xây dựng bộ cấu hình khởi tạo **MySQL Schema (`src/main/resources/sql/schema.sql`)**, **`docker-compose.yml`**, **`.env.example`** tương tự cấu trúc dự án tham chiếu (`MySQL + JDBC`).
 
 ### Output rõ ràng
 
-- Hệ thống DAO Interface + `InMemory*Dao` (`ConcurrentHashMap`) cho `User`, `Item`, `Auction`, `BidTransaction`, `AutoBid`.
-- 4 Service (`UserManager`, `ItemManager`, `AuctionManager`, `BidManager`) và 4 Controller (`UserController`, `AuctionController`, `BidController`, `AdminController`) hoạt động đầy đủ, không còn `TODO`.
-- Bộ test JUnit 5 + Mockito bao phủ nghiệp vụ, đặt giá đồng thời, Auto-Bid, Anti-Sniping và quyền Admin.
-- Hoàn thiện `README.md` và tài liệu kiến trúc/API trong `docs/`.
+- `ItemCategory`, `ItemFactory`, `Item` và `AutoBid` cập nhật đầy đủ thuộc tính mới.
+- `src/main/resources/sql/schema.sql`, `docker-compose.yml` và `.env.example` khởi tạo database MySQL (`users`, `items`, `auctions`, `bid_transactions`, `auto_bids`).
+- `AppConfig` bổ sung đọc thông số kết nối MySQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
 
-### Công việc rõ ràng (Task list)
+### Công việc cần làm
 
-- [x] Tạo các interface DAO (`UserDao`, `ItemDao`, `AuctionDao`, `BidTransactionDao`, `AutoBidDao`) và implementation `InMemory*Dao` dùng `ConcurrentHashMap`.
-- [x] Xây dựng `UserManager`: đăng ký (kiểm tra email, mật khẩu >= 6 ký tự, trùng username/email), đăng nhập qua `PasswordEncoder`, đổi mật khẩu, nạp tiền, khóa/mở khóa tài khoản (Admin).
-- [x] Xây dựng `ItemManager`: tạo sản phẩm qua `ItemFactory`, lấy danh sách sản phẩm theo Seller.
-- [x] Hoàn thiện `AuctionManager`: tạo phiên, lọc/tìm kiếm phiên, lịch sử phiên của Seller/Bidder, scheduler tự chuyển trạng thái (`PENDING` → `RUNNING` → `FINISHED`), chốt người thắng và đóng cưỡng bức (Admin).
-- [x] Xây dựng `BidManager`: đặt giá thủ công, xử lý Auto-Bid (tự nâng giá theo mức tối đa), Anti-Sniping (gia hạn phiên ở giây cuối), hoàn tiền người bị vượt giá và phát sự kiện tới `AuctionObserver`.
-- [x] Tạo lớp adapter `controller/` (`UserController`, `AuctionController`, `BidController`, `AdminController`) chuyển `Request` → gọi `service/` → trả `Response`.
-- [x] Bổ sung `org.mockito:mockito-core` vào `pom.xml`; viết unit test cho `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` và kịch bản nhiều luồng đặt giá đồng thời.
-- [x] Chạy `mvn -B test`, đảm bảo toàn bộ test xanh và không còn test `TODO`.
-- [x] Cập nhật `README.md` (mô tả, công nghệ, hướng dẫn chạy Server/Client, danh sách chức năng) và tài liệu trong `docs/` (sơ đồ package, API protocol).
-
-### Cần sửa
-
-- [x] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự đăng ký `ADMIN`:** `UserController.register` bỏ qua `role`, luôn tạo `Role.NORMAL`; đã cập nhật `docs/api-design.md` và test.
-- [x] **[P0 - Nghiêm trọng] [Bảo mật] Chặn tự cấp tiền lúc đăng ký:** giới hạn số dư khởi tạo và mỗi lần `TOP_UP` tối đa 100.000; đã ghi quy tắc trong docs.
-- [x] **[P1 - Cao] [Bug] Khóa tài khoản ở tầng nghiệp vụ:** khi khóa user, tắt toàn bộ Auto-Bid; chặn `BANNED` ở nạp tiền, tạo sản phẩm, tạo phiên và đóng phiên.
-- [x] **[P1 - Cao] [Đồng thời] Ghi lịch sử bid tuần tự:** đánh dấu bid cũ và lưu bid mới trong L1; nhả L1 trước khi gọi Observer. Test đồng thời xác nhận chỉ bid dẫn đầu còn `VALID`.
-- [x] **[P1 - Cao] [Đồng thời] Chống tạo phiên trùng:** khóa theo `itemId` bao quanh kiểm tra trạng thái và lưu; đã có test đa luồng.
-- [x] **[P2 - Trung bình] [Bug] Nâng giá của chính người dẫn đầu:** chỉ tạm giữ phần chênh và giữ nguyên khoản đang tạm giữ.
-- [x] **[P2 - Trung bình] [Hợp đồng] Key payload Client–Server:** `CREATE_ITEM` fallback `brand`/`model` từ root khi `attributes` thiếu khóa; đã tài liệu hóa các thuộc tính theo danh mục và thêm test hợp đồng.
-- [x] **[P3 - Thấp] [Tài liệu] `docs/packages.md`:** cập nhật ghi chú scheduler đã khởi động từ `ServerMain`.
-
-### Trọng tâm vấn đáp
-
-- Thiết kế phân tầng `Controller → Service → DAO` và lợi ích của `InMemory*Dao` khi cần nâng cấp lên DB thật.
-- Cách xử lý đồng thời (thread-safety, tránh lost update/deadlock) khi nhiều người đặt giá hoặc Auto-Bid kích hoạt cùng lúc.
-- Cách hoạt động của vòng đời phiên tự động (State Machine) và quy tắc Anti-Sniping.
+- [ ] Bổ sung thêm các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` (khớp với danh mục đang liệt kê trên frontend).
+- [ ] Bổ sung trường `imageUrl` trên `Item` và trường `step` trên `AutoBid` để lưu trữ/đồng bộ xuống MySQL.
+- [ ] Tạo `src/main/resources/sql/schema.sql` (bảng `items` dùng các cột chung + cột `attributes` `JSON` + `image_url`; `auto_bids` có `step`; `DECIMAL(18,2)` cho tiền tệ), `docker-compose.yml` và `.env.example` cho MySQL; bổ sung cấu hình đọc biến môi trường DB vào `AppConfig`.
+- [ ] Cập nhật `DataSeeder` seed dữ liệu idempotent vào MySQL.
 
 ---
 
-## 3. Vũ Hoàng Anh – Network Protocol, Server Routing & Broadcast Realtime
+## 2. Lê Hải Phong – Tầng JDBC DAO (MySQL) & Đồng Bộ Dữ Liệu
 
 ### Công việc tổng quan
 
-Chuyển giao thức mạng từ Java Serialization sang JSON (`Gson`), xây dựng bộ định tuyến `RequestRouter` + phân quyền `AuthLevel` trên Server, quản lý `Session` và đẩy thông báo realtime qua `AuctionEventManager`.
+Xây dựng tầng kết nối & lưu trữ **MySQL qua JDBC** (`persistence/db/` + `Jdbc*Dao` triển khai các interface `*Dao`), đồng bộ toàn bộ giao dịch đặt giá, thanh toán và trạng thái phiên xuống MySQL.
 
 ### Output rõ ràng
 
-- `pom.xml` tích hợp `com.google.code.gson:gson`; `protocol/` (`ActionType`, `Request`, `Response`, `ResponseStatus`) chuẩn hóa.
-- `ServerMain`, `ClientHandler`, `RequestRouter`, `Session`, `command/` (`CommandHandler`, `AuthLevel`) chạy ổn định, hỗ trợ nhiều Client qua LAN.
-- `AuctionEventManager` phát broadcast realtime (`BID_PLACED`, `AUCTION_EXTENDED`, `AUCTION_CLOSED`) tới các Client đang theo dõi.
-- `NetworkTest` kiểm chứng kết nối, xác thực, phân quyền, broadcast và ngắt kết nối an toàn.
+- `pom.xml` tích hợp `com.mysql:mysql-connector-j`.
+- `persistence/db/DatabaseConnection.java` quản lý kết nối JDBC tới MySQL từ cấu hình `AppConfig` / `.env`.
+- Bộ `JdbcUserDao`, `JdbcItemDao`, `JdbcAuctionDao`, `JdbcBidTransactionDao`, `JdbcAutoBidDao` triển khai `*Dao` dùng `PreparedStatement` (giữ `InMemory*Dao` cho unit test nhanh).
 
-### Công việc rõ ràng (Task list)
+### Công việc cần làm
 
-- [x] Thêm `com.google.code.gson:gson` vào `pom.xml` và tạo `util/JsonHelper.java` cấu hình `Gson` (hỗ trợ `LocalDateTime`, `BigDecimal`).
-- [x] Chuẩn hóa `protocol/`: `ActionType`, `ResponseStatus`, `Request`, `Response` dạng JSON (1 dòng JSON = 1 message trên TCP Socket).
-- [x] Tạo `server/Session.java` lưu trạng thái đăng nhập (`userId`, `username`, `role`) gắn liền với từng `ClientHandler`; không tin `username` gửi kèm ở payload đặt giá.
-- [x] Tạo `server/command/AuthLevel.java` (`PUBLIC`, `USER`, `ADMIN`), `CommandHandler.java` và `server/RequestRouter.java` map `ActionType` → handler kèm kiểm tra quyền.
-- [x] Cập nhật `ClientHandler.java` đọc/ghi JSON theo dòng (`BufferedReader`/`PrintWriter`), đồng bộ hóa `send(...)` và dọn dẹp observer/session khi Client ngắt kết nối.
-- [x] Tạo `server/ServerMain.java` gọi `DataSeeder.run()`, khởi động scheduler vòng đời phiên, bind IP/port rõ ràng để máy trong LAN kết nối được.
-- [x] Tạo `server/observer/AuctionEventManager.java` implement `AuctionObserver` để fan-out sự kiện realtime cho các `ClientHandler` đang subscribe phiên.
-- [x] Cập nhật `NetworkTest.java` kiểm thử luồng kết nối, login, chặn request sai quyền (`ADMIN` vs `USER`), đặt giá nhận broadcast trên nhiều Client và ngắt kết nối không làm sập Server.
-
-### Cần sửa
-
-- [x] **[P0 - Nghiêm trọng] [Bug] User bị khóa vẫn giữ `Session`:** trong `RequestRouter.route(Request, Session)`, với route `USER`/`ADMIN` tra lại `UserManager.findById(session.getUserId())`; nếu `UserStatus.BANNED` thì `session.logout()` và trả `Response.error(..., "Tài khoản đã bị khóa")`. Khi `BAN_USER` thành công, tìm các `ClientHandler` có `Session.userId` trùng, đẩy push `FORCE_LOGOUT` (thêm vào `ActionType`, ghi vào `docs/api-design.md`), xóa `Session` và hủy subscribe `AuctionEventManager`. Bổ sung kịch bản vào `NetworkTest`.
-- [x] **[P1 - Cao] [Realtime] Push `BID_PLACED` dùng giá lúc gửi:** `AuctionEventManager.onBidPlaced` đọc `auction.getCurrentPrice()` ngoài khóa nên có thể lệch `amount` của bid. Dùng snapshot từ Phong/Toàn và đảm bảo Client nhận push đúng thứ tự.
-- [x] **[P1 - Cao] [Đồng thời] `ClientHandler.out` không `volatile`:** `send()` từ luồng observer có thể thấy `out == null` và bỏ push. `PrintWriter` nuốt lỗi gửi nên Client chết không bị loại khỏi subscriber; kiểm tra `checkError()`/đóng kết nối và gọi `unsubscribeAll`. Giới hạn độ dài dòng NDJSON đọc vào.
-- [x] **[P2 - Trung bình] [Server] Giới hạn 32 Client:** `Executors.newFixedThreadPool(SERVER_MAX_THREADS)` mỗi kết nối chiếm 1 luồng nên Client thứ 33 trở đi xếp hàng vô hạn, nhánh từ chối không bao giờ chạy. Chuyển sang giải pháp không chặn luồng theo kết nối (hoặc trả `ERROR` rõ ràng khi hết chỗ) và test mở nhiều kết nối.
-
-### Trọng tâm vấn đáp
-
-- Vì sao chuyển từ `ObjectInputStream`/`ObjectOutputStream` sang JSON (`Gson`) qua TCP Socket.
-- Luồng xử lý một request từ `ClientHandler` → `RequestRouter` (check `Session` & `AuthLevel`) → `Controller` → `Service` → `Response`.
-- Cơ chế `AuctionEventManager` broadcast sự kiện realtime mà không gây nghẽn hay xung đột ghi Socket.
+- [x] Thêm dependency `mysql-connector-j` vào `pom.xml` và xây dựng `persistence/db/DatabaseConnection.java` (mở connection an toàn theo từng thao tác/pool, không dùng chung 1 `Connection` static giữa các luồng).
+- [x] Triển khai `JdbcUserDao`, `JdbcItemDao`, `JdbcAuctionDao`, `JdbcBidTransactionDao`, `JdbcAutoBidDao` thay thế `InMemory*Dao` mặc định trong các Manager khi chạy Server (giữ `InMemory*Dao` cho unit test).
+- [x] Bổ sung gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`BidManager`: `tryReserve`, `release`, `placeBid`, `OUTBID`; `AuctionManager`: `addRevenue`, chuyển trạng thái phiên, `payAuction`, `forfeitAuction`) và bọc Transaction khi đặt giá.
+- [x] Bổ sung kiểm thử tích hợp xác minh dữ liệu bền vững trên MySQL.
 
 ---
 
-## 4. Nguyễn Đình Tú – Giao diện (FXML + CSS), Client JavaFX & Video Demo
+## 3. Vũ Hoàng Anh – Server Routing, Socket & Khởi Tạo DB
 
 ### Công việc tổng quan
 
-Thiết kế giao diện JavaFX hiện đại với FXML + `style.css`, xây dựng tầng `client/` (`ClientModel`, `ServerConnection`, các Controller) kết nối thật với Server JSON, hoàn thiện biểu đồ giá realtime và quay video demo.
+Hoàn thiện `ClientHandler`, mở rộng `ActionType`/`RequestRouter` cho luồng thanh toán – bỏ nhận hàng và tích hợp khởi tạo DB khi `ServerMain` khởi động.
 
 ### Output rõ ràng
 
-- Bộ giao diện đầy đủ: `login.fxml`, `register.fxml`, `profile.fxml`, `auction_list.fxml`, `bidding.fxml`, `seller_dashboard.fxml`, `admin_panel.fxml` và `css/style.css`.
-- `ServerConnection` + `ClientModel` giao tiếp JSON bất đồng bộ, cập nhật UI an toàn trên JavaFX Application Thread.
-- Phòng đấu giá có đếm ngược, đặt giá thủ công, Auto-Bid, lịch sử bid và **Line Chart** biến động giá realtime.
-- Video demo đầy đủ luồng Normal User (Bidder/Seller), Admin và kết nối nhiều Client cùng lúc.
+- `ClientHandler` an toàn đa luồng khi ghi/đóng Socket.
+- `ActionType` và `RequestRouter` hỗ trợ đầy đủ `PAY_AUCTION`, `FORFEIT_AUCTION`.
+- `ServerMain` kiểm tra kết nối MySQL và chạy `DataSeeder` khi khởi động.
 
-### Công việc rõ ràng (Task list)
+### Công việc cần làm
 
-- [x] Xây dựng `client/network/ServerConnection.java` (1 reader thread đọc JSON từ Socket, `send()` đồng bộ) và `client/model/ClientModel.java` (cache user/auctions, đồng bộ response & đăng ký push handler).
-- [x] Tạo `css/style.css` và các tiện ích `PasswordToggle`, `MoneyInputFormatter` (format số dư/giá theo dấu phẩy).
-- [x] Hoàn thiện `LoginController` (`login.fxml`) và `RegisterController` (`register.fxml`): validate định dạng email, mật khẩu >= 6 ký tự, số dư > 0 và gọi `LOGIN`/`REGISTER` tới Server.
-- [x] Tạo `ProfileController` (`profile.fxml`): hiển thị họ tên, username, vai trò, email, số dư, doanh thu và chức năng đổi mật khẩu / nạp tiền.
-- [x] Nâng cấp `AuctionListController` (`auction_list.fxml`): bỏ dữ liệu hard-code, hiển thị danh sách phiên thật từ Server, bộ lọc theo trạng thái & loại sản phẩm, tìm kiếm theo tên/ID, nút `Tạo phiên`, `Refresh` và nút `Quản trị` (chỉ hiện với `ADMIN`).
-- [x] Tạo `BiddingController` (`bidding.fxml`): hiển thị thông tin phiên, đếm ngược thời gian, đặt giá thủ công, cài Auto-Bid, thông báo thắng phiên, bảng lịch sử bid và `LineChart` cập nhật realtime khi nhận push từ Server.
-- [x] Tạo `SellerDashboardController` (`seller_dashboard.fxml`): form thêm sản phẩm mới, bảng sản phẩm của tôi, bảng phiên của tôi (hỗ trợ đóng phiên) và form tạo phiên đấu giá mới.
-- [x] Tạo `AdminPanelController` (`admin_panel.fxml`): tab quản lý người dùng (tìm kiếm, khóa/mở khóa TK) và tab quản lý phiên đấu giá (tìm kiếm, đóng cưỡng bức phiên).
-- [ ] Rà soát toàn bộ luồng điều hướng, đảm bảo mọi cập nhật UI từ luồng mạng đều bọc trong `Platform.runLater(...)`; quay video demo các luồng chính.
+- [x] Sửa `ClientHandler.out` thêm từ khóa `volatile` để đảm bảo an toàn giữa `send()` và `close()`.
+- [x] Bổ sung `ActionType` (`PAY_AUCTION`, `FORFEIT_AUCTION`) và đăng ký route `AuthLevel.USER` trong `RequestRouter`.
+- [x] Kiểm tra khởi tạo kết nối MySQL (`DatabaseConnection`) và `DataSeeder` khi `ServerMain` khởi động.
 
-### Cần sửa
+---
 
-- [ ] **[P1 - Cao] [UI] Phòng đấu giá hiển thị sai (`BiddingController`, `bidding.fxml`):**
-  - `Bước nhảy tối thiểu` luôn `0 VNĐ` vì Client đọc key `minBidIncrement` trong khi Server trả `minBidStep`; đọc đúng `minBidStep`. Hệ quả: `validateManualBid` rơi về bước 1 VNĐ và báo sai kiểu `Giá đặt tối thiểu phải từ 14,000,001 VNĐ!` khi giá hiện tại đã `20,000,000 VNĐ`; dùng `minNextBid` Server trả làm mức tối thiểu.
-  - Xóa/cập nhật thông báo lỗi cũ của ô đặt giá khi nhận push `BID_PLACED`.
-  - Biểu đồ giá: `CategoryAxis` nhãn giờ theo giây nên nhiều bid cùng giây dồn thành một cột dọc, và 2 Client mở cùng phiên vẽ khác nhau. Đổi sang trục số thứ tự bid hoặc `NumberAxis` theo thời gian, và nạp lại lịch sử bằng `BID_HISTORY` khi mở phòng.
-- [ ] **[P1 - Cao] [UI] Xử lý `FORCE_LOGOUT` (Server do Vũ Hoàng Anh phát):** `ClientModel` xóa user, hiện `Tài khoản đã bị khóa` và quay về `login.fxml`; vô hiệu hóa form đặt giá/Auto-Bid khi tài khoản bị khóa.
-- [ ] **[P2 - Trung bình] [Hợp đồng] Payload Client:** `CREATE_ITEM` đưa `brand`, `model` vào `attributes` (hoặc theo hợp đồng chốt với Lê Hải Phong); bỏ/đổi `imageUrl` nếu Server chưa hỗ trợ; `SET_AUTO_BID` bỏ `step` hoặc dùng theo hợp đồng mới.
+## 4. Nguyễn Đình Tú – Client JavaFX, Tối Ưu UI & Video Demo
 
-### Trọng tâm vấn đáp
+### Công việc tổng quan
 
-- Kiến trúc tầng Client (`FXML/Controller ↔ ClientModel ↔ ServerConnection`) và lý do không gọi Socket trực tiếp trên JavaFX Application Thread.
-- Cách nhận sự kiện push realtime từ Server để cập nhật giá, đếm ngược và `LineChart` ngay lập tức.
-- Cách phân quyền hiển thị giao diện giữa Normal User (Bidder/Seller) và Admin.
+Khắc phục triệt để lỗi đơ UI khi nhận nhiều push, kết nối các luồng API mới (`PAY_AUCTION`, `FORFEIT_AUCTION`, `imageUrl`, lên lịch phiên, thuộc tính Item đầy đủ) và quay video demo.
+
+### Output rõ ràng
+
+- `BiddingController` render mượt `AreaChart` và thanh toán/bỏ nhận hàng qua API Server thật.
+- `SellerDashboardController` hỗ trợ đầy đủ thuộc tính `Item`, lên lịch tạo phiên (`startTime`, `endTime`) và đồng bộ `imageUrl` qua Server.
+- Video demo hoàn chỉnh (4–6 phút) gắn link vào `README.md`.
+
+### Công việc cần làm
+
+- [ ] Sửa `BiddingController.onBidPlacedPush` / `refreshChartAndHistoryViews` để không vẽ lại toàn bộ `AreaChart` ở mỗi push (tránh đơ UI khi nhận nhiều `BID_PLACED`).
+- [ ] Kết nối `handlePayWinner()` và `handleForfeitWinner()` với API thật trên Server (`PAY_AUCTION`, `FORFEIT_AUCTION`) thay vì đổi trạng thái giả lập cục bộ.
+- [ ] Đồng bộ form tạo `Item` & đặt giá khớp toàn bộ `attributes` của Toàn; bổ sung chọn lịch tạo phiên (`startTime`, `endTime`) ở `SellerDashboardController`; dùng `imageUrl` từ Server thay cho `localItemImages`.
+- [ ] Quay video demo hệ thống (4–6 phút) và cập nhật link vào `README.md`.
