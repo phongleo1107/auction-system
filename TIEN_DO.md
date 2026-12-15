@@ -60,9 +60,9 @@ Hoàn thiện `ClientHandler`, mở rộng `ActionType`/`RequestRouter` cho lu�
 
 ### Công việc cần làm
 
-- [ ] Sửa `ClientHandler.out` thêm từ khóa `volatile` để đảm bảo an toàn giữa `send()` và `close()`.
-- [ ] Bổ sung `ActionType` (`PAY_AUCTION`, `FORFEIT_AUCTION`) và đăng ký route `AuthLevel.USER` trong `RequestRouter`.
-- [ ] Kiểm tra khởi tạo kết nối MySQL (`DatabaseConnection`) và `DataSeeder` khi `ServerMain` khởi động.
+- [x] Sửa `ClientHandler.out` thêm từ khóa `volatile` để đảm bảo an toàn giữa `send()` và `close()`.
+- [x] Bổ sung `ActionType` (`PAY_AUCTION`, `FORFEIT_AUCTION`) và đăng ký route `AuthLevel.USER` trong `RequestRouter`.
+- [x] Kiểm tra khởi tạo kết nối MySQL (`DatabaseConnection`) và `DataSeeder` khi `ServerMain` khởi động.
 
 ---
 

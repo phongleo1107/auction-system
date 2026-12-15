@@ -3,10 +3,13 @@ package com.team.auction.server;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadFactory;
@@ -33,8 +36,10 @@ public class ServerMain {
 
   private static final Logger log = AppLogger.get(ServerMain.class);
   private static final int BACKLOG = 50; // Số lượng kết nối chờ tối đa
+  private static final String DATABASE_CONNECTION_CLASS = "com.team.auction.persistence.db.DatabaseConnection"; // Lớp kết nối DB, có thể thay đổi trong cấu hình
   
   private volatile boolean running;
+  private volatile boolean databaseConnected;
   private volatile int boundPort = -1; // Cổng thực tế mà Server đang lắng nghe, -1 nếu chưa bind thành công
   private ServerSocket serverSocket;
   private ExecutorService pool;
@@ -103,13 +108,7 @@ public class ServerMain {
     this.eventManager = customEventManager != null ? customEventManager : new AuctionEventManager();
     int limit = maxClients > 0 ? maxClients : AppConfig.SERVER_MAX_THREADS;
 
-    try {
-      DataSeeder.run();
-
-    } catch (UnsupportedOperationException e) {
-      log.warning("Bỏ qua DataSeeder (chưa triển khai): " + e.getMessage());
-
-    }
+    initializeStorage();
 
     AuctionManager.getInstance().addObserver(this.eventManager);
 
@@ -221,6 +220,87 @@ public class ServerMain {
   public AuctionEventManager getEventManager() {
     return eventManager;
   }
+
+  /**
+   * Mục tiêu: Kiểm tra trạng thái kết nối MySQL khi Server khởi động.
+   * Lý do: Hỗ trợ giám sát chế độ lưu trữ (MySQL hay In-Memory) và kiểm thử tự động.
+   * Triển khai: Trả về cờ volatile databaseConnected được cập nhật trong initializeStorage().
+   */
+  public boolean isDatabaseConnected() {
+    return databaseConnected;
+  }
+
+
+  /**
+   * Mục tiêu: Kiểm tra kết nối MySQL (DatabaseConnection) và chạy DataSeeder khi khởi động Server.
+   * Lý do: Đảm bảo tầng lưu trữ và dữ liệu mẫu sẵn sàng trước khi mở cổng nhận Client.
+   * Triển khai: Kiểm tra DatabaseConnection an toàn (tương thích cả chế độ In-Memory) rồi gọi DataSeeder.run().
+   */
+
+  protected void initializeStorage() {
+    this.databaseConnected = checkDatabaseConnection();
+    try {
+      DataSeeder.run();
+
+    } catch (UnsupportedOperationException e) {
+      log.warning("Bỏ qua DataSeeder (chưa triển khai): " + e.getMessage());
+
+    } catch (RuntimeException e) {
+      log.warning("Lỗi khi chạy DataSeeder: " + e.getMessage());
+
+    }
+  }
+
+
+  private boolean checkDatabaseConnection() {
+    try {
+      Class<?> dbClass = Class.forName(DATABASE_CONNECTION_CLASS);
+      try {
+        Method testMethod = dbClass.getMethod("testConnection");
+        Object result = testMethod.invoke(null);
+        boolean ok = Boolean.TRUE.equals(result);
+
+        if (ok) {
+          log.info("Kết nối MySQL (DatabaseConnection) thành công.");
+
+        } else {
+          log.warning("DatabaseConnection.testConnection() trả về false — tiếp tục ở chế độ dự phòng.");
+
+        }
+        return ok;
+
+      } catch (NoSuchMethodException ignored) {
+        Method getConnMethod = dbClass.getMethod("getConnection");
+
+        try (Connection conn = (Connection) getConnMethod.invoke(null)) {
+          boolean ok = conn != null && !conn.isClosed();
+
+          if (ok) {
+            log.info("Kết nối MySQL (DatabaseConnection) thành công.");
+
+          }
+          return ok;
+
+        }
+      }
+
+    } catch (ClassNotFoundException e) {
+      log.info("Chưa có DatabaseConnection (MySQL) — Server khởi động ở chế độ In-Memory.");
+      return false;
+
+    } catch (InvocationTargetException e) {
+      Throwable cause = e.getTargetException() != null ? e.getTargetException() : e;
+      log.warning("Không thể kết nối MySQL (DatabaseConnection): " + cause.getMessage()
+          + " — tiếp tục ở chế độ dự phòng.");
+      return false;
+
+    } catch (Exception e) {
+      log.warning("Không thể kiểm tra DatabaseConnection: " + e.getMessage());
+      return false;
+      
+    }
+  }
+
 
   private static ThreadFactory namedFactory(String prefix) {
     AtomicInteger seq = new AtomicInteger();
