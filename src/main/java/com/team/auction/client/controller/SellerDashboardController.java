@@ -426,14 +426,13 @@ public class SellerDashboardController {
 
     final String imageDataSnapshot = selectedImageDataUri;
     final String imageUriSnapshot = selectedImageUri;
-    final String encodedDescription = ProductImageCodec.embedImageInDescription(description, imageDataSnapshot);
 
     Thread worker = new Thread(() -> {
       try {
         Map<String, Object> payload = new HashMap<>();
         payload.put("category", category);
         payload.put("name", name);
-        payload.put("description", encodedDescription);
+        payload.put("description", description);
         payload.put("startingPrice", startPrice);
         payload.put("condition", condition);
         if (!attributes.isEmpty()) {

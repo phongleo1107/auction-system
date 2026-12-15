@@ -18,11 +18,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.CategoryAxis;
@@ -118,6 +121,9 @@ public class BiddingController {
   protected boolean paymentSettled;
   protected String chartRangeFilter = "ALL";
   protected final List<Map<String, Object>> bidRecordsAscending = new ArrayList<>();
+  protected final ObservableList<Map<String, Object>> bidHistoryItems = FXCollections.observableArrayList();
+  private final ConcurrentLinkedQueue<Map<String, Object>> pendingPushRecords = new ConcurrentLinkedQueue<>();
+  private final AtomicBoolean pushFlushScheduled = new AtomicBoolean(false);
 
   /**
    * Mục tiêu: Khởi tạo màn hình Phòng đấu giá, gắn bộ định dạng tiền, cấu hình bảng/biểu đồ và tải dữ liệu từ Server.
@@ -159,9 +165,9 @@ public class BiddingController {
   }
 
   /**
-   * Mục tiêu: Xử lý sự kiện đẩy BID_PLACED từ Server để cập nhật giá, người dẫn đầu, biểu đồ và lịch sử.
-   * Lý do: Mọi Client đang xem cùng phiên đều thấy giá mới ngay lập tức trên JavaFX Application Thread.
-   * Triển khai: Đối chiếu auctionId, cập nhật state, gọi appendChartPoint, prependBidHistoryEntry và cập nhật Label qua Platform.runLater.
+   * Mục tiêu: Xử lý sự kiện đẩy BID_PLACED từ Server theo cơ chế gom lô (batching) và nối điểm O(1).
+   * Lý do: Tránh đơ/treo JavaFX Application Thread khi nhận hàng trăm sự kiện Auto-Bid liên tiếp.
+   * Triển khai: Đưa bản ghi vào hàng đợi pendingPushRecords và chỉ lập lịch duy nhất 1 lệnh Platform.runLater để xả lô.
    */
   protected void onBidPlacedPush(Response res) {
     if (res == null || !(res.getData() instanceof Map<?, ?> data)) {
@@ -177,7 +183,6 @@ public class BiddingController {
     String bidder = readString(data, "bidderName", "bidderUsername", "bidderId");
     int totalBids = readInt(data, "totalBids", "bidCount");
     String rawBidTime = readString(data, "bidTime", "timestamp");
-    String timeLabel = formatTimeLabel(rawBidTime);
 
     if (newPrice.compareTo(BigDecimal.ZERO) > 0) {
       this.currentPrice = newPrice;
@@ -189,21 +194,6 @@ public class BiddingController {
     }
     this.bidCount = totalBids > 0 ? totalBids : this.bidCount + 1;
 
-    // Xóa thông báo lỗi cũ khi có lượt đặt giá mới
-    setLabelMessage(bidMessageLabel, "", false);
-
-    Platform.runLater(() -> {
-      if (currentPriceLabel != null) {
-        currentPriceLabel.setText(MoneyInputFormatter.formatCommaVnd(this.currentPrice));
-      }
-      if (bidCountLabel != null) {
-        bidCountLabel.setText(String.valueOf(this.bidCount));
-      }
-      if (leaderLabel != null && !this.currentWinner.isBlank()) {
-        leaderLabel.setText(this.currentWinner);
-      }
-    });
-
     BigDecimal effectiveAmount = bidAmount.compareTo(BigDecimal.ZERO) > 0 ? bidAmount : this.currentPrice;
     Map<String, Object> record = new HashMap<>();
     record.put("bidderName", bidder);
@@ -212,7 +202,79 @@ public class BiddingController {
     synchronized (bidRecordsAscending) {
       bidRecordsAscending.add(record);
     }
-    refreshChartAndHistoryViews();
+    pendingPushRecords.offer(record);
+
+    if (pushFlushScheduled.compareAndSet(false, true)) {
+      Platform.runLater(this::flushPendingPushBids);
+    }
+  }
+
+  /** Xả toàn bộ lô sự kiện BID_PLACED đang chờ trên JavaFX Thread theo kiểu nối tăng dần O(1) không vẽ lại cả biểu đồ. */
+  private void flushPendingPushBids() {
+    pushFlushScheduled.set(false);
+    if (bidMessageLabel != null) {
+      bidMessageLabel.setText("");
+    }
+    if (currentPriceLabel != null) {
+      currentPriceLabel.setText(MoneyInputFormatter.formatCommaVnd(this.currentPrice));
+    }
+    if (bidCountLabel != null) {
+      bidCountLabel.setText(String.valueOf(this.bidCount));
+    }
+    if (leaderLabel != null && !this.currentWinner.isBlank()) {
+      leaderLabel.setText(this.currentWinner);
+    }
+
+    if (priceSeries == null) {
+      initPriceChart();
+    }
+
+    Map<String, Object> rec;
+    int appended = 0;
+    while ((rec = pendingPushRecords.poll()) != null) {
+      bidHistoryItems.add(0, rec);
+      appended++;
+      if (priceSeries != null && isBidInChartRange(rec, chartRangeFilter)) {
+        String timeText = formatTimeLabel(readString(rec, "bidTime", "timestamp", "createdAt", "time"));
+        String bidder = readString(rec, "bidderName", "bidderUsername", "username", "bidderId");
+        BigDecimal amount = readBigDecimal(rec, "amount", "price");
+        if (amount.compareTo(BigDecimal.ZERO) > 0) {
+          int nextIndex = priceSeries.getData().size() + 1;
+          String uniqueLabel = buildUniqueChartLabel(timeText, nextIndex);
+          XYChart.Data<String, Number> point = new XYChart.Data<>(uniqueLabel, amount.doubleValue());
+          priceSeries.getData().add(point);
+          installPointTooltip(point, amount, timeText, bidder);
+        }
+      }
+    }
+    if (appended > 0 && historyCountPill != null) {
+      historyCountPill.setText(bidHistoryItems.size() + " lượt");
+    }
+    // Nếu có sự kiện mới đến trong lúc đang xả lô thì lên lịch xả tiếp
+    if (!pendingPushRecords.isEmpty() && pushFlushScheduled.compareAndSet(false, true)) {
+      Platform.runLater(this::flushPendingPushBids);
+    }
+  }
+
+  /** Kiểm tra một bản ghi đặt giá có thuộc khung thời gian lọc hiện tại của biểu đồ hay không. */
+  private boolean isBidInChartRange(Map<String, Object> bid, String range) {
+    if (bid == null || range == null || "ALL".equalsIgnoreCase(range)) {
+      return true;
+    }
+    String raw = readString(bid, "bidTime", "timestamp", "createdAt", "time");
+    try {
+      LocalDateTime dt = LocalDateTime.parse(raw);
+      LocalDateTime now = LocalDateTime.now();
+      if ("1H".equalsIgnoreCase(range)) {
+        return !dt.isBefore(now.minusHours(1));
+      }
+      if ("TODAY".equalsIgnoreCase(range)) {
+        return dt.toLocalDate().equals(now.toLocalDate());
+      }
+    } catch (Exception ignored) {
+      return true;
+    }
+    return true;
   }
 
   /**
@@ -321,6 +383,9 @@ public class BiddingController {
 
   /** Cấu hình bảng Lịch sử đặt giá 4 cột (Người đặt, Số tiền, Thời gian, Trạng thái Dẫn đầu/Bị vượt). */
   protected void configureBidHistoryTable() {
+    if (bidHistoryTable != null) {
+      bidHistoryTable.setItems(bidHistoryItems);
+    }
     if (colBidUser != null) {
       colBidUser.setCellValueFactory(c -> new SimpleStringProperty(
           readString(c.getValue(), "bidderName", "bidderUsername", "username", "bidderId")));
@@ -397,9 +462,7 @@ public class BiddingController {
       if (historyCountPill != null) {
         historyCountPill.setText(newestFirst.size() + " lượt");
       }
-      if (bidHistoryTable != null) {
-        bidHistoryTable.setItems(FXCollections.observableArrayList(newestFirst));
-      }
+      bidHistoryItems.setAll(newestFirst);
     });
   }
 
@@ -686,7 +749,11 @@ public class BiddingController {
     String itemName = readString(map, "itemName", "name", "title");
     String category = readString(map, "category", "itemCategory");
     String descriptionRaw = readString(map, "itemDescription", "description");
-    String description = ProductImageCodec.stripImageMarker(descriptionRaw);
+    String cleanDesc = ProductImageCodec.stripImageMarker(descriptionRaw);
+    String attrsSummary = formatItemAttributesSummary(map.get("attributes"));
+    String description = !attrsSummary.isBlank()
+        ? (cleanDesc.isBlank() ? attrsSummary : cleanDesc + "\n" + attrsSummary)
+        : cleanDesc;
     String imageUrl = readString(map, "imageUrl", "imagePath");
 
     Platform.runLater(() -> {
@@ -959,7 +1026,6 @@ public class BiddingController {
             }
           });
           loadAuctionDetailAsync();
-          loadBidHistoryAsync();
         } else {
           String err = res.getMessage();
           setLabelMessage(
@@ -1178,46 +1244,167 @@ public class BiddingController {
   }
 
   /**
-   * Mục tiêu: Xác nhận thanh toán toàn bộ số tiền thắng phiên đấu giá.
-   * Lý do: Hoàn tất giao dịch sau khi người dùng thắng phiên và cập nhật trạng thái sang PAID.
-   * Triển khai: Đánh dấu paymentSettled, khóa nút thanh toán, cập nhật trạng thái PAID và thông báo cho người dùng.
+   * Mục tiêu: Gửi yêu cầu PAY_AUCTION thật lên Server để thanh toán phiên đấu giá đã thắng.
+   * Lý do: Đồng bộ trạng thái PAID, trừ tiền & cộng doanh thu người bán thật trên Server thay vì giả lập cục bộ.
+   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(PAY_AUCTION), cập nhật số dư ClientModel và trạng thái UI.
    */
   @FXML
   public void handlePayWinner() {
     if (paymentSettled) {
       return;
     }
-    paymentSettled = true;
-    currentStatus = "PAID";
+    ClientModel model = ClientModel.getInstance();
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      setLabelMessage(bidMessageLabel, "Chưa kết nối tới máy chủ để thanh toán!", true);
+      return;
+    }
     setButtonDisabled(payNowButton, true);
     setButtonDisabled(forfeitButton, true);
-    setLabelMessage(
-        bidMessageLabel,
-        "Đã thanh toán thành công " + MoneyInputFormatter.formatCommaVnd(currentPrice) + "!",
-        false);
-    updateStatusBadgeAndCountdown();
+    setLabelMessage(bidMessageLabel, "Đang gửi yêu cầu thanh toán...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(ActionType.PAY_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(bidMessageLabel, "Máy chủ không phản hồi khi thanh toán.", true);
+          setButtonDisabled(payNowButton, false);
+          setButtonDisabled(forfeitButton, false);
+          return;
+        }
+        if (res.isSuccess()) {
+          paymentSettled = true;
+          currentStatus = "PAID";
+          if (res.getData() instanceof Map<?, ?> data) {
+            BigDecimal updatedBalance = readBigDecimal(data, "balance");
+            if (data.containsKey("balance")) {
+              model.setBalance(updatedBalance);
+            }
+          }
+          String okMsg = (res.getMessage() != null && !res.getMessage().isBlank())
+              ? res.getMessage()
+              : "Đã thanh toán thành công " + MoneyInputFormatter.formatCommaVnd(currentPrice) + "!";
+          setLabelMessage(bidMessageLabel, okMsg, false);
+          updateStatusBadgeAndCountdown();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              bidMessageLabel,
+              err != null && !err.isBlank() ? err : "Thanh toán không thành công!",
+              true);
+          setButtonDisabled(payNowButton, false);
+          setButtonDisabled(forfeitButton, false);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(bidMessageLabel, "Thao tác thanh toán bị gián đoạn.", true);
+        setButtonDisabled(payNowButton, false);
+        setButtonDisabled(forfeitButton, false);
+      }
+    }, "client-pay-auction-worker");
+    worker.setDaemon(true);
+    worker.start();
   }
 
   /**
-   * Mục tiêu: Xử lý người thắng từ bỏ nhận hàng và chấp nhận mất phí phạt 40% giá khởi điểm.
-   * Lý do: Đáp ứng nghiệp vụ hủy giao dịch sau khi thắng và hiển thị rõ mức phí phạt bị trừ.
-   * Triển khai: Tính phí phạt qua calculateForfeitPenalty(), đổi trạng thái sang CANCELED và ẩn banner thắng phiên.
+   * Mục tiêu: Gửi yêu cầu FORFEIT_AUCTION thật lên Server để bỏ nhận hàng và chịu phí phạt 40% giá khởi điểm.
+   * Lý do: Xử lý hoàn phần dư cho người thắng, cộng phí phạt cho người bán và chuyển trạng thái CANCELED trên Server.
+   * Triển khai: Chạy luồng nền gọi ClientModel.sendAndWait(FORFEIT_AUCTION), cập nhật số dư ClientModel và thông báo mức phạt.
    */
   @FXML
   public void handleForfeitWinner() {
     if (paymentSettled) {
       return;
     }
-    paymentSettled = true;
-    currentStatus = "CANCELED";
-    BigDecimal penalty = calculateForfeitPenalty(startingPrice);
+    ClientModel model = ClientModel.getInstance();
+    if (auctionId == null || auctionId.isBlank() || !model.isConnected()) {
+      setLabelMessage(bidMessageLabel, "Chưa kết nối tới máy chủ để bỏ nhận hàng!", true);
+      return;
+    }
     setButtonDisabled(payNowButton, true);
     setButtonDisabled(forfeitButton, true);
-    setLabelMessage(
-        bidMessageLabel,
-        "Bạn đã bỏ nhận hàng và chịu phí phạt " + MoneyInputFormatter.formatCommaVnd(penalty) + ".",
-        true);
-    updateStatusBadgeAndCountdown();
+    setLabelMessage(bidMessageLabel, "Đang gửi yêu cầu bỏ nhận hàng...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("auctionId", auctionId);
+
+        Response res = model.sendAndWait(ActionType.FORFEIT_AUCTION.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(bidMessageLabel, "Máy chủ không phản hồi khi gửi yêu cầu bỏ nhận hàng.", true);
+          setButtonDisabled(payNowButton, false);
+          setButtonDisabled(forfeitButton, false);
+          return;
+        }
+        if (res.isSuccess()) {
+          paymentSettled = true;
+          currentStatus = "CANCELED";
+          BigDecimal penalty = calculateForfeitPenalty(startingPrice);
+          if (res.getData() instanceof Map<?, ?> data) {
+            BigDecimal serverPenalty = readBigDecimal(data, "penalty");
+            if (serverPenalty.compareTo(BigDecimal.ZERO) > 0) {
+              penalty = serverPenalty;
+            }
+            if (data.containsKey("balance")) {
+              model.setBalance(readBigDecimal(data, "balance"));
+            }
+          }
+          setLabelMessage(
+              bidMessageLabel,
+              "Bạn đã bỏ nhận hàng và chịu phí phạt " + MoneyInputFormatter.formatCommaVnd(penalty) + ".",
+              true);
+          updateStatusBadgeAndCountdown();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              bidMessageLabel,
+              err != null && !err.isBlank() ? err : "Không thể bỏ nhận hàng!",
+              true);
+          setButtonDisabled(payNowButton, false);
+          setButtonDisabled(forfeitButton, false);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(bidMessageLabel, "Thao tác bỏ nhận hàng bị gián đoạn.", true);
+        setButtonDisabled(payNowButton, false);
+        setButtonDisabled(forfeitButton, false);
+      }
+    }, "client-forfeit-auction-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Định dạng tóm tắt các thuộc tính con (attributes) của sản phẩm từ Server để hiển thị cho Bidder. */
+  public static String formatItemAttributesSummary(Object rawAttributes) {
+    if (!(rawAttributes instanceof Map<?, ?> map) || map.isEmpty()) {
+      return "";
+    }
+    List<String> parts = new ArrayList<>();
+    appendAttr(parts, map, "brand", "Thương hiệu");
+    appendAttr(parts, map, "make", "Hãng xe");
+    appendAttr(parts, map, "model", "Mẫu mã");
+    appendAttr(parts, map, "warrantyMonths", "Bảo hành (tháng)");
+    appendAttr(parts, map, "artist", "Tác giả");
+    appendAttr(parts, map, "yearCreated", "Năm sáng tác");
+    appendAttr(parts, map, "medium", "Chất liệu");
+    appendAttr(parts, map, "year", "Năm SX");
+    appendAttr(parts, map, "mileageKm", "Số km");
+    return String.join(" · ", parts);
+  }
+
+  /** Thêm một cặp nhãn-giá trị thuộc tính hợp lệ vào danh sách hiển thị. */
+  private static void appendAttr(List<String> parts, Map<?, ?> map, String key, String label) {
+    Object val = map.get(key);
+    if (val != null && !val.toString().isBlank()) {
+      String text = val.toString().trim();
+      if (val instanceof Double d && Math.floor(d) == d) {
+        text = String.valueOf(d.longValue());
+      }
+      parts.add(label + ": " + text);
+    }
   }
 
   /**

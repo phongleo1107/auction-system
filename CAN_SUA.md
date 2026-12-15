@@ -56,15 +56,11 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P0 - Nghiêm trọng] [Hiệu năng UI] Đơ/treo JavaFX Application Thread khi nhận nhiều push `BID_PLACED` (`BiddingController.java`):**
-  - `onBidPlacedPush()` gọi `refreshChartAndHistoryViews()` $\rightarrow$ `rebuildChartFromBids()` ở **mỗi một** sự kiện `BID_PLACED`. Hàm này xóa toàn bộ `priceSeries.getData()` và vẽ lại tất cả `1..k` điểm + cài `Tooltip` cho từng điểm + `bidHistoryTable.setItems(...)` trên JavaFX thread. Với 900 lượt bid liên tiếp, UI thread bị quá tải ($\sim 405.000$ node) và treo cứng.
-  - **Hướng vá:** Chỉ append điểm mới (hoặc throttle/debounce việc vẽ lại `AreaChart` và cập nhật `TableView`), tuyệt đối không `clear()` và dựng lại toàn bộ biểu đồ cho từng gói push đơn lẻ.
-- [ ] **[P0 - Nghiêm trọng] [Nghiệp vụ] `handlePayWinner()` & `handleForfeitWinner()` chỉ đổi trạng thái giả lập ở Client (`BiddingController.java`):**
-  - Hai hàm hiện chỉ gán biến cục bộ `currentStatus = "PAID"` hoặc `"CANCELED"` trên UI mà không gửi request lên Server, cũng không trừ tiền phạt thật.
-  - **Hướng vá:** Gửi request thanh toán / từ bỏ nhận hàng thật lên Server, cập nhật lại `ClientModel` (số dư, trạng thái phiên) theo `Response`.
-- [ ] **[P1 - Cao] [Đồng bộ ảnh] Lỗi ảnh `Item` không được cập nhật trên máy bidder (`ClientModel.java`, `SellerDashboardController.java`):**
-  - Hiện tại ảnh sản phẩm khi tạo chỉ lưu trong `ClientModel.localItemImages` trên máy của người bán, nên các máy bidder khác không nhận được ảnh.
-  - **Hướng vá:** Gửi dữ liệu/URL ảnh lên Server trong `CREATE_ITEM` và đọc lại trường ảnh từ response `LIST_AUCTIONS` / `GET_AUCTION` thay vì phụ thuộc cache cục bộ `localItemImages`.
-- [ ] **[P1 - Cao] [Hợp đồng & Tính năng] Sửa cấu trúc đặt giá/tạo Item khớp `attributes` của Toàn & bổ sung lên lịch tạo phiên (`SellerDashboardController.java`):**
-  - Cập nhật form tạo `Item` và cấu trúc đặt giá sao cho khớp với toàn bộ `attributes` theo từng loại sản phẩm mà Toàn liệt kê.
-  - Bổ sung phần chọn lịch tạo phiên (`startTime`, `endTime` / thời điểm bắt đầu) trong form `Tạo phiên đấu giá` thay vì chỉ tạo phiên chạy lập tức với `durationMinutes`.
+- [x] **[P0 - Nghiêm trọng] [Hiệu năng UI] Đơ/treo JavaFX Application Thread khi nhận nhiều push `BID_PLACED` (`BiddingController.java`):**
+  - Đã chuyển `onBidPlacedPush()` sang hàng đợi `ConcurrentLinkedQueue` + cờ `AtomicBoolean` để gom lô (batching) vào duy nhất 1 `Platform.runLater(...)` và chỉ nối tăng dần điểm mới ($O(1)$) lên `AreaChart` và `bidHistoryItems`, không còn `clear()` vẽ lại cả biểu đồ ở từng gói push.
+- [x] **[P0 - Nghiêm trọng] [Nghiệp vụ] `handlePayWinner()` & `handleForfeitWinner()` chỉ đổi trạng thái giả lập ở Client (`BiddingController.java`):**
+  - Đã kết nối thật `PAY_AUCTION` và `FORFEIT_AUCTION` qua `ClientModel.sendAndWait(...)` trên luồng nền, cập nhật số dư `ClientModel`, phí phạt `penalty` và trạng thái `PAID`/`CANCELED` theo phản hồi từ Server.
+- [x] **[P1 - Cao] [Đồng bộ ảnh] Lỗi ảnh `Item` không được cập nhật trên máy bidder (`ClientModel.java`, `SellerDashboardController.java`):**
+  - Đã tạo `ProductImageCodec` nén ảnh Seller chọn thành Base64 JPEG Data URI (< 42 KB) gửi trong trường `imageUrl` của `CREATE_ITEM`; mọi máy Bidder giải mã trực tiếp từ `imageUrl` trả về bởi `LIST_AUCTIONS`/`GET_AUCTION`.
+- [x] **[P1 - Cao] [Hợp đồng & Tính năng] Sửa cấu trúc đặt giá/tạo Item khớp `attributes` của Toàn & bổ sung lên lịch tạo phiên (`SellerDashboardController.java`):**
+  - Đã cập nhật `seller_dashboard.fxml` + `SellerDashboardController` hiển thị động đầy đủ `attributes` của `ELECTRONICS`, `ART`, `VEHICLE`, `OTHER` khớp `ItemFactory`, hiển thị `attributes` trong `BiddingController` và bổ sung `DatePicker` + giờ `HH:mm` lên lịch tạo phiên (`startTime`, `endTime`).

@@ -212,5 +212,10 @@ class ClientValidationAndFormatTest {
     assertEquals(
         dataUri,
         AuctionCardFactory.resolveProductImageUrl("", "id-new", "SP Mới", "OTHER", embedded));
+    String attrSummary = BiddingController.formatItemAttributesSummary(
+        Map.of("brand", "Apple", "model", "iPhone 15", "warrantyMonths", 12));
+    assertTrue(attrSummary.contains("Thương hiệu: Apple"));
+    assertTrue(attrSummary.contains("Mẫu mã: iPhone 15"));
+    assertTrue(attrSummary.contains("Bảo hành (tháng): 12"));
   }
 }
