@@ -87,6 +87,14 @@ public class RequestRouter {
     register(ActionType.CREATE_AUCTION, AuthLevel.USER, auctionController::createAuction);
     register(ActionType.MY_AUCTIONS, AuthLevel.USER, auctionController::myAuctions);
     register(ActionType.CLOSE_MY_AUCTION, AuthLevel.USER, auctionController::closeMyAuction);
+        register(ActionType.PAY_AUCTION, AuthLevel.USER,
+        (req, session) -> Response.error(ActionType.PAY_AUCTION.name(),
+            "Chức năng thanh toán phiên đấu giá đang chờ tích hợp nghiệp vụ",
+            req.getRequestId()));
+    register(ActionType.FORFEIT_AUCTION, AuthLevel.USER,
+        (req, session) -> Response.error(ActionType.FORFEIT_AUCTION.name(),
+            "Chức năng từ bỏ nhận hàng đang chờ tích hợp nghiệp vụ",
+            req.getRequestId()));
 
     // Bid
     register(ActionType.BID_HISTORY, AuthLevel.PUBLIC,

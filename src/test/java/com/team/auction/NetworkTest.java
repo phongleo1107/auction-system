@@ -533,4 +533,73 @@ class NetworkTest {
         .toList();
     assertEquals(c1BidIds, c2BidIds);
   }  
+
+    @Test
+  @SuppressWarnings("unchecked")
+  void testBidPlacedBurstCoalescingPreservesFinalPrice() {
+    AuctionEventManager eventManager = new AuctionEventManager(5, 2000L);
+    CapturingClientHandler client = new CapturingClientHandler();
+
+    LocalDateTime now = LocalDateTime.now();
+    Auction auction = new Auction("item-burst", "seller-1",
+        new BigDecimal("1000"), new BigDecimal("100"), now, now.plusMinutes(10));
+    eventManager.subscribe(auction.getId(), client);
+
+    for (int i = 1; i <= 50; i++) {
+      BidTransaction bid = new BidTransaction(
+          auction.getId(), "bidder-1", BigDecimal.valueOf(1000L + i * 100L));
+      eventManager.onBidPlaced(auction, bid);
+    }
+
+    // Chỉ 5 gói đầu trong cửa sổ được gửi ngay, 45 gói sau được gộp
+    assertEquals(5, client.sent.size());
+
+    // Khi phiên đóng, gói BID_PLACED mới nhất (6000) phải được xả ra trước AUCTION_CLOSED
+    eventManager.onAuctionClosed(auction);
+    assertEquals(7, client.sent.size());
+    assertEquals("BID_PLACED", client.sent.get(5).getAction());
+    assertEquals("AUCTION_CLOSED", client.sent.get(6).getAction());
+
+    Map<String, Object> finalBidData = (Map<String, Object>) client.sent.get(5).getData();
+    assertEquals(0, new BigDecimal("6000").compareTo((BigDecimal) finalBidData.get("currentPrice")));
+  }
+
+  @Test
+  void testPayAndForfeitAuctionRoutesRequireUserAuth() {
+    RequestRouter router = new RequestRouter();
+
+    // 1. Chưa đăng nhập -> bị chặn bởi AuthLevel.USER
+    Session guest = new Session();
+    Response payGuest = router.route(
+        new Request(ActionType.PAY_AUCTION.name(), Map.of("auctionId", "a-1"), "pay-guest"),
+        guest);
+    assertEquals(ResponseStatus.ERROR, payGuest.getStatus());
+    assertTrue(payGuest.getMessage().contains("đăng nhập"));
+
+    Response forfeitGuest = router.route(
+        new Request(ActionType.FORFEIT_AUCTION.name(), Map.of("auctionId", "a-1"), "forfeit-guest"),
+        guest);
+    assertEquals(ResponseStatus.ERROR, forfeitGuest.getStatus());
+    assertTrue(forfeitGuest.getMessage().contains("đăng nhập"));
+
+    // 2. Đã đăng nhập USER -> đi qua lớp kiểm tra quyền vào đúng route đã đăng ký
+    String suffix = String.valueOf(System.nanoTime());
+    User activeUser = UserManager.getInstance().register(
+        "paycheck_" + suffix, "secret123", "paycheck_" + suffix + "@test.com",
+        "Pay Check", Role.NORMAL);
+    Session userSession = new Session();
+    userSession.login(activeUser.getId(), activeUser.getUsername(), activeUser.getRole());
+
+    Response payUser = router.route(
+        new Request(ActionType.PAY_AUCTION.name(), Map.of("auctionId", "a-1"), "pay-user"),
+        userSession);
+    assertEquals(ActionType.PAY_AUCTION.name(), payUser.getAction());
+    assertFalse(payUser.getMessage().contains("đăng nhập"));
+
+    Response forfeitUser = router.route(
+        new Request(ActionType.FORFEIT_AUCTION.name(), Map.of("auctionId", "a-1"), "forfeit-user"),
+        userSession);
+    assertEquals(ActionType.FORFEIT_AUCTION.name(), forfeitUser.getAction());
+    assertFalse(forfeitUser.getMessage().contains("đăng nhập"));
+  }
 }

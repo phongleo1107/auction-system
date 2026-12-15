@@ -26,7 +26,7 @@ public class ClientHandler implements Runnable {
   private final RequestRouter router;
   private final AuctionEventManager eventManager;
   private final Session session = new Session();
-  private PrintWriter out;
+  private volatile PrintWriter out;
 
   /** Khởi tạo bộ xử lý kết nối Socket cho một Client. */
   public ClientHandler(Socket socket, RequestRouter router, AuctionEventManager eventManager) {
