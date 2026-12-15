@@ -604,4 +604,36 @@ class NetworkTest {
     assertFalse(forfeitUser.getMessage().contains("đăng nhập"));
     assertTrue(forfeitUser.getMessage().contains("Không tìm thấy phiên đấu giá"));
   }
+
+  @Test
+  void testServerMainInitializesStorageAndRunsSafely() throws Exception {
+    ServerMain server = new ServerMain();
+    Thread serverThread = new Thread(
+        () -> server.start(0, new RequestRouter(), new AuctionEventManager()),
+        "test-server-storage-init");
+    serverThread.start();
+
+    try {
+      waitUntilRunning(server);
+      assertTrue(server.getBoundPort() > 0);
+
+      // DataSeeder phải nạp được tài khoản admin mẫu khi ServerMain khởi động
+      assertTrue(UserManager.getInstance().findAll().stream()
+              .anyMatch(u -> "admin".equals(u.getUsername())),
+          "DataSeeder phải nạp tài khoản admin mẫu khi ServerMain khởi động");
+
+      // Kiểm tra trạng thái DB không gây crash và Server vẫn phản hồi PING bình thường
+      server.isDatabaseConnected();
+      try (TestTcpClient client = new TestTcpClient("127.0.0.1", server.getBoundPort())) {
+        client.send(new Request("PING", Map.of(), "storage-ping"));
+        Response pong = client.readResponse();
+        assertTrue(pong.isSuccess());
+        assertEquals("PONG", pong.getMessage());
+      }
+    } finally {
+      server.stop();
+      serverThread.join(2000);
+    }
+  }
+    
 }
