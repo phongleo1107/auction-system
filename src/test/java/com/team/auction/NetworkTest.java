@@ -595,11 +595,13 @@ class NetworkTest {
         userSession);
     assertEquals(ActionType.PAY_AUCTION.name(), payUser.getAction());
     assertFalse(payUser.getMessage().contains("đăng nhập"));
+    assertTrue(payUser.getMessage().contains("Không tìm thấy phiên đấu giá"));
 
     Response forfeitUser = router.route(
         new Request(ActionType.FORFEIT_AUCTION.name(), Map.of("auctionId", "a-1"), "forfeit-user"),
         userSession);
     assertEquals(ActionType.FORFEIT_AUCTION.name(), forfeitUser.getAction());
     assertFalse(forfeitUser.getMessage().contains("đăng nhập"));
+    assertTrue(forfeitUser.getMessage().contains("Không tìm thấy phiên đấu giá"));
   }
 }
