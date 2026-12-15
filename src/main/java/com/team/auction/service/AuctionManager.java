@@ -14,6 +14,7 @@ import com.team.auction.model.exception.IllegalAuctionStateException;
 import com.team.auction.model.observer.AuctionObserver;
 import com.team.auction.persistence.dao.AuctionDao;
 import com.team.auction.persistence.dao.InMemoryAuctionDao;
+import com.team.auction.persistence.db.DatabaseConnection;
 import com.team.auction.util.AppLogger;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -193,29 +194,33 @@ public final class AuctionManager {
       throw new AuthenticationException("Mã người thanh toán không được để trống");
     }
 
-    Auction auction = auctionDao.findById(auctionId)
-        .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+    Auction auction = DatabaseConnection.runInTransactionIfEnabled(() -> {
+      Auction loaded = auctionDao.findById(auctionId)
+          .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
 
-    String sellerId;
-    BigDecimal finalPrice;
-    auction.getLock().lock();
-    try {
-      if (auction.getStatus() != AuctionStatus.FINISHED) {
-        throw new IllegalAuctionStateException(
-            "Chỉ có thể thanh toán phiên đấu giá ở trạng thái FINISHED");
+      String sellerId;
+      BigDecimal finalPrice;
+      loaded.getLock().lock();
+      try {
+        if (loaded.getStatus() != AuctionStatus.FINISHED) {
+          throw new IllegalAuctionStateException(
+              "Chỉ có thể thanh toán phiên đấu giá ở trạng thái FINISHED");
+        }
+        if (!winnerId.equals(loaded.getCurrentWinnerId())) {
+          throw new AuthenticationException("Chỉ người thắng phiên mới có thể thanh toán");
+        }
+        sellerId = loaded.getSellerId();
+        finalPrice = loaded.getCurrentPrice();
+        loaded.transitionTo(AuctionStatus.PAID);
+        auctionDao.save(loaded);
+      } finally {
+        loaded.getLock().unlock();
       }
-      if (!winnerId.equals(auction.getCurrentWinnerId())) {
-        throw new AuthenticationException("Chỉ người thắng phiên mới có thể thanh toán");
-      }
-      sellerId = auction.getSellerId();
-      finalPrice = auction.getCurrentPrice();
-      auction.transitionTo(AuctionStatus.PAID);
-      auctionDao.save(auction);
-    } finally {
-      auction.getLock().unlock();
-    }
 
-    creditSellerRevenue(sellerId, finalPrice);
+      creditSellerRevenue(sellerId, finalPrice);
+      return loaded;
+    });
+
     notifyAuctionClosed(auction);
     return auction;
   }
@@ -233,40 +238,48 @@ public final class AuctionManager {
       throw new AuthenticationException("Mã người thao tác không được để trống");
     }
 
-    Auction auction = auctionDao.findById(auctionId)
-        .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+    final Auction[] closedAuctionHolder = new Auction[1];
+    BigDecimal penalty = DatabaseConnection.runInTransactionIfEnabled(() -> {
+      Auction auction = auctionDao.findById(auctionId)
+          .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
 
-    String sellerId;
-    BigDecimal finalPrice;
-    BigDecimal startingPrice;
-    auction.getLock().lock();
-    try {
-      if (auction.getStatus() != AuctionStatus.FINISHED) {
-        throw new IllegalAuctionStateException(
-            "Chỉ có thể bỏ nhận hàng cho phiên đấu giá ở trạng thái FINISHED");
+      String sellerId;
+      BigDecimal finalPrice;
+      BigDecimal startingPrice;
+      auction.getLock().lock();
+      try {
+        if (auction.getStatus() != AuctionStatus.FINISHED) {
+          throw new IllegalAuctionStateException(
+              "Chỉ có thể bỏ nhận hàng cho phiên đấu giá ở trạng thái FINISHED");
+        }
+        if (!winnerId.equals(auction.getCurrentWinnerId())) {
+          throw new AuthenticationException("Chỉ người thắng phiên mới có thể bỏ nhận hàng");
+        }
+        sellerId = auction.getSellerId();
+        finalPrice = auction.getCurrentPrice();
+        startingPrice = auction.getStartingPrice();
+        auction.setStatus(AuctionStatus.CANCELED);
+        auctionDao.save(auction);
+      } finally {
+        auction.getLock().unlock();
       }
-      if (!winnerId.equals(auction.getCurrentWinnerId())) {
-        throw new AuthenticationException("Chỉ người thắng phiên mới có thể bỏ nhận hàng");
-      }
-      sellerId = auction.getSellerId();
-      finalPrice = auction.getCurrentPrice();
-      startingPrice = auction.getStartingPrice();
-      auction.setStatus(AuctionStatus.CANCELED);
-      auctionDao.save(auction);
-    } finally {
-      auction.getLock().unlock();
-    }
 
-    BigDecimal penalty = calculateForfeitPenalty(startingPrice, finalPrice);
-    BigDecimal refund = (finalPrice != null ? finalPrice : BigDecimal.ZERO).subtract(penalty);
-    if (refund.compareTo(BigDecimal.ZERO) > 0) {
-      UserManager.getInstance().findById(winnerId)
-          .ifPresent(winner -> winner.release(refund));
-    }
-    if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-      creditSellerRevenue(sellerId, penalty);
-    }
-    notifyAuctionClosed(auction);
+      BigDecimal computedPenalty = calculateForfeitPenalty(startingPrice, finalPrice);
+      BigDecimal refund = (finalPrice != null ? finalPrice : BigDecimal.ZERO).subtract(computedPenalty);
+      if (refund.compareTo(BigDecimal.ZERO) > 0) {
+        UserManager.getInstance().findById(winnerId).ifPresent(winner -> {
+          winner.release(refund);
+          UserManager.getInstance().save(winner);
+        });
+      }
+      if (computedPenalty.compareTo(BigDecimal.ZERO) > 0) {
+        creditSellerRevenue(sellerId, computedPenalty);
+      }
+      closedAuctionHolder[0] = auction;
+      return computedPenalty;
+    });
+
+    notifyAuctionClosed(closedAuctionHolder[0]);
     return penalty;
   }
 
@@ -351,6 +364,13 @@ public final class AuctionManager {
     return auctionDao.findById(auctionId);
   }
 
+  /** Lưu đồng bộ trạng thái phiên đấu giá xuống tầng DAO. */
+  public void save(Auction auction) {
+    if (auction != null) {
+      auctionDao.save(auction);
+    }
+  }
+
   /** Đếm tổng số phiên đấu giá hiện có trong hệ thống. */
   public int count() {
     return auctionDao.count();
@@ -395,13 +415,15 @@ public final class AuctionManager {
     return nameMatch || descMatch;
   }
 
-  /** Cộng doanh thu bán hàng cho người bán sau khi đã nhả khóa phiên đấu giá. */
+  /** Cộng doanh thu bán hàng cho người bán và đồng bộ xuống DAO sau khi đã nhả khóa phiên. */
   private void creditSellerRevenue(String sellerId, BigDecimal amount) {
     if (sellerId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
-    UserManager.getInstance().findById(sellerId)
-        .ifPresent(seller -> seller.addRevenue(amount));
+    UserManager.getInstance().findById(sellerId).ifPresent(seller -> {
+      seller.addRevenue(amount);
+      UserManager.getInstance().save(seller);
+    });
   }
 
   /** Thông báo sự kiện đóng phiên đến toàn bộ Observer sau khi đã nhả khóa L1. */

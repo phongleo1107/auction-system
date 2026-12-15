@@ -168,6 +168,13 @@ public final class UserManager {
     return userDao.findById(userId);
   }
 
+  /** Lưu đồng bộ trạng thái tài khoản (số dư, doanh thu, trạng thái) xuống tầng DAO. */
+  public void save(User user) {
+    if (user != null) {
+      userDao.save(user);
+    }
+  }
+
   /** Lấy toàn bộ danh sách người dùng hiện có trong hệ thống. */
   public List<User> findAll() {
     return userDao.findAll();

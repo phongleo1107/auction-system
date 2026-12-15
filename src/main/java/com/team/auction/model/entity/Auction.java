@@ -42,6 +42,21 @@ public class Auction extends Entity {
     this.status = AuctionStatus.PENDING;
   }
 
+  /** Khôi phục phiên đấu giá đầy đủ trạng thái từ bản ghi cơ sở dữ liệu (JDBC). */
+  public static Auction rehydrate(String id, String itemId, String sellerId,
+      BigDecimal startingPrice, BigDecimal currentPrice, BigDecimal minBidStep,
+      String currentWinnerId, int totalBids, LocalDateTime startTime, LocalDateTime endTime,
+      AuctionStatus status, LocalDateTime createdAt) {
+    Auction auction = new Auction(itemId, sellerId, startingPrice, minBidStep, startTime, endTime);
+    auction.setId(id);
+    auction.setCreatedAt(createdAt);
+    auction.currentPrice = currentPrice != null ? currentPrice : startingPrice;
+    auction.currentWinnerId = currentWinnerId;
+    auction.totalBids = Math.max(0, totalBids);
+    auction.status = status != null ? status : AuctionStatus.PENDING;
+    return auction;
+  }
+
   /** Thực hiện đặt giá an toàn luồng trên phiên đấu giá và trả về giao dịch đặt giá. */
   public BidTransaction placeBid(String bidderId, BigDecimal amount) {
     ReentrantLock auctionLock = getLock();

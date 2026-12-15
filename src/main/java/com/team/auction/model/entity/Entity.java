@@ -41,6 +41,13 @@ public abstract class Entity {
     return createdAt;
   }
 
+  /** Cập nhật thời điểm khởi tạo khi khôi phục thực thể từ cơ sở dữ liệu. */
+  public void setCreatedAt(LocalDateTime createdAt) {
+    if (createdAt != null) {
+      this.createdAt = createdAt;
+    }
+  }
+
   /** So sánh hai thực thể cùng lớp dựa trên mã định danh id duy nhất. */
   @Override
   public boolean equals(Object o) {

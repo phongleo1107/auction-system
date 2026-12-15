@@ -36,6 +36,24 @@ public class BidTransaction extends Entity {
     this.status = BidStatus.VALID;
   }
 
+  /** Khởi tạo riêng tư phục vụ khôi phục giao dịch đặt giá từ cơ sở dữ liệu. */
+  private BidTransaction(String id, String auctionId, String bidderId, BigDecimal amount,
+      LocalDateTime bidTime, BidStatus status, LocalDateTime createdAt) {
+    super(id);
+    this.auctionId = auctionId;
+    this.bidderId = bidderId;
+    this.amount = amount;
+    this.bidTime = bidTime != null ? bidTime : LocalDateTime.now();
+    this.status = status != null ? status : BidStatus.VALID;
+    setCreatedAt(createdAt);
+  }
+
+  /** Khôi phục giao dịch đặt giá đầy đủ thông tin từ bản ghi cơ sở dữ liệu (JDBC). */
+  public static BidTransaction rehydrate(String id, String auctionId, String bidderId,
+      BigDecimal amount, LocalDateTime bidTime, BidStatus status, LocalDateTime createdAt) {
+    return new BidTransaction(id, auctionId, bidderId, amount, bidTime, status, createdAt);
+  }
+
   /** Lấy mã phiên đấu giá của giao dịch đặt giá. */
   public String getAuctionId() {
     return auctionId;
