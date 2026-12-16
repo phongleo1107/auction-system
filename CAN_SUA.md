@@ -8,11 +8,11 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P1 - Cao] [Model / SQL] Bổ sung các loại sản phẩm & SQL Schema (`ItemCategory`, `ItemFactory`, `schema.sql`):**
-  - Bổ sung đầy đủ các loại sản phẩm (`FASHION`, `COLLECTIBLE`) vào `ItemCategory` & `ItemFactory` và trường thuộc tính tương ứng theo giao diện đấu giá.
-  - Tạo `src/main/resources/sql/schema.sql`, `docker-compose.yml`, `.env.example` cho MySQL (`items` gồm cột chung + `attributes` `JSON` + `image_url`, `auto_bids` có `step`).
-- [ ] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (`Item`, `AutoBid`, `DataSeeder`):**
-  - Bổ sung `imageUrl` trên `Item`, `step` trên `AutoBid` và cập nhật `DataSeeder` seed idempotent vào MySQL.
+- [x] **[P1 - Cao] [Model / SQL] Bổ sung các loại sản phẩm & SQL Schema (`ItemCategory`, `ItemFactory`, `schema.sql`):**
+  - Đã bổ sung đầy đủ `FASHION` (`Fashion`: `brand`, `size`, `material`) và `COLLECTIBLE` (`Collectible`: `origin`, `year`, `rarity`) vào `ItemCategory` & `ItemFactory` kèm hằng số khóa `ATTR_*` và hợp đồng `getSupportedAttributeKeys()`.
+  - Đã tạo `src/main/resources/sql/schema.sql`, `docker-compose.yml`, `.env.example` cho MySQL 8.x (`items` gồm cột chung + `attributes` `JSON` + `attributes_json` `JSON` + `image_url`, `auto_bids` có `step` `DECIMAL(18,2)`).
+- [x] **[P1 - Cao] [Hợp đồng Model] Hỗ trợ trường ảnh & bước nhảy Auto-Bid (`Item`, `AutoBid`, `DataSeeder`):**
+  - Đã bổ sung `imageUrl` trên `Item` (kèm overload `ItemFactory.createItem(..., imageUrl)`), bổ sung `step` + `AutoBid.rehydrate(...)` trên `AutoBid` và cập nhật `DataSeeder` tự đảm bảo schema bảng + seed idempotent an toàn trong Transaction MySQL.
 
 ---
 

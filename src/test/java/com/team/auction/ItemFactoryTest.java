@@ -2,10 +2,13 @@ package com.team.auction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.OtherItem;
 import com.team.auction.model.entity.Vehicle;
@@ -70,6 +73,41 @@ class ItemFactoryTest {
     assertEquals("2.5Q", vItem.getModel());
     assertEquals(2022, vItem.getYear());
     assertEquals(15000, vItem.getMileageKm());
+
+    Item fashion = ItemFactory.createItem(
+        ItemCategory.FASHION,
+        "Áo khoác da",
+        "Hàng chính hãng",
+        "seller-1",
+        new BigDecimal("4500000"),
+        ItemCondition.NEW,
+        Map.of("brand", "Gucci", "size", "L", "material", "Da thật"),
+        "images/fashion_jacket.png");
+    Fashion fItem = assertInstanceOf(Fashion.class, fashion);
+    assertEquals(ItemCategory.FASHION, fItem.getCategory());
+    assertEquals("Gucci", fItem.getBrand());
+    assertEquals("L", fItem.getSize());
+    assertEquals("Da thật", fItem.getMaterial());
+    assertEquals("images/fashion_jacket.png", fItem.getImageUrl());
+
+    Item collectible = ItemFactory.createItem(
+        ItemCategory.COLLECTIBLE,
+        "Đồng xu cổ Đông Dương",
+        "Bạc nguyên bản",
+        "seller-1",
+        new BigDecimal("12000000"),
+        ItemCondition.USED,
+        Map.of("origin", "Đông Dương", "year", "1905", "rarity", "Giới hạn",
+            "imageUrl", "data:image/jpeg;base64,abc123"));
+    Collectible cItem = assertInstanceOf(Collectible.class, collectible);
+    assertEquals(ItemCategory.COLLECTIBLE, cItem.getCategory());
+    assertEquals("Đông Dương", cItem.getOrigin());
+    assertEquals(1905, cItem.getYear());
+    assertEquals("Giới hạn", cItem.getRarity());
+    assertEquals("data:image/jpeg;base64,abc123", cItem.getImageUrl());
+
+    cItem.setImageUrl("   ");
+    assertNull(cItem.getImageUrl());
   }
 
   /** Kiểm tra tạo OtherItem và áp dụng giá trị mặc định khi description, condition hoặc attributes null. */
@@ -118,10 +156,10 @@ class ItemFactoryTest {
 
   /** Kiểm tra hợp đồng khóa attributes công khai theo từng danh mục và tính bất biến cho Controller/Client. */
   @Test
-  @DisplayName("ItemFactory công khai đầy đủ hợp đồng khóa attributes bất biến cho Controller/Client")
+  @DisplayName("ItemFactory công khai đầy đủ hợp đồng khóa attributes bất biến cho 6 danh mục Controller/Client")
   void testSupportedAttributeKeysContract() {
     Map<ItemCategory, List<String>> contract = ItemFactory.getSupportedAttributeKeys();
-    assertEquals(4, contract.size());
+    assertEquals(6, contract.size());
     assertEquals(
         List.of(ItemFactory.ATTR_BRAND, ItemFactory.ATTR_MODEL, ItemFactory.ATTR_WARRANTY_MONTHS),
         ItemFactory.getSupportedAttributeKeys(ItemCategory.ELECTRONICS));
@@ -135,6 +173,12 @@ class ItemFactoryTest {
             ItemFactory.ATTR_YEAR,
             ItemFactory.ATTR_MILEAGE_KM),
         ItemFactory.getSupportedAttributeKeys(ItemCategory.VEHICLE));
+    assertEquals(
+        List.of(ItemFactory.ATTR_BRAND, ItemFactory.ATTR_SIZE, ItemFactory.ATTR_MATERIAL),
+        ItemFactory.getSupportedAttributeKeys(ItemCategory.FASHION));
+    assertEquals(
+        List.of(ItemFactory.ATTR_ORIGIN, ItemFactory.ATTR_YEAR, ItemFactory.ATTR_RARITY),
+        ItemFactory.getSupportedAttributeKeys(ItemCategory.COLLECTIBLE));
     assertEquals(List.of(), ItemFactory.getSupportedAttributeKeys(ItemCategory.OTHER));
 
     assertThrows(IllegalArgumentException.class, () -> ItemFactory.getSupportedAttributeKeys(null));
@@ -152,5 +196,17 @@ class ItemFactoryTest {
         ItemCategory.VEHICLE, "Honda SH", "Mô tả", "s1", new BigDecimal("80000000"),
         ItemCondition.LIKE_NEW, Map.of(ItemFactory.ATTR_BRAND, "Honda", ItemFactory.ATTR_MODEL, "160i")));
     assertEquals("Honda", vehicleWithAlias.getMake());
+
+    Fashion fashionWithAlias = assertInstanceOf(Fashion.class, ItemFactory.createItem(
+        ItemCategory.FASHION, "Túi xách", "Mô tả", "s1", new BigDecimal("2000000"),
+        ItemCondition.NEW, Map.of(ItemFactory.ATTR_MEDIUM, "Vải bố")));
+    assertEquals("Vải bố", fashionWithAlias.getMaterial());
+    assertEquals("Chưa rõ", fashionWithAlias.getBrand());
+
+    Collectible collectibleWithAlias = assertInstanceOf(Collectible.class, ItemFactory.createItem(
+        ItemCategory.COLLECTIBLE, "Tem cổ", "Mô tả", "s1", new BigDecimal("900000"),
+        ItemCondition.USED, Map.of(ItemFactory.ATTR_YEAR_CREATED, 1954)));
+    assertEquals(1954, collectibleWithAlias.getYear());
+    assertEquals("Chưa rõ", collectibleWithAlias.getOrigin());
   }
 }
