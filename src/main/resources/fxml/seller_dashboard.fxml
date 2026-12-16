@@ -38,6 +38,8 @@
                 </StackPane>
                 <Label fx:id="sellerSummaryLabel" text="Người bán | Doanh thu: 0 VNĐ"
                        styleClass="text-muted" />
+                <Button fx:id="themeToggleButton" text="🌙 Tối" onAction="#handleToggleTheme"
+                        minWidth="-Infinity" styleClass="btn-theme-toggle" />
                 <Button text="Tài khoản" onAction="#goToProfile" styleClass="btn-outline" />
             </children>
         </HBox>

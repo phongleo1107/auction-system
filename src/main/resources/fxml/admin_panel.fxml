@@ -23,6 +23,8 @@
                 <Label text="🛡 Bảng điều khiển Quản trị viên" styleClass="page-title" />
                 <Region HBox.hgrow="ALWAYS" />
                 <Label fx:id="adminUserLabel" text="admin (ADMIN)" styleClass="text-muted" />
+                <Button fx:id="themeToggleButton" text="🌙 Tối" onAction="#handleToggleTheme"
+                        minWidth="-Infinity" styleClass="btn-theme-toggle" />
                 <Button text="Đăng xuất" onAction="#handleLogout" styleClass="btn-outline" />
             </children>
         </HBox>

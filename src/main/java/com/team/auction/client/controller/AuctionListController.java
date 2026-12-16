@@ -5,6 +5,7 @@ import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.ProductImageCodec;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
@@ -54,6 +55,7 @@ public class AuctionListController {
   @FXML protected TextField searchField;
   @FXML protected Label balanceSummaryLabel;
   @FXML protected Button adminButton;
+  @FXML protected Button themeToggleButton;
   @FXML protected Button refreshButton;
   @FXML protected Label countSummaryLabel;
   @FXML protected Label statusMessageLabel;
@@ -106,6 +108,7 @@ public class AuctionListController {
           Bindings.min(460.0, Bindings.max(200.0, detailPane.widthProperty().subtract(64.0))));
     }
     renderTopBarUser();
+    ThemeManager.updateToggleButton(themeToggleButton);
     applyFiltersAndRender();
     startPreviewCountdown();
     refreshAuctions();
@@ -321,7 +324,7 @@ public class AuctionListController {
     VBox infoBox = new VBox(4.0);
     infoBox.setAlignment(Pos.CENTER_LEFT);
     Label nameLbl = new Label(itemName);
-    nameLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
+    nameLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
     nameLbl.setWrapText(true);
     Label catLbl = new Label(AuctionCardFactory.formatCategoryDisplay(category));
     catLbl.getStyleClass().add("text-muted");
@@ -334,7 +337,7 @@ public class AuctionListController {
     VBox rightBox = new VBox(3.0);
     rightBox.setAlignment(Pos.CENTER_RIGHT);
     Label priceLbl = new Label(MoneyInputFormatter.formatCommaVnd(currentPrice));
-    priceLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
+    priceLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
 
     Label statusLbl = new Label("● " + AuctionCardFactory.formatStatusDisplay(status));
     statusLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: "
@@ -678,6 +681,14 @@ public class AuctionListController {
     }
     stopPreviewCountdown();
     ClientApp.switchScene("admin_panel.fxml");
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
+    }
   }
 
   /** Đăng xuất khỏi phiên hiện tại, xóa session và quay về màn hình Đăng nhập. */

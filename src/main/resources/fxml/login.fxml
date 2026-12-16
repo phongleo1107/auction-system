@@ -17,6 +17,12 @@
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.team.auction.client.controller.LoginController">
     <children>
+        <Button fx:id="themeToggleButton" text="🌙 Tối" onAction="#handleToggleTheme"
+                styleClass="btn-theme-toggle" StackPane.alignment="TOP_RIGHT">
+            <StackPane.margin>
+                <Insets top="16.0" right="20.0" />
+            </StackPane.margin>
+        </Button>
         <VBox alignment="CENTER" maxWidth="380.0" spacing="16.0" styleClass="auth-card">
             <children>
                 <ImageView fitHeight="110.0" fitWidth="110.0" pickOnBounds="true" preserveRatio="true" smooth="true">

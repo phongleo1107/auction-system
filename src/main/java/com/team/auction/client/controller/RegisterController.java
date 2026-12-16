@@ -4,6 +4,7 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.PasswordToggle;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.config.AppConfig;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
@@ -43,6 +44,7 @@ public class RegisterController {
   @FXML private ToggleButton togglePasswordButton;
   @FXML private TextField balanceField;
   @FXML private Button registerButton;
+  @FXML private Button themeToggleButton;
   @FXML private Label messageLabel;
 
   /**
@@ -54,8 +56,17 @@ public class RegisterController {
   public void initialize() {
     PasswordToggle.bind(passwordField, passwordVisibleField, togglePasswordButton);
     MoneyInputFormatter.attach(balanceField);
+    ThemeManager.updateToggleButton(themeToggleButton);
     if (messageLabel != null) {
       messageLabel.setText("");
+    }
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
     }
   }
 

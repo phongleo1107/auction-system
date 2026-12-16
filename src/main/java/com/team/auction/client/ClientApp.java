@@ -1,6 +1,7 @@
 package com.team.auction.client;
 
 import com.team.auction.client.model.ClientModel;
+import com.team.auction.client.util.ThemeManager;
 import java.net.URL;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -86,6 +87,7 @@ public class ClientApp extends Application {
       if (cssUrl != null) {
         scene.getStylesheets().add(cssUrl.toExternalForm());
       }
+      ThemeManager.applyTheme(scene);
       if (title != null && !title.isBlank()) {
         primaryStage.setTitle(title);
       }

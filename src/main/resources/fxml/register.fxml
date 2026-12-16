@@ -15,6 +15,12 @@
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.team.auction.client.controller.RegisterController">
     <children>
+        <Button fx:id="themeToggleButton" text="🌙 Tối" onAction="#handleToggleTheme"
+                styleClass="btn-theme-toggle" StackPane.alignment="TOP_RIGHT">
+            <StackPane.margin>
+                <Insets top="16.0" right="20.0" />
+            </StackPane.margin>
+        </Button>
         <VBox alignment="CENTER" maxWidth="400.0" spacing="12.0" styleClass="auth-card">
             <children>
                 <VBox alignment="CENTER" spacing="2.0">

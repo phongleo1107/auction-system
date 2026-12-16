@@ -32,6 +32,8 @@
                 <Label fx:id="statusBadgeLabel" text="● Đang diễn ra"
                        styleClass="badge, badge-running" />
                 <Label fx:id="countdownLabel" text="Còn --:--:--" styleClass="countdown-label" />
+                <Button fx:id="themeToggleButton" text="🌙 Tối" onAction="#handleToggleTheme"
+                        minWidth="-Infinity" styleClass="btn-theme-toggle" />
             </children>
         </HBox>
     </top>
@@ -51,7 +53,7 @@
                                 <VBox spacing="10.0" styleClass="card">
                                     <children>
                                         <StackPane prefHeight="180.0" maxHeight="180.0"
-                                                   style="-fx-background-color: #f1f5f9; -fx-background-radius: 8; -fx-border-color: #e2e8f0; -fx-border-radius: 8;">
+                                                   styleClass="detail-image-box">
                                             <children>
                                                 <ImageView fx:id="itemImageView" fitWidth="320.0" fitHeight="170.0"
                                                            preserveRatio="true" pickOnBounds="true" smooth="true" />

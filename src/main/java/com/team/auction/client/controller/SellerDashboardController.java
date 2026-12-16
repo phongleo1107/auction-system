@@ -5,6 +5,7 @@ import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.ProductImageCodec;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.model.factory.ItemFactory;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
@@ -53,6 +54,7 @@ public class SellerDashboardController {
 
   @FXML protected Label avatarInitialLabel;
   @FXML protected Label sellerSummaryLabel;
+  @FXML protected Button themeToggleButton;
 
   @FXML protected ComboBox<String> categoryComboBox;
   @FXML protected TextField itemNameField;
@@ -132,6 +134,7 @@ public class SellerDashboardController {
     MoneyInputFormatter.attach(auctionStepField);
     configureMyItemsTable();
     configureMyAuctionsTable();
+    ThemeManager.updateToggleButton(themeToggleButton);
     renderTopBar();
     loadMyItemsAsync();
     loadMyAuctionsAsync();
@@ -872,6 +875,14 @@ public class SellerDashboardController {
   @FXML
   public void goToProfile() {
     ClientApp.switchScene("profile.fxml");
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
+    }
   }
 
   /** Hiển thị thông báo lỗi hoặc thành công lên Label an toàn trên JavaFX Application Thread. */

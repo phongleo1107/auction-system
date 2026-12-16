@@ -17,6 +17,7 @@ import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.ProductImageCodec;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.awt.image.BufferedImage;
@@ -217,5 +218,13 @@ class ClientValidationAndFormatTest {
     assertTrue(attrSummary.contains("Thương hiệu: Apple"));
     assertTrue(attrSummary.contains("Mẫu mã: iPhone 15"));
     assertTrue(attrSummary.contains("Bảo hành (tháng): 12"));
+
+    ThemeManager.setDarkMode(false);
+    assertFalse(ThemeManager.isDarkMode());
+    assertEquals(ThemeManager.LABEL_SWITCH_TO_DARK, ThemeManager.getToggleButtonLabel());
+    assertTrue(ThemeManager.toggle(null, null));
+    assertTrue(ThemeManager.isDarkMode());
+    assertEquals(ThemeManager.LABEL_SWITCH_TO_LIGHT, ThemeManager.getToggleButtonLabel());
+    ThemeManager.setDarkMode(false);
   }
 }

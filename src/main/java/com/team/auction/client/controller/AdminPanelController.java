@@ -4,6 +4,7 @@ import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ public class AdminPanelController {
   protected static final long RESPONSE_TIMEOUT_MS = 5000L;
 
   @FXML protected Label adminUserLabel;
+  @FXML protected Button themeToggleButton;
 
   @FXML protected TextField userSearchField;
   @FXML protected Button refreshUsersButton;
@@ -74,6 +76,7 @@ public class AdminPanelController {
     if (adminUserLabel != null && model.getUsername() != null) {
       adminUserLabel.setText(model.getUsername() + " (ADMIN)");
     }
+    ThemeManager.updateToggleButton(themeToggleButton);
     configureUsersTable();
     configureAuctionsTable();
     if (userSearchField != null) {
@@ -502,6 +505,14 @@ public class AdminPanelController {
       }
     }
     return BigDecimal.ZERO;
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
+    }
   }
 
   /** Cập nhật nhãn trạng thái chân trang an toàn trên JavaFX Application Thread. */

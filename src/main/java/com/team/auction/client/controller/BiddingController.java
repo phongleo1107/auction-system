@@ -5,6 +5,7 @@ import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.AuctionCardFactory;
 import com.team.auction.client.util.MoneyInputFormatter;
 import com.team.auction.client.util.ProductImageCodec;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
 import java.math.BigDecimal;
@@ -61,6 +62,7 @@ public class BiddingController {
   @FXML protected Label headerItemNameLabel;
   @FXML protected Label statusBadgeLabel;
   @FXML protected Label countdownLabel;
+  @FXML protected Button themeToggleButton;
 
   @FXML protected ImageView itemImageView;
   @FXML protected Label itemNameLabel;
@@ -136,6 +138,7 @@ public class BiddingController {
     MoneyInputFormatter.attach(autoBidMaxField);
     MoneyInputFormatter.attach(autoBidStepField);
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
+    ThemeManager.updateToggleButton(themeToggleButton);
     initPriceChart();
     configureBidHistoryTable();
     registerRealtimePushHandlers();
@@ -1404,6 +1407,14 @@ public class BiddingController {
         text = String.valueOf(d.longValue());
       }
       parts.add(label + ": " + text);
+    }
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
     }
   }
 

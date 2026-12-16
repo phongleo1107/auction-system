@@ -3,6 +3,7 @@ package com.team.auction.client.controller;
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.PasswordToggle;
+import com.team.auction.client.util.ThemeManager;
 import com.team.auction.config.AppConfig;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
@@ -33,6 +34,7 @@ public class LoginController {
   @FXML private TextField passwordVisibleField;
   @FXML private ToggleButton togglePasswordButton;
   @FXML private Button loginButton;
+  @FXML private Button themeToggleButton;
   @FXML private Label messageLabel;
 
   /**
@@ -43,11 +45,20 @@ public class LoginController {
   @FXML
   public void initialize() {
     PasswordToggle.bind(passwordField, passwordVisibleField, togglePasswordButton);
+    ThemeManager.updateToggleButton(themeToggleButton);
     String pendingNotice = ClientModel.getInstance().consumePendingLoginNotice();
     if (pendingNotice != null && !pendingNotice.isBlank()) {
       setMessage(pendingNotice, true);
     } else if (messageLabel != null) {
       messageLabel.setText("");
+    }
+  }
+
+  /** Chuyển đổi chế độ Sáng / Tối cho toàn bộ ứng dụng. */
+  @FXML
+  public void handleToggleTheme() {
+    if (themeToggleButton != null) {
+      ThemeManager.toggle(themeToggleButton.getScene(), themeToggleButton);
     }
   }
 
