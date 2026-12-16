@@ -1,9 +1,16 @@
 package com.team.auction;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
@@ -36,12 +43,6 @@ import com.team.auction.service.AuctionManager;
 import com.team.auction.service.BidManager;
 import com.team.auction.service.ItemManager;
 import com.team.auction.service.UserManager;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * Mục tiêu: Kiểm thử 4 lớp adapter controller phía Server (User, Auction, Bid, Admin).
@@ -79,14 +80,14 @@ class ServerControllerTest {
     when(userManager.register("bob", "123456", "bob@example.com", "Bob", Role.NORMAL)).thenReturn(alice);
     Response regRes = controller.register(new Request(ActionType.REGISTER.name(), Map.of(
         "username", "bob", "password", "123456", "email", "bob@example.com",
-        "fullName", "Bob", "balance", 500.0, "role", "ADMIN"), "r2"));
+        "fullName", "Bob", "balance", 150000.0, "role", "ADMIN"), "r2"));
     assertTrue(regRes.isSuccess());
     verify(userManager).register("bob", "123456", "bob@example.com", "Bob", Role.NORMAL);
-    verify(userManager).topUp(aliceId, BigDecimal.valueOf(500.0));
+    verify(userManager).topUp(aliceId, BigDecimal.valueOf(150000.0));
 
     Response excessiveRegistration = controller.register(new Request(ActionType.REGISTER.name(), Map.of(
         "username", "eve", "password", "123456", "email", "eve@example.com",
-        "balance", 100001), "r2-limit"));
+        "balance", 99999), "r2-limit"));
     assertEquals(ResponseStatus.ERROR, excessiveRegistration.getStatus());
 
     when(userManager.findById(aliceId)).thenReturn(Optional.of(alice));
