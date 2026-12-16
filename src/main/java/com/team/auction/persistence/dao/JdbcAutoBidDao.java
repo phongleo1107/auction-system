@@ -19,14 +19,15 @@ import java.util.Objects;
 public class JdbcAutoBidDao implements AutoBidDao {
 
   private static final String SELECT_COLUMNS =
-      "id, auction_id, bidder_id, max_amount, active, created_at";
+      "id, auction_id, bidder_id, max_amount, step, active, created_at";
 
   private static final String UPSERT_SQL =
-      "INSERT INTO auto_bids (id, auction_id, bidder_id, max_amount, active, created_at) "
-          + "VALUES (?, ?, ?, ?, ?, ?) "
+      "INSERT INTO auto_bids (id, auction_id, bidder_id, max_amount, step, active, created_at) "
+          + "VALUES (?, ?, ?, ?, ?, ?, ?) "
           + "ON DUPLICATE KEY UPDATE "
           + "id = VALUES(id), "
           + "max_amount = VALUES(max_amount), "
+          + "step = VALUES(step), "
           + "active = VALUES(active), "
           + "created_at = VALUES(created_at)";
 
@@ -58,8 +59,9 @@ public class JdbcAutoBidDao implements AutoBidDao {
         ps.setString(2, autoBid.getAuctionId());
         ps.setString(3, autoBid.getBidderId());
         ps.setBigDecimal(4, autoBid.getMaxAmount());
-        ps.setBoolean(5, autoBid.isActive());
-        ps.setTimestamp(6, Timestamp.valueOf(createdAt));
+        ps.setBigDecimal(5, autoBid.getStep());
+        ps.setBoolean(6, autoBid.isActive());
+        ps.setTimestamp(7, Timestamp.valueOf(createdAt));
         ps.executeUpdate();
       }
     });
@@ -120,16 +122,14 @@ public class JdbcAutoBidDao implements AutoBidDao {
 
   /** Ánh xạ một dòng ResultSet sang đối tượng AutoBid. */
   private static AutoBid mapRow(ResultSet rs) throws SQLException {
-    AutoBid autoBid = new AutoBid(
+    Timestamp createdTs = rs.getTimestamp("created_at");
+    return AutoBid.rehydrate(
+        rs.getString("id"),
         rs.getString("auction_id"),
         rs.getString("bidder_id"),
-        rs.getBigDecimal("max_amount"));
-    autoBid.setId(rs.getString("id"));
-    autoBid.setActive(rs.getBoolean("active"));
-    Timestamp createdTs = rs.getTimestamp("created_at");
-    if (createdTs != null) {
-      autoBid.setCreatedAt(createdTs.toLocalDateTime());
-    }
-    return autoBid;
+        rs.getBigDecimal("max_amount"),
+        rs.getBigDecimal("step"),
+        rs.getBoolean("active"),
+        createdTs != null ? createdTs.toLocalDateTime() : null);
   }
 }

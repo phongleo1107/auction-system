@@ -101,5 +101,16 @@ class JdbcMySqlIntegrationTest {
     assertEquals(AuctionStatus.PAID, reloadedAuction.getStatus());
     assertEquals(0, new BigDecimal("120000").compareTo(reloadedSeller.getRevenue()));
     assertTrue(ItemManager.getInstance().findById(item.getId()).isPresent());
+
+    // Dọn dẹp dữ liệu test để không làm bẩn auction_db thật
+    db.withConnectionVoid(conn -> {
+      try (var st = conn.createStatement()) {
+        st.executeUpdate("DELETE FROM bid_transactions WHERE auction_id = '" + auction.getId() + "'");
+        st.executeUpdate("DELETE FROM auctions WHERE id = '" + auction.getId() + "'");
+        st.executeUpdate("DELETE FROM items WHERE id = '" + item.getId() + "'");
+        st.executeUpdate("DELETE FROM users WHERE id IN ('"
+            + seller.getId() + "', '" + bidder1.getId() + "', '" + bidder2.getId() + "')");
+      }
+    });
   }
 }

@@ -136,6 +136,8 @@ class DataSeederTest {
     Statement stmt = mock(Statement.class);
     PreparedStatement countPs = mock(PreparedStatement.class);
     ResultSet countRs = mock(ResultSet.class);
+    PreparedStatement userPs = mock(PreparedStatement.class);
+    ResultSet userRs = mock(ResultSet.class);
     PreparedStatement imgPs = mock(PreparedStatement.class);
     ResultSet imgRs = mock(ResultSet.class);
 
@@ -146,14 +148,32 @@ class DataSeederTest {
       if (sql.contains("SELECT COUNT(*) FROM users")) {
         return countPs;
       }
+      if (sql.contains("FROM users ORDER BY")) {
+        return userPs;
+      }
       if (sql.contains("SELECT id, image_url FROM items")) {
         return imgPs;
       }
-      return mock(PreparedStatement.class);
+      PreparedStatement defaultPs = mock(PreparedStatement.class);
+      ResultSet emptyRs = mock(ResultSet.class);
+      when(defaultPs.executeQuery()).thenReturn(emptyRs);
+      return defaultPs;
     });
     when(countPs.executeQuery()).thenReturn(countRs);
     when(countRs.next()).thenReturn(true);
     when(countRs.getInt(1)).thenReturn(3);
+    when(userPs.executeQuery()).thenReturn(userRs);
+    when(userRs.next()).thenReturn(true, true, true, false);
+    when(userRs.getString("id")).thenReturn("u-1", "u-2", "u-3");
+    when(userRs.getString("username")).thenReturn("admin", "alice", "bob");
+    when(userRs.getString("password_hash")).thenReturn("h");
+    when(userRs.getString("password_salt")).thenReturn("s");
+    when(userRs.getString("email")).thenReturn("admin@auction.local", "alice@auction.local", "bob@auction.local");
+    when(userRs.getString("full_name")).thenReturn("Admin", "Alice", "Bob");
+    when(userRs.getString("role")).thenReturn("ADMIN", "NORMAL", "NORMAL");
+    when(userRs.getString("status")).thenReturn("ACTIVE");
+    when(userRs.getBigDecimal("balance")).thenReturn(BigDecimal.ZERO);
+    when(userRs.getBigDecimal("revenue")).thenReturn(BigDecimal.ZERO);
     when(imgPs.executeQuery()).thenReturn(imgRs);
     when(imgRs.next()).thenReturn(true, false);
     when(imgRs.getString("id")).thenReturn("item-db-1");

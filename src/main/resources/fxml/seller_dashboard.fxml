@@ -75,7 +75,7 @@
                                     <children>
                                         <Label text="Mô tả:" styleClass="field-label" />
                                         <TextArea fx:id="itemDescriptionArea" prefRowCount="3" wrapText="true"
-                                                  promptText="Mô tả chi tiết sản phẩm..." />
+                                                  promptText="Mô tả chi tiết sản phẩm (tối đa 500 ký tự)..." />
                                     </children>
                                 </VBox>
 
@@ -124,6 +124,32 @@
                                                     <children>
                                                         <TextField fx:id="vehicleYearField" promptText="Năm SX (VD: 2022)" HBox.hgrow="ALWAYS" />
                                                         <TextField fx:id="vehicleMileageField" promptText="Số km đã đi" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <!-- FASHION: brand, size, material -->
+                                        <VBox fx:id="fashionAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <TextField fx:id="fashionBrandField" promptText="Thương hiệu (VD: Gucci)" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="fashionSizeField" promptText="Kích cỡ (VD: M, 42)" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="fashionMaterialField" promptText="Chất liệu (VD: Da thật)" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <!-- COLLECTIBLE: origin, year, rarity -->
+                                        <VBox fx:id="collectibleAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <TextField fx:id="collectibleOriginField" promptText="Xuất xứ / Nguồn gốc (VD: Nhật Bản)" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="collectibleYearField" promptText="Năm phát hành (VD: 1920)" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="collectibleRarityField" promptText="Độ hiếm (VD: Limited)" HBox.hgrow="ALWAYS" />
                                                     </children>
                                                 </HBox>
                                             </children>

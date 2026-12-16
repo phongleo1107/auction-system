@@ -323,13 +323,13 @@ public final class BidManager {
    * Triển khai: Tính số chu kỳ đối đầu đầy đủ theo bước nhảy của hai ứng viên dẫn đầu rồi chỉ thực thi các lượt chốt cuối.
    */
   private void processAutoBids(String auctionId) {
-    Optional<Auction> auctionOpt = AuctionManager.getInstance().findById(auctionId);
-    if (auctionOpt.isEmpty()) {
-      return;
-    }
-    Auction auction = auctionOpt.get();
-
     for (int round = 0; round < MAX_AUTO_BID_ROUNDS; round++) {
+      Optional<Auction> auctionOpt = AuctionManager.getInstance().findById(auctionId);
+      if (auctionOpt.isEmpty()) {
+        return;
+      }
+      Auction auction = auctionOpt.get();
+
       AuctionStatus status;
       BigDecimal currentPrice;
       BigDecimal minStep;

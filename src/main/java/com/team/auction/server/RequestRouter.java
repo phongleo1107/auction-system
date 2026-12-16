@@ -79,6 +79,7 @@ public class RequestRouter {
 
     // Item & Auction
     register(ActionType.CREATE_ITEM, AuthLevel.USER, auctionController::createItem);
+    register(ActionType.UPDATE_ITEM, AuthLevel.USER, auctionController::updateItem);
     register(ActionType.MY_ITEMS, AuthLevel.USER, auctionController::myItems);
     register(ActionType.LIST_AUCTIONS, AuthLevel.PUBLIC,
         (req, session) -> auctionController.listAuctions(req));

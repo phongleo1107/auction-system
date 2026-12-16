@@ -2,7 +2,9 @@ package com.team.auction.persistence.dao;
 
 import com.google.gson.reflect.TypeToken;
 import com.team.auction.model.entity.Art;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.Vehicle;
 import com.team.auction.model.enums.ItemCategory;
@@ -37,18 +39,19 @@ public class JdbcItemDao implements ItemDao {
 
   private static final String SELECT_COLUMNS =
       "id, seller_id, name, description, starting_price, category, item_condition, "
-          + "attributes_json, created_at";
+          + "image_url, attributes_json, created_at";
 
   private static final String UPSERT_SQL =
       "INSERT INTO items (id, seller_id, name, description, starting_price, category, "
-          + "item_condition, attributes_json, created_at) "
-          + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+          + "item_condition, image_url, attributes_json, created_at) "
+          + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
           + "ON DUPLICATE KEY UPDATE "
           + "name = VALUES(name), "
           + "description = VALUES(description), "
           + "starting_price = VALUES(starting_price), "
           + "category = VALUES(category), "
           + "item_condition = VALUES(item_condition), "
+          + "image_url = VALUES(image_url), "
           + "attributes_json = VALUES(attributes_json)";
 
   private final DatabaseConnection db;
@@ -81,8 +84,9 @@ public class JdbcItemDao implements ItemDao {
         ps.setBigDecimal(5, item.getStartingPrice());
         ps.setString(6, (item.getCategory() != null ? item.getCategory() : ItemCategory.OTHER).name());
         ps.setString(7, (item.getCondition() != null ? item.getCondition() : ItemCondition.USED).name());
-        ps.setString(8, attributesJson);
-        ps.setTimestamp(9, Timestamp.valueOf(createdAt));
+        ps.setString(8, item.getImageUrl());
+        ps.setString(9, attributesJson);
+        ps.setTimestamp(10, Timestamp.valueOf(createdAt));
         ps.executeUpdate();
       }
     });
@@ -170,6 +174,14 @@ public class JdbcItemDao implements ItemDao {
       attrs.put(ItemFactory.ATTR_MODEL, v.getModel());
       attrs.put(ItemFactory.ATTR_YEAR, v.getYear());
       attrs.put(ItemFactory.ATTR_MILEAGE_KM, v.getMileageKm());
+    } else if (item instanceof Fashion f) {
+      attrs.put(ItemFactory.ATTR_BRAND, f.getBrand());
+      attrs.put(ItemFactory.ATTR_SIZE, f.getSize());
+      attrs.put(ItemFactory.ATTR_MATERIAL, f.getMaterial());
+    } else if (item instanceof Collectible c) {
+      attrs.put(ItemFactory.ATTR_ORIGIN, c.getOrigin());
+      attrs.put(ItemFactory.ATTR_YEAR, c.getYear());
+      attrs.put(ItemFactory.ATTR_RARITY, c.getRarity());
     }
     return attrs;
   }
@@ -189,7 +201,8 @@ public class JdbcItemDao implements ItemDao {
         rs.getString("seller_id"),
         startingPrice,
         condition,
-        attrs);
+        attrs,
+        rs.getString("image_url"));
     item.setId(rs.getString("id"));
     Timestamp createdAt = rs.getTimestamp("created_at");
     if (createdAt != null) {

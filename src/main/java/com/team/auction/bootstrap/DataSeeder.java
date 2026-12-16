@@ -58,20 +58,24 @@ public final class DataSeeder {
     ItemManager itemManager = ItemManager.getInstance();
     AuctionManager auctionManager = AuctionManager.getInstance();
 
-    if (userManager.count() > 0) {
+    List<User> existingUsers = userManager.findAll();
+    boolean hasAllSampleUsers = containsUsername(existingUsers, "admin")
+        && containsUsername(existingUsers, "alice")
+        && containsUsername(existingUsers, "bob");
+    if (hasAllSampleUsers) {
       syncItemImagesFromMySql(itemManager);
-      LOGGER.info("Bỏ qua DataSeeder vì hệ thống đã có dữ liệu người dùng");
+      LOGGER.info("Bỏ qua DataSeeder vì hệ thống đã có tài khoản mẫu");
       return;
     }
 
     LOGGER.info("Bắt đầu nạp dữ liệu mẫu cho hệ thống đấu giá...");
     DatabaseConnection.runInTransactionIfEnabled(() -> {
-      if (userManager.count() > 0) {
-        return;
-      }
       Map<String, User> users = seedUsers(userManager);
-      Map<String, Item> items = seedItems(itemManager, users.get("alice"));
-      seedAuctions(auctionManager, users.get("alice"), items);
+      User alice = users.get("alice");
+      if (alice != null && itemManager.findBySellerId(alice.getId()).isEmpty()) {
+        Map<String, Item> items = seedItems(itemManager, alice);
+        seedAuctions(auctionManager, alice, items);
+      }
     });
     LOGGER.info(() -> String.format(
         "Đã nạp xong dữ liệu mẫu: %d user, %d item, %d auction",
@@ -164,23 +168,41 @@ public final class DataSeeder {
     });
   }
 
-  /** Nạp 3 tài khoản mẫu (admin, alice, bob) qua UserManager.register và nạp số dư qua topUp. */
+  /** Nạp 3 tài khoản mẫu (admin, alice, bob) qua UserManager.register và nạp số dư qua topUp (idempotent). */
   private static Map<String, User> seedUsers(UserManager userManager) {
-    User admin = userManager.register(
-        "admin", "admin123", "admin@auction.local", "Quản trị viên", Role.ADMIN);
-    User alice = userManager.register(
-        "alice", "alice123", "alice@auction.local", "Alice (Seller)", Role.NORMAL);
-    User bob = userManager.register(
-        "bob", "bob123", "bob@auction.local", "Bob (Bidder)", Role.NORMAL);
-
-    userManager.topUp(alice.getId(), ALICE_INITIAL_BALANCE);
-    userManager.topUp(bob.getId(), BOB_INITIAL_BALANCE);
+    User admin = ensureSampleUser(
+        userManager, "admin", "admin123", "admin@auction.local", "Quản trị viên", Role.ADMIN, BigDecimal.ZERO);
+    User alice = ensureSampleUser(
+        userManager, "alice", "alice123", "alice@auction.local", "Alice (Seller)", Role.NORMAL, ALICE_INITIAL_BALANCE);
+    User bob = ensureSampleUser(
+        userManager, "bob", "bob123", "bob@auction.local", "Bob (Bidder)", Role.NORMAL, BOB_INITIAL_BALANCE);
 
     Map<String, User> seeded = new HashMap<>();
     seeded.put("admin", admin);
     seeded.put("alice", alice);
     seeded.put("bob", bob);
     return seeded;
+  }
+
+  private static User ensureSampleUser(UserManager userManager, String username, String password,
+      String email, String fullName, Role role, BigDecimal initialTopUp) {
+    return findUserByUsername(userManager, username).orElseGet(() -> {
+      User created = userManager.register(username, password, email, fullName, role);
+      if (initialTopUp != null && initialTopUp.compareTo(BigDecimal.ZERO) > 0) {
+        userManager.topUp(created.getId(), initialTopUp);
+      }
+      return created;
+    });
+  }
+
+  private static boolean containsUsername(List<User> users, String username) {
+    return users.stream().anyMatch(u -> username.equalsIgnoreCase(u.getUsername()));
+  }
+
+  private static java.util.Optional<User> findUserByUsername(UserManager userManager, String username) {
+    return userManager.findAll().stream()
+        .filter(u -> username.equalsIgnoreCase(u.getUsername()))
+        .findFirst();
   }
 
   /** Nạp 3 sản phẩm mẫu (Electronics, Art, Vehicle) kèm imageUrl cho người bán alice. */

@@ -10,6 +10,7 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
@@ -69,6 +70,7 @@
                                         </HBox>
 
                                         <Label fx:id="descriptionLabel" text="" wrapText="true"
+                                               minHeight="-Infinity" maxWidth="Infinity"
                                                styleClass="text-muted" />
 
                                         <Label fx:id="sellerLabel" text="Người bán: -"
@@ -139,7 +141,7 @@
                                 </VBox>
 
                                 <!-- Card 2: Đặt giá thủ công -->
-                                <VBox spacing="8.0" styleClass="card">
+                                <VBox fx:id="manualBidCard" spacing="8.0" styleClass="card">
                                     <children>
                                         <Label text="Đặt giá" styleClass="section-title" />
                                         <HBox spacing="8.0" alignment="CENTER_LEFT">
@@ -160,7 +162,7 @@
                                 </VBox>
 
                                 <!-- Card 3: Auto-Bid -->
-                                <VBox spacing="8.0" styleClass="card">
+                                <VBox fx:id="autoBidCard" spacing="8.0" styleClass="card">
                                     <children>
                                         <Label text="Auto-Bid — Đặt giá tự động" styleClass="section-title" />
                                         <HBox spacing="8.0" alignment="CENTER_LEFT">
@@ -181,6 +183,103 @@
                                             </children>
                                         </HBox>
                                         <Label fx:id="autoBidMessageLabel" wrapText="true" text=""
+                                               styleClass="text-error" />
+                                    </children>
+                                </VBox>
+
+                                <!-- Card 4: Cài đặt phiên đấu giá (chỉ hiển thị cho người bán sở hữu phiên) -->
+                                <VBox fx:id="sellerSettingsCard" spacing="8.0" styleClass="card"
+                                      visible="false" managed="false">
+                                    <children>
+                                        <Label text="Cài đặt phiên đấu giá (Người bán)" styleClass="section-title" />
+
+                                        <VBox spacing="4.0">
+                                            <children>
+                                                <Label text="Tên sản phẩm:" styleClass="field-label" />
+                                                <TextField fx:id="editItemNameField" promptText="Nhập tên sản phẩm" />
+                                            </children>
+                                        </VBox>
+
+                                        <VBox spacing="4.0">
+                                            <children>
+                                                <Label text="Mô tả (tối đa 500 ký tự):" styleClass="field-label" />
+                                                <TextArea fx:id="editItemDescriptionArea" prefRowCount="3" wrapText="true"
+                                                          promptText="Mô tả chi tiết sản phẩm..." />
+                                            </children>
+                                        </VBox>
+
+                                        <VBox fx:id="editElectronicsAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <Label text="Thuộc tính Điện tử:" styleClass="field-label" />
+                                                <TextField fx:id="editElecBrandField" promptText="Thương hiệu" />
+                                                <TextField fx:id="editElecModelField" promptText="Mẫu mã / Dòng SP" />
+                                                <TextField fx:id="editElecWarrantyField" promptText="Bảo hành (tháng)" />
+                                            </children>
+                                        </VBox>
+
+                                        <VBox fx:id="editArtAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <Label text="Thuộc tính Nghệ thuật:" styleClass="field-label" />
+                                                <TextField fx:id="editArtArtistField" promptText="Tác giả / Nghệ sĩ" />
+                                                <TextField fx:id="editArtYearField" promptText="Năm sáng tác" />
+                                                <TextField fx:id="editArtMediumField" promptText="Chất liệu" />
+                                            </children>
+                                        </VBox>
+
+                                        <VBox fx:id="editVehicleAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <Label text="Thuộc tính Phương tiện:" styleClass="field-label" />
+                                                <TextField fx:id="editVehMakeField" promptText="Hãng xe" />
+                                                <TextField fx:id="editVehModelField" promptText="Dòng xe" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="editVehYearField" promptText="Năm SX" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="editVehMileageField" promptText="Số km đã đi" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <VBox fx:id="editFashionAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <Label text="Thuộc tính Thời trang:" styleClass="field-label" />
+                                                <TextField fx:id="editFashionBrandField" promptText="Thương hiệu" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="editFashionSizeField" promptText="Kích cỡ" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="editFashionMaterialField" promptText="Chất liệu" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <VBox fx:id="editCollectibleAttrsBox" spacing="6.0" visible="false" managed="false">
+                                            <children>
+                                                <Label text="Thuộc tính Sưu tầm:" styleClass="field-label" />
+                                                <TextField fx:id="editColOriginField" promptText="Xuất xứ / Nguồn gốc" />
+                                                <HBox spacing="6.0">
+                                                    <children>
+                                                        <TextField fx:id="editColYearField" promptText="Năm phát hành" HBox.hgrow="ALWAYS" />
+                                                        <TextField fx:id="editColRarityField" promptText="Độ hiếm" HBox.hgrow="ALWAYS" />
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+
+                                        <HBox spacing="8.0">
+                                            <children>
+                                                <Button fx:id="saveSellerSettingsButton" text="Lưu thay đổi"
+                                                        onAction="#handleSaveSellerSettings"
+                                                        HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                                        styleClass="btn-primary" />
+                                                <Button fx:id="closeAuctionEarlyButton" text="Kết thúc phiên sớm"
+                                                        onAction="#handleCloseAuctionEarly"
+                                                        minWidth="-Infinity"
+                                                        style="-fx-text-fill: #dc2626; -fx-border-color: #fca5a5;"
+                                                        styleClass="btn-outline" />
+                                            </children>
+                                        </HBox>
+                                        <Label fx:id="sellerSettingsMessageLabel" wrapText="true" text=""
                                                styleClass="text-error" />
                                     </children>
                                 </VBox>
@@ -205,6 +304,9 @@
                                                         styleClass="filter-pill" />
                                             </children>
                                         </HBox>
+                                        <Label fx:id="chartHoverLabel"
+                                               text="Di chuột lên điểm trên biểu đồ để xem người dẫn đầu tại thời điểm đó"
+                                               styleClass="text-muted" />
                                         <AreaChart fx:id="priceChart" prefHeight="290.0"
                                                    animated="false" legendVisible="false"
                                                    styleClass="price-area-chart">
@@ -238,6 +340,9 @@
                                             <columnResizePolicy>
                                                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                                             </columnResizePolicy>
+                                            <placeholder>
+                                                <Label text="Chưa có lượt đặt giá nào" styleClass="text-muted" />
+                                            </placeholder>
                                         </TableView>
                                     </children>
                                 </VBox>

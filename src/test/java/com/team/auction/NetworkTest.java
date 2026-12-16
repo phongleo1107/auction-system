@@ -339,7 +339,7 @@ class NetworkTest {
     UserManager userManager = UserManager.getInstance();
     userManager.reset();
     User victim = userManager.register("victim", "123456", "victim@example.com", "Victim", Role.NORMAL);
-    User admin = userManager.register("admintest", "123456", "admin@example.com", "Admin", Role.ADMIN);
+    userManager.register("admintest", "123456", "admin@example.com", "Admin", Role.ADMIN);
 
     AuctionEventManager eventManager = new AuctionEventManager();
     RequestRouter router = new RequestRouter();

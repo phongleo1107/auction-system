@@ -76,6 +76,51 @@ public final class ItemManager {
     return item;
   }
 
+  /** Cập nhật tên, mô tả và thuộc tính riêng của sản phẩm thuộc quyền sở hữu của người bán. */
+  public Item updateItem(String itemId, String sellerId, String name, String description,
+      Map<String, Object> attributes) {
+    if (itemId == null || itemId.isBlank()) {
+      throw new AuctionException("Mã sản phẩm không được để trống");
+    }
+    if (sellerId == null || sellerId.isBlank()) {
+      throw new AuctionException("Mã người bán không được để trống");
+    }
+    if (name == null || name.isBlank()) {
+      throw new AuctionException("Tên sản phẩm không được để trống");
+    }
+
+    Item existing = itemDao.findById(itemId.trim())
+        .orElseThrow(() -> new AuctionException("Không tìm thấy sản phẩm: " + itemId));
+    if (!sellerId.trim().equals(existing.getSellerId())) {
+      throw new com.team.auction.model.exception.AuthenticationException(
+          "Bạn không có quyền chỉnh sửa sản phẩm này");
+    }
+
+    String trimmedName = name.trim();
+    String normalizedDescription = description != null ? description.trim() : "";
+    Map<String, Object> safeAttributes =
+        attributes != null ? attributes : Collections.emptyMap();
+    String effectiveImageUrl = existing.getImageUrl() != null
+        ? existing.getImageUrl()
+        : getImageUrl(existing.getId());
+
+    Item updated = ItemFactory.createItem(
+        existing.getCategory(),
+        trimmedName,
+        normalizedDescription,
+        existing.getSellerId(),
+        existing.getStartingPrice(),
+        existing.getCondition(),
+        safeAttributes,
+        effectiveImageUrl);
+    updated.setId(existing.getId());
+    if (existing.getCreatedAt() != null) {
+      updated.setCreatedAt(existing.getCreatedAt());
+    }
+    itemDao.save(updated);
+    return updated;
+  }
+
   /** Tìm kiếm thông tin sản phẩm theo mã định danh. */
   public Optional<Item> findById(String itemId) {
     if (itemId == null || itemId.isBlank()) {
@@ -102,24 +147,41 @@ public final class ItemManager {
     return itemDao.count();
   }
 
-  /** Lưu đường dẫn hoặc dữ liệu ảnh gắn với một sản phẩm theo itemId. */
+  /** Lưu đường dẫn hoặc dữ liệu ảnh gắn với một sản phẩm theo itemId và đồng bộ xuống ItemDao. */
   public void setImageUrl(String itemId, String imageUrl) {
     if (itemId == null || itemId.isBlank()) {
       return;
     }
-    if (imageUrl == null || imageUrl.isBlank()) {
-      itemImages.remove(itemId.trim());
+    String cleanId = itemId.trim();
+    String normalized = (imageUrl == null || imageUrl.isBlank()) ? null : imageUrl.trim();
+    if (normalized == null) {
+      itemImages.remove(cleanId);
     } else {
-      itemImages.put(itemId.trim(), imageUrl.trim());
+      itemImages.put(cleanId, normalized);
     }
+    itemDao.findById(cleanId).ifPresent(item -> {
+      item.setImageUrl(normalized);
+      itemDao.save(item);
+    });
   }
 
-  /** Lấy đường dẫn hoặc dữ liệu ảnh gắn với sản phẩm theo itemId nếu có. */
+  /** Lấy đường dẫn hoặc dữ liệu ảnh gắn với sản phẩm theo itemId (ưu tiên cache RAM, fallback DB). */
   public String getImageUrl(String itemId) {
     if (itemId == null || itemId.isBlank()) {
       return null;
     }
-    return itemImages.get(itemId.trim());
+    String cleanId = itemId.trim();
+    String cached = itemImages.get(cleanId);
+    if (cached != null) {
+      return cached;
+    }
+    Optional<Item> loaded = itemDao.findById(cleanId);
+    if (loaded.isPresent() && loaded.get().getImageUrl() != null) {
+      String fromDb = loaded.get().getImageUrl();
+      itemImages.put(cleanId, fromDb);
+      return fromDb;
+    }
+    return null;
   }
 
   /** Đặt lại ItemDao và bộ nhớ ảnh về trạng thái rỗng phục vụ kiểm thử. */

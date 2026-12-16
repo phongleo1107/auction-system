@@ -43,7 +43,7 @@ Server xử lý toàn bộ logic nghiệp vụ, lưu trữ dữ liệu bền v�
 * Môi trường có giao diện đồ họa (Desktop / Display) để chạy **JavaFX Client**.
 * Clone repository và cấu hình biến môi trường DB:
   ```bash
-  git clone <URL_GITHUB_REPOSITORY>
+  git clone https://github.com/phongleo1107/auction-system
   cd auction-system
   git checkout main
   cp .env.example .env
