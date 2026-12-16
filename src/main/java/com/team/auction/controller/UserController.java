@@ -1,5 +1,8 @@
 package com.team.auction.controller;
 
+import java.math.BigDecimal;
+import java.util.Map;
+
 import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.Role;
 import com.team.auction.model.exception.UserNotFoundException;
@@ -8,8 +11,6 @@ import com.team.auction.protocol.Request;
 import com.team.auction.protocol.Response;
 import com.team.auction.server.Session;
 import com.team.auction.service.UserManager;
-import java.math.BigDecimal;
-import java.util.Map;
 
 /**
  * Mục tiêu: Điều phối các yêu cầu liên quan đến tài khoản người dùng từ Server.
@@ -18,7 +19,7 @@ import java.util.Map;
  */
 public class UserController {
 
-  private static final BigDecimal MAX_INITIAL_BALANCE = new BigDecimal("100000");
+  private static final BigDecimal MIN_INITIAL_BALANCE = new BigDecimal("100000");
 
   private final UserManager userManager;
 
@@ -65,8 +66,8 @@ public class UserController {
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) < 0) {
         throw new IllegalArgumentException("Số dư ban đầu không được âm");
       }
-      if (initialBalance != null && initialBalance.compareTo(MAX_INITIAL_BALANCE) > 0) {
-        throw new IllegalArgumentException("Số dư ban đầu không được vượt quá 100000");
+      if (initialBalance == null || initialBalance.compareTo(MIN_INITIAL_BALANCE) < 0) {
+        throw new IllegalArgumentException("Số dư ban đầu tối thiểu là 100000");
       }
       User user = userManager.register(username, password, email, fullName, Role.NORMAL);
       if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) > 0) {

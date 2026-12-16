@@ -1,5 +1,11 @@
 package com.team.auction.client.controller;
 
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
 import com.team.auction.client.ClientApp;
 import com.team.auction.client.model.ClientModel;
 import com.team.auction.client.util.MoneyInputFormatter;
@@ -7,11 +13,7 @@ import com.team.auction.client.util.PasswordToggle;
 import com.team.auction.config.AppConfig;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Response;
-import java.io.IOException;
-import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.regex.Pattern;
+
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -34,6 +36,7 @@ public class RegisterController {
   private static final int MIN_PASSWORD_LENGTH = 6;
   private static final Pattern EMAIL_PATTERN =
       Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+  private static final BigDecimal MIN_INITIAL_BALANCE = new BigDecimal("100000");
 
   @FXML private TextField fullNameField;
   @FXML private TextField usernameField;
@@ -176,8 +179,8 @@ public class RegisterController {
       return "Mật khẩu phải có ít nhất " + MIN_PASSWORD_LENGTH + " ký tự!";
     }
     BigDecimal balance = MoneyInputFormatter.parseAmount(balanceText);
-    if (balance == null || balance.compareTo(BigDecimal.ZERO) <= 0) {
-      return "Số dư ban đầu phải là số lớn hơn 0 (VD: 1,000,000)!";
+    if (balance == null || balance.compareTo(MIN_INITIAL_BALANCE) < 0) {
+      return "Số dư ban đầu tối thiểu là 100,000 VNĐ (VD: 1,000,000)!";
     }
     return null;
   }
