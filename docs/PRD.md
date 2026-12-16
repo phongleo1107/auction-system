@@ -9,7 +9,7 @@
   * Phân quyền theo `Role`: `NORMAL` (vừa mua vừa bán) và `ADMIN` (quản trị hệ thống).
   * Quản lý trạng thái tài khoản (`ACTIVE` / `BANNED`), số dư (`balance`) và doanh thu (`revenue`) với cơ chế tạm giữ/hoàn tiền nguyên tử (`User.tryReserve`, `User.release`).
 * **F2. Quản lý Sản phẩm:**
-  * Tạo sản phẩm thuộc các danh mục trong `ItemCategory` thông qua `ItemFactory`: hiện tại có `Electronics` (`ELECTRONICS`), `Art` (`ART`), `Vehicle` (`VEHICLE`), `OtherItem` (`OTHER`). *(Lưu ý: Frontend trang chủ đang liệt kê thêm `FASHION` và `COLLECTIBLE` — cần đồng bộ bổ sung vào `ItemCategory` & `ItemFactory`).*
+  * Tạo sản phẩm thuộc đầy đủ 6 danh mục trong `ItemCategory` thông qua `ItemFactory`: `Electronics` (`ELECTRONICS`), `Art` (`ART`), `Vehicle` (`VEHICLE`), `Fashion` (`FASHION`), `Collectible` (`COLLECTIBLE`), `OtherItem` (`OTHER`).
   * Hỗ trợ tình trạng sản phẩm (`NEW`, `LIKE_NEW`, `USED`) và ảnh sản phẩm (`imageUrl`).
 * **F3. Phiên đấu giá & Đặt giá Realtime:**
   * Đặt giá thủ công hợp lệ (phiên đang `RUNNING`, người đặt không phải người bán, số dư đủ, giá >= giá hiện tại + bước nhảy tối thiểu).
@@ -129,6 +129,8 @@ classDiagram
         #ItemCategory category
         #ItemCondition condition
         #String imageUrl
+        +getSpecificAttributes()* Map
+        +getSpecificationSummary()* String
     }
 
     class Electronics {
@@ -146,6 +148,16 @@ classDiagram
         -String model
         -int year
         -int mileageKm
+    }
+    class Fashion {
+        -String brand
+        -String size
+        -String material
+    }
+    class Collectible {
+        -String origin
+        -int year
+        -String rarity
     }
     class OtherItem
 
@@ -206,6 +218,8 @@ classDiagram
     Item <|-- Electronics
     Item <|-- Art
     Item <|-- Vehicle
+    Item <|-- Fashion
+    Item <|-- Collectible
     Item <|-- OtherItem
     ItemFactory ..> Item : creates
 
@@ -221,7 +235,7 @@ classDiagram
 ## 4. Mẫu Thiết kế (Design Patterns)
 
 * **Singleton Pattern:** Áp dụng tại `UserManager`, `ItemManager`, `AuctionManager`, `BidManager` (Server) và `ClientModel` (Client).
-* **Factory Method:** Áp dụng tại `ItemFactory` để khởi tạo `Electronics`, `Art`, `Vehicle`, `OtherItem` theo `ItemCategory`.
+* **Factory Method:** Áp dụng tại `ItemFactory` để khởi tạo `Electronics`, `Art`, `Vehicle`, `Fashion`, `Collectible`, `OtherItem` theo `ItemCategory`.
 * **Observer Pattern:** `AuctionObserver` / `AuctionEventManager` đẩy sự kiện realtime từ tầng Service tới các `ClientHandler` đang theo dõi phiên.
 * **Command Pattern:** `CommandHandler` + `AuthLevel` tại `RequestRouter` chuẩn hóa xử lý từng `ActionType` kèm kiểm tra phân quyền.
 * **DAO Pattern:** Tách biệt tầng truy xuất dữ liệu qua interface `*Dao`; môi trường chạy thật dùng `Jdbc*Dao` kết nối MySQL qua JDBC (`DatabaseConnection`), còn unit test có thể tiêm `InMemory*Dao` hoặc mock.

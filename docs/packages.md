@@ -71,7 +71,7 @@ flowchart LR
 - `com.team.auction.protocol` (`ActionType`, `Request`, `Response`, `ResponseStatus`): *(Đã xong)* Schema JSON giữa client và server.
 - `com.team.auction.security` (`PasswordEncoder`): *(Đã xong)* Hash + verify mật khẩu (SHA-256 + salt).
 - `com.team.auction.util` (`AppLogger`, `IdGenerator`, `JsonHelper`, `MoneyHelper`): *(Đã xong)* Helper thuần dùng chung cho cả server và client.
-- `com.team.auction.model.entity` (`Entity`, `User`, `Item`, `Electronics`, `Art`, `Vehicle`, `OtherItem`, `Auction`, `AutoBid`, `BidTransaction`): *(Đã xong)* Domain objects & invariants dùng `BigDecimal`.
+- `com.team.auction.model.entity` (`Entity`, `User`, `Item`, `Electronics`, `Art`, `Vehicle`, `Fashion`, `Collectible`, `OtherItem`, `Auction`, `AutoBid`, `BidTransaction`): *(Đã xong)* Domain objects & invariants dùng `BigDecimal` cùng phương thức đa hình trên `Item`.
 - `com.team.auction.model.enums` (`AuctionStatus`, `BidStatus`, `ItemCategory`, `ItemCondition`, `Role`, `UserStatus`): *(Đã xong)* Enum domain.
 - `com.team.auction.model.exception`: *(Đã xong)* Domain exceptions (`AuctionException` và các subclass).
 - `com.team.auction.model.factory` (`ItemFactory`): *(Đã xong)* Factory Method tạo subclass `Item`.

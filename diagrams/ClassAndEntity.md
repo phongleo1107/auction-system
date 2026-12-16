@@ -125,6 +125,45 @@ classDiagram
         -boolean active
     }
 
+    class ItemCondition {
+        <<enumeration>>
+        NEW
+        LIKE_NEW
+        USED
+    }
+
+    class AuctionStatus {
+        <<enumeration>>
+        PENDING
+        RUNNING
+        FINISHED
+        PAID
+        CANCELED
+    }
+
+    class BidStatus {
+        <<enumeration>>
+        VALID
+        OUTBID
+        REJECTED
+    }
+
+    class AuctionObserver {
+        <<interface>>
+        +onBidPlaced(Auction, BidTransaction) void
+        +onAuctionExtended(Auction, LocalDateTime) void
+        +onAuctionClosed(Auction) void
+    }
+
+    class Snapshot {
+        <<record>>
+        +BigDecimal currentPrice
+        +String currentWinnerId
+        +int totalBids
+        +LocalDateTime endTime
+        +BigDecimal minNextBid
+    }
+
     class ItemFactory {
         +createItem(...) Item
         +getSupportedAttributeKeys(ItemCategory) List
@@ -159,11 +198,42 @@ classDiagram
     Item <|-- Collectible
     Item <|-- OtherItem
     Item --> ItemCategory
+    Item --> ItemCondition
     ItemFactory ..> Item : creates
     User ..> PasswordEncoder : hashes
     Auction "1" --> "1" Item : itemId
+    Auction --> AuctionStatus
+    Auction ..> Snapshot : getSnapshot()
     Auction "1" *-- "*" BidTransaction : auctionId
+    BidTransaction --> BidStatus
     Auction "1" *-- "*" AutoBid : auctionId
+    AuctionObserver ..> Auction : observes
+```
+
+### Cây kế thừa Ngoại lệ nghiệp vụ (`model/exception`)
+
+```mermaid
+classDiagram
+    class RuntimeException
+    class AuctionException
+    class AuctionClosedException
+    class AuctionExisted
+    class AuthenticationException
+    class IllegalAuctionStateException
+    class InsufficientBalanceException
+    class InvalidBidException
+    class UserExisted
+    class UserNotFoundException
+
+    RuntimeException <|-- AuctionException
+    AuctionException <|-- AuctionClosedException
+    AuctionException <|-- AuctionExisted
+    AuctionException <|-- AuthenticationException
+    AuctionException <|-- IllegalAuctionStateException
+    AuctionException <|-- InsufficientBalanceException
+    AuctionException <|-- InvalidBidException
+    AuctionException <|-- UserExisted
+    AuctionException <|-- UserNotFoundException
 ```
 
 ---
