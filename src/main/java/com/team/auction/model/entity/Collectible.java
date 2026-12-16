@@ -2,7 +2,11 @@ package com.team.auction.model.entity;
 
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.factory.ItemFactory;
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Mục tiêu: Đại diện cho sản phẩm thuộc nhóm đồ sưu tầm, cổ vật và phiên bản giới hạn.
@@ -38,5 +42,21 @@ public class Collectible extends Item {
   /** Lấy mức độ hiếm hoặc thông tin phiên bản của vật phẩm sưu tầm. */
   public String getRarity() {
     return rarity;
+  }
+
+  /** Trả về bản đồ thuộc tính đặc thù bất biến (origin, year, rarity) của vật phẩm sưu tầm. */
+  @Override
+  public Map<String, Object> getSpecificAttributes() {
+    Map<String, Object> attrs = new LinkedHashMap<>();
+    attrs.put(ItemFactory.ATTR_ORIGIN, origin);
+    attrs.put(ItemFactory.ATTR_YEAR, year);
+    attrs.put(ItemFactory.ATTR_RARITY, rarity);
+    return Collections.unmodifiableMap(attrs);
+  }
+
+  /** Trả về chuỗi tóm tắt xuất xứ, năm phát hành và độ hiếm của vật phẩm sưu tầm. */
+  @Override
+  public String getSpecificationSummary() {
+    return "Xuất xứ: " + origin + " | Năm: " + year + " | Độ hiếm: " + rarity;
   }
 }

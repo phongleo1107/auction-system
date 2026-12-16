@@ -1,9 +1,11 @@
 package com.team.auction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.team.auction.model.entity.Art;
 import com.team.auction.model.entity.Collectible;
@@ -208,5 +210,52 @@ class ItemFactoryTest {
         ItemCondition.USED, Map.of(ItemFactory.ATTR_YEAR_CREATED, 1954)));
     assertEquals(1954, collectibleWithAlias.getYear());
     assertEquals("Chưa rõ", collectibleWithAlias.getOrigin());
+  }
+
+  /** Kiểm tra tính đa hình trên Item qua getSpecificAttributes() và getSpecificationSummary() cho cả 6 lớp con. */
+  @Test
+  @DisplayName("Đa hình Item: gọi getSpecificAttributes và getSpecificationSummary qua tham chiếu Item không cần instanceof")
+  void testPolymorphicItemAttributesAndSummary() {
+    List<Item> catalog = List.of(
+        ItemFactory.createItem(ItemCategory.ELECTRONICS, "iPhone", "Mô tả", "s1",
+            new BigDecimal("1000"), ItemCondition.NEW,
+            Map.of(ItemFactory.ATTR_BRAND, "Apple", ItemFactory.ATTR_MODEL, "15 Pro",
+                ItemFactory.ATTR_WARRANTY_MONTHS, 12)),
+        ItemFactory.createItem(ItemCategory.ART, "Hà Nội phố", "Mô tả", "s1",
+            new BigDecimal("2000"), ItemCondition.USED,
+            Map.of(ItemFactory.ATTR_ARTIST, "Bùi Xuân Phái", ItemFactory.ATTR_YEAR_CREATED, 1985,
+                ItemFactory.ATTR_MEDIUM, "Sơn dầu")),
+        ItemFactory.createItem(ItemCategory.VEHICLE, "Camry", "Mô tả", "s1",
+            new BigDecimal("3000"), ItemCondition.LIKE_NEW,
+            Map.of(ItemFactory.ATTR_MAKE, "Toyota", ItemFactory.ATTR_MODEL, "2.5Q",
+                ItemFactory.ATTR_YEAR, 2022, ItemFactory.ATTR_MILEAGE_KM, 15000)),
+        ItemFactory.createItem(ItemCategory.FASHION, "Áo khoác", "Mô tả", "s1",
+            new BigDecimal("4000"), ItemCondition.NEW,
+            Map.of(ItemFactory.ATTR_BRAND, "Gucci", ItemFactory.ATTR_SIZE, "L",
+                ItemFactory.ATTR_MATERIAL, "Da thật")),
+        ItemFactory.createItem(ItemCategory.COLLECTIBLE, "Xu cổ", "Mô tả", "s1",
+            new BigDecimal("5000"), ItemCondition.USED,
+            Map.of(ItemFactory.ATTR_ORIGIN, "Đông Dương", ItemFactory.ATTR_YEAR, 1905,
+                ItemFactory.ATTR_RARITY, "Hiếm")),
+        ItemFactory.createItem(ItemCategory.OTHER, "Vật phẩm khác", "Mô tả", "s1",
+            new BigDecimal("6000"), ItemCondition.USED, Map.of()));
+
+    for (Item item : catalog) {
+      Map<String, Object> attrs = item.getSpecificAttributes();
+      List<String> expectedKeys = ItemFactory.getSupportedAttributeKeys(item.getCategory());
+      assertEquals(expectedKeys.size(), attrs.size());
+      assertTrue(attrs.keySet().containsAll(expectedKeys));
+      assertThrows(UnsupportedOperationException.class, () -> attrs.put("k", "v"));
+
+      String summary = item.getSpecificationSummary();
+      assertFalse(summary == null || summary.isBlank());
+    }
+
+    assertTrue(catalog.get(0).getSpecificationSummary().contains("Apple"));
+    assertTrue(catalog.get(1).getSpecificationSummary().contains("Bùi Xuân Phái"));
+    assertTrue(catalog.get(2).getSpecificationSummary().contains("Toyota"));
+    assertTrue(catalog.get(3).getSpecificationSummary().contains("Gucci"));
+    assertTrue(catalog.get(4).getSpecificationSummary().contains("Đông Dương"));
+    assertEquals("Danh mục khác", catalog.get(5).getSpecificationSummary());
   }
 }

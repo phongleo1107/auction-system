@@ -2,7 +2,11 @@ package com.team.auction.model.entity;
 
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
+import com.team.auction.model.factory.ItemFactory;
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Mục tiêu: Đại diện cho sản phẩm thuộc nhóm thời trang và phụ kiện.
@@ -38,5 +42,21 @@ public class Fashion extends Item {
   /** Lấy chất liệu của sản phẩm thời trang. */
   public String getMaterial() {
     return material;
+  }
+
+  /** Trả về bản đồ thuộc tính đặc thù bất biến (brand, size, material) của sản phẩm thời trang. */
+  @Override
+  public Map<String, Object> getSpecificAttributes() {
+    Map<String, Object> attrs = new LinkedHashMap<>();
+    attrs.put(ItemFactory.ATTR_BRAND, brand);
+    attrs.put(ItemFactory.ATTR_SIZE, size);
+    attrs.put(ItemFactory.ATTR_MATERIAL, material);
+    return Collections.unmodifiableMap(attrs);
+  }
+
+  /** Trả về chuỗi tóm tắt thương hiệu, kích cỡ và chất liệu của sản phẩm thời trang. */
+  @Override
+  public String getSpecificationSummary() {
+    return "Thương hiệu: " + brand + " | Kích cỡ: " + size + " | Chất liệu: " + material;
   }
 }

@@ -3,7 +3,7 @@
 
 > **Ghi chú đối chiếu phạm vi:**
 > - `User` sử dụng `Role` (`NORMAL`, `ADMIN`) và `UserStatus` (`ACTIVE`, `BANNED`).
-> - `ItemCategory` / `ItemFactory` hiện có `ELECTRONICS`, `ART`, `VEHICLE`, `OTHER`. Frontend (`AuctionListController`, `AuctionCardFactory`) đang khai báo thêm `FASHION` và `COLLECTIBLE` cần đồng bộ bổ sung vào tầng Model.
+> - `ItemCategory` / `ItemFactory` đã đồng bộ đầy đủ 6 danh mục: `ELECTRONICS`, `ART`, `VEHICLE`, `FASHION`, `COLLECTIBLE`, `OTHER` cùng các lớp con đa hình (`getSpecificAttributes()`, `getSpecificationSummary()`).
 
 ---
 
@@ -47,6 +47,8 @@ classDiagram
         ELECTRONICS
         ART
         VEHICLE
+        FASHION
+        COLLECTIBLE
         OTHER
     }
 
@@ -57,6 +59,9 @@ classDiagram
         #BigDecimal startingPrice
         #ItemCategory category
         #ItemCondition condition
+        #String imageUrl
+        +getSpecificAttributes()* Map
+        +getSpecificationSummary()* String
     }
 
     class Electronics {
@@ -76,6 +81,18 @@ classDiagram
         -String model
         -int year
         -int mileageKm
+    }
+
+    class Fashion {
+        -String brand
+        -String size
+        -String material
+    }
+
+    class Collectible {
+        -String origin
+        -int year
+        -String rarity
     }
 
     class OtherItem
@@ -104,6 +121,7 @@ classDiagram
         -String auctionId
         -String bidderId
         -BigDecimal maxAmount
+        -BigDecimal step
         -boolean active
     }
 
@@ -137,6 +155,8 @@ classDiagram
     Item <|-- Electronics
     Item <|-- Art
     Item <|-- Vehicle
+    Item <|-- Fashion
+    Item <|-- Collectible
     Item <|-- OtherItem
     Item --> ItemCategory
     ItemFactory ..> Item : creates
@@ -156,7 +176,7 @@ flowchart LR
     DS["DataSeeder (bootstrap)"] -->|"1. Nạp tài khoản mẫu"| PE["PasswordEncoder (SHA-256 + Salt)"]
     PE -->|"2. Trả hash & salt"| US["User Entity (Role / UserStatus)"]
     DS -->|"3. Tạo sản phẩm mẫu"| IF["ItemFactory (createItem)"]
-    IF -->|"4. Khởi tạo subclass theo ItemCategory"| IT["Electronics / Art / Vehicle / OtherItem"]
+    IF -->|"4. Khởi tạo subclass theo ItemCategory"| IT["Electronics / Art / Vehicle / Fashion / Collectible / OtherItem"]
     DS -->|"5. Mở phiên đấu giá"| AU["Auction Entity (ReentrantLock)"]
     DS -->|"6. Seed idempotent qua Service/JDBC"| DB
     AC["AppConfig (.env)"] -.->|"7. Cung cấp cấu hình DB & Anti-Sniping"| AU
@@ -177,7 +197,7 @@ sequenceDiagram
 
     Service->>Factory: "1. createItem(category, name, sellerId, price, condition, attrs)"
     Factory->>Factory: "2. Kiểm tra attrs theo SUPPORTED_ATTRIBUTE_KEYS"
-    Factory-->>Service: "3. Trả về Electronics / Art / Vehicle / OtherItem"
+    Factory-->>Service: "3. Trả về Electronics / Art / Vehicle / Fashion / Collectible / OtherItem"
 
     Service->>User: "4. tryReserve(reserveAmount) [synchronized]"
     User-->>Service: "5. true (đã trừ tạm giữ balance)"

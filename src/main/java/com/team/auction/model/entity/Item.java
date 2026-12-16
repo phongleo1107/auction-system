@@ -3,6 +3,7 @@ package com.team.auction.model.entity;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import java.math.BigDecimal;
+import java.util.Map;
 
 /**
  * Mục tiêu: Lớp trừu tượng đại diện cho sản phẩm mang ra đấu giá.
@@ -107,4 +108,18 @@ public abstract class Item extends Entity {
   private static String normalizeImageUrl(String imageUrl) {
     return (imageUrl == null || imageUrl.isBlank()) ? null : imageUrl.trim();
   }
+
+  /**
+   * Mục tiêu: Trả về bản đồ thuộc tính đặc thù của từng loại sản phẩm theo cơ chế đa hình.
+   * Lý do: Giúp các tầng DAO/Controller đọc thuộc tính riêng mà không cần ép kiểu bằng instanceof.
+   * Triển khai: Phương thức trừu tượng được ghi đè bởi toàn bộ các lớp con của Item.
+   */
+  public abstract Map<String, Object> getSpecificAttributes();
+
+  /**
+   * Mục tiêu: Trả về chuỗi tóm tắt thông số đặc thù dễ đọc của sản phẩm theo cơ chế đa hình.
+   * Lý do: Hiển thị nhất quán thông tin chi tiết theo từng danh mục mà không phụ thuộc lớp cụ thể.
+   * Triển khai: Phương thức trừu tượng được ghi đè bởi từng lớp con tương ứng với danh mục.
+   */
+  public abstract String getSpecificationSummary();
 }
