@@ -182,7 +182,7 @@ mvn -B test
 
 ## 7. Video demo
 
-* **Link video demo:** [Đang cập nhật — điền link video vào đây]
+* **Link video demo:** https://www.youtube.com/watch?v=807itcRgucM
 * **Thời lượng:** 4 – 6 phút
 * **Nội dung thể hiện trong video:**
   * Cách khởi động MySQL (`docker compose up -d`), Server và mở nhiều JavaFX Client kết nối đồng thời.
