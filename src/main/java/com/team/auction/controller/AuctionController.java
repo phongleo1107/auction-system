@@ -7,6 +7,7 @@ import com.team.auction.model.enums.AuctionStatus;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.UserStatus;
+import com.team.auction.model.exception.AuctionException;
 import com.team.auction.model.exception.AuthenticationException;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Request;
