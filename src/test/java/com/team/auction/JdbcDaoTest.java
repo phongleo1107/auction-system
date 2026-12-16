@@ -15,7 +15,9 @@ import static org.mockito.Mockito.when;
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.AutoBid;
 import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.User;
 import com.team.auction.model.enums.AuctionStatus;
@@ -142,6 +144,7 @@ class JdbcDaoTest {
     when(rs.getBigDecimal("starting_price")).thenReturn(new BigDecimal("25000000"));
     when(rs.getString("category")).thenReturn("ELECTRONICS");
     when(rs.getString("item_condition")).thenReturn("NEW");
+    when(rs.getString("image_url")).thenReturn("https://cdn.example.com/iphone15.png");
     when(rs.getString("attributes_json"))
         .thenReturn("{\"brand\":\"Apple\",\"model\":\"15 Pro\",\"warrantyMonths\":12}");
     when(rs.getTimestamp("created_at")).thenReturn(Timestamp.valueOf(created));
@@ -153,9 +156,20 @@ class JdbcDaoTest {
     assertEquals("item-1", electronics.getId());
     assertEquals(ItemCategory.ELECTRONICS, electronics.getCategory());
     assertEquals(ItemCondition.NEW, electronics.getCondition());
+    assertEquals("https://cdn.example.com/iphone15.png", electronics.getImageUrl());
     assertEquals("Apple", electronics.getBrand());
     assertEquals("15 Pro", electronics.getModel());
     assertEquals(12, electronics.getWarrantyMonths());
+
+    Fashion fashion = new Fashion(
+        "Áo khoác", "Limited", "seller-1", new BigDecimal("2000000"),
+        ItemCondition.NEW, "Gucci", "L", "Da thật");
+    dao.save(fashion);
+    Collectible collectible = new Collectible(
+        "Đồng xu cổ", "Hiếm", "seller-1", new BigDecimal("5000000"),
+        ItemCondition.USED, "Nhật Bản", 1920, "Rare");
+    dao.save(collectible);
+    verify(ps, times(2)).executeUpdate();
   }
 
   @Test
@@ -212,6 +226,7 @@ class JdbcDaoTest {
     when(abRs.getString("auction_id")).thenReturn("auc-1");
     when(abRs.getString("bidder_id")).thenReturn("bidder-1");
     when(abRs.getBigDecimal("max_amount")).thenReturn(new BigDecimal("5000"));
+    when(abRs.getBigDecimal("step")).thenReturn(new BigDecimal("200"));
     when(abRs.getBoolean("active")).thenReturn(true);
     when(abRs.getTimestamp("created_at")).thenReturn(Timestamp.valueOf(now));
 
@@ -219,6 +234,7 @@ class JdbcDaoTest {
     List<AutoBid> activeList = autoBidDao.findActiveByAuctionId("auc-1");
     assertEquals(1, activeList.size());
     assertTrue(activeList.get(0).isActive());
+    assertEquals(0, new BigDecimal("200").compareTo(activeList.get(0).getStep()));
     assertFalse(autoBidDao.findActiveByAuctionId(" ").iterator().hasNext());
   }
 }

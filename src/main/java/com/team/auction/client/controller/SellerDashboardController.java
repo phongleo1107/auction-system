@@ -36,11 +36,13 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.StringConverter;
 
 /**
  * Mục tiêu: Điều khiển Bảng điều khiển Người bán (seller_dashboard.fxml).
@@ -50,6 +52,7 @@ import javafx.stage.FileChooser;
 public class SellerDashboardController {
 
   protected static final long RESPONSE_TIMEOUT_MS = 5000L;
+  public static final int MAX_DESCRIPTION_LENGTH = 500;
 
   @FXML protected Label avatarInitialLabel;
   @FXML protected Label sellerSummaryLabel;
@@ -72,6 +75,14 @@ public class SellerDashboardController {
   @FXML protected TextField vehicleModelField;
   @FXML protected TextField vehicleYearField;
   @FXML protected TextField vehicleMileageField;
+  @FXML protected VBox fashionAttrsBox;
+  @FXML protected TextField fashionBrandField;
+  @FXML protected TextField fashionSizeField;
+  @FXML protected TextField fashionMaterialField;
+  @FXML protected VBox collectibleAttrsBox;
+  @FXML protected TextField collectibleOriginField;
+  @FXML protected TextField collectibleYearField;
+  @FXML protected TextField collectibleRarityField;
   @FXML protected Label otherAttrsLabel;
   @FXML protected ImageView itemImagePreview;
   @FXML protected Button createItemButton;
@@ -111,7 +122,19 @@ public class SellerDashboardController {
   public void initialize() {
     if (categoryComboBox != null) {
       categoryComboBox.setItems(
-          FXCollections.observableArrayList("ELECTRONICS", "ART", "VEHICLE", "OTHER"));
+          FXCollections.observableArrayList(
+              "ELECTRONICS", "ART", "VEHICLE", "FASHION", "COLLECTIBLE", "OTHER"));
+      categoryComboBox.setConverter(new StringConverter<>() {
+        @Override
+        public String toString(String code) {
+          return code == null ? "" : AuctionCardFactory.formatCategoryDisplay(code);
+        }
+
+        @Override
+        public String fromString(String label) {
+          return label;
+        }
+      });
       categoryComboBox.getSelectionModel().selectFirst();
       categoryComboBox.valueProperty().addListener(
           (obs, oldVal, newVal) -> updateAttributeFieldsForCategory(newVal));
@@ -119,6 +142,17 @@ public class SellerDashboardController {
     }
     if (conditionComboBox != null) {
       conditionComboBox.setItems(FXCollections.observableArrayList("NEW", "LIKE_NEW", "USED"));
+      conditionComboBox.setConverter(new StringConverter<>() {
+        @Override
+        public String toString(String code) {
+          return code == null ? "" : formatConditionDisplay(code);
+        }
+
+        @Override
+        public String fromString(String label) {
+          return label;
+        }
+      });
       conditionComboBox.getSelectionModel().selectFirst();
     }
     LocalDateTime defaultSchedule = LocalDateTime.now().plusMinutes(10);
@@ -130,6 +164,26 @@ public class SellerDashboardController {
     }
     MoneyInputFormatter.attach(itemStartPriceField);
     MoneyInputFormatter.attach(auctionStepField);
+    if (itemDescriptionArea != null) {
+      itemDescriptionArea.setTextFormatter(new TextFormatter<String>(change -> {
+        String newText = change.getControlNewText();
+        if (newText.length() <= MAX_DESCRIPTION_LENGTH) {
+          return change;
+        }
+        int overflow = newText.length() - MAX_DESCRIPTION_LENGTH;
+        String added = change.getText();
+        if (added != null && added.length() > overflow) {
+          change.setText(added.substring(0, added.length() - overflow));
+          return change;
+        }
+        return null;
+      }));
+      itemDescriptionArea.textProperty().addListener((obs, oldVal, newVal) -> {
+        if (newVal != null && newVal.length() > MAX_DESCRIPTION_LENGTH) {
+          itemDescriptionArea.setText(newVal.substring(0, MAX_DESCRIPTION_LENGTH));
+        }
+      });
+    }
     configureMyItemsTable();
     configureMyAuctionsTable();
     renderTopBar();
@@ -320,7 +374,7 @@ public class SellerDashboardController {
 
   /**
    * Mục tiêu: Ẩn/hiện các ô nhập thuộc tính sản phẩm khớp với từng danh mục trong ItemFactory.
-   * Lý do: Mỗi danh mục (ELECTRONICS, ART, VEHICLE, OTHER) có bộ thuộc tính riêng biệt theo mô hình Item.
+   * Lý do: Mỗi danh mục (ELECTRONICS, ART, VEHICLE, FASHION, COLLECTIBLE, OTHER) có bộ thuộc tính riêng biệt theo mô hình Item.
    * Triển khai: Bật visible và managed cho duy nhất nhóm VBox/Label tương ứng với danh mục đang chọn.
    */
   protected void updateAttributeFieldsForCategory(String category) {
@@ -328,11 +382,15 @@ public class SellerDashboardController {
     boolean isElec = "ELECTRONICS".equals(cat);
     boolean isArt = "ART".equals(cat);
     boolean isVeh = "VEHICLE".equals(cat);
-    boolean isOther = !isElec && !isArt && !isVeh;
+    boolean isFashion = "FASHION".equals(cat);
+    boolean isCollectible = "COLLECTIBLE".equals(cat);
+    boolean isOther = !isElec && !isArt && !isVeh && !isFashion && !isCollectible;
 
     setNodeVisible(electronicsAttrsBox, isElec);
     setNodeVisible(artAttrsBox, isArt);
     setNodeVisible(vehicleAttrsBox, isVeh);
+    setNodeVisible(fashionAttrsBox, isFashion);
+    setNodeVisible(collectibleAttrsBox, isCollectible);
     setNodeVisible(otherAttrsLabel, isOther);
   }
 
@@ -404,6 +462,13 @@ public class SellerDashboardController {
     String error = validateNewItem(name, category, condition, startPrice);
     if (error != null) {
       setLabelMessage(itemMessageLabel, error, true);
+      return;
+    }
+    if (description.length() > MAX_DESCRIPTION_LENGTH) {
+      setLabelMessage(
+          itemMessageLabel,
+          "Mô tả sản phẩm không được vượt quá " + MAX_DESCRIPTION_LENGTH + " ký tự!",
+          true);
       return;
     }
 
@@ -501,6 +566,18 @@ public class SellerDashboardController {
           safeText(vehicleYearField),
           safeText(vehicleMileageField));
     }
+    if ("FASHION".equals(cat)) {
+      return buildFashionAttributes(
+          safeText(fashionBrandField),
+          safeText(fashionSizeField),
+          safeText(fashionMaterialField));
+    }
+    if ("COLLECTIBLE".equals(cat)) {
+      return buildCollectibleAttributes(
+          safeText(collectibleOriginField),
+          safeText(collectibleYearField),
+          safeText(collectibleRarityField));
+    }
     return Collections.emptyMap();
   }
 
@@ -557,6 +634,38 @@ public class SellerDashboardController {
     return attrs;
   }
 
+  /** Xây dựng bản đồ thuộc tính FASHION khớp ItemFactory (brand, size, material). */
+  public static Map<String, Object> buildFashionAttributes(
+      String brand, String size, String material) {
+    Map<String, Object> attrs = new HashMap<>();
+    if (brand != null && !brand.isBlank()) {
+      attrs.put(ItemFactory.ATTR_BRAND, brand.trim());
+    }
+    if (size != null && !size.isBlank()) {
+      attrs.put(ItemFactory.ATTR_SIZE, size.trim());
+    }
+    if (material != null && !material.isBlank()) {
+      attrs.put(ItemFactory.ATTR_MATERIAL, material.trim());
+    }
+    return attrs;
+  }
+
+  /** Xây dựng bản đồ thuộc tính COLLECTIBLE khớp ItemFactory (origin, year, rarity). */
+  public static Map<String, Object> buildCollectibleAttributes(
+      String origin, String yearText, String rarity) {
+    Map<String, Object> attrs = new HashMap<>();
+    if (origin != null && !origin.isBlank()) {
+      attrs.put(ItemFactory.ATTR_ORIGIN, origin.trim());
+    }
+    if (yearText != null && !yearText.isBlank()) {
+      attrs.put(ItemFactory.ATTR_YEAR, parseNonNegativeIntField(yearText, "Năm phát hành"));
+    }
+    if (rarity != null && !rarity.isBlank()) {
+      attrs.put(ItemFactory.ATTR_RARITY, rarity.trim());
+    }
+    return attrs;
+  }
+
   /** Kiểm tra và chuyển chuỗi nhập liệu thành số nguyên không âm cho các thuộc tính số của Item. */
   private static int parseNonNegativeIntField(String raw, String fieldLabel) {
     String cleaned = raw.trim().replace(",", "");
@@ -593,7 +702,9 @@ public class SellerDashboardController {
       TextField[] attrFields = {
           itemBrandField, itemModelField, itemWarrantyField,
           artArtistField, artYearField, artMediumField,
-          vehicleMakeField, vehicleModelField, vehicleYearField, vehicleMileageField
+          vehicleMakeField, vehicleModelField, vehicleYearField, vehicleMileageField,
+          fashionBrandField, fashionSizeField, fashionMaterialField,
+          collectibleOriginField, collectibleYearField, collectibleRarityField
       };
       for (TextField tf : attrFields) {
         if (tf != null) {

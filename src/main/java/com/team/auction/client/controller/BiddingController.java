@@ -31,13 +31,16 @@ import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
@@ -80,15 +83,45 @@ public class BiddingController {
   @FXML protected Button payNowButton;
   @FXML protected Button forfeitButton;
 
+  @FXML protected VBox manualBidCard;
   @FXML protected TextField bidAmountField;
   @FXML protected Button placeBidButton;
   @FXML protected Label bidMessageLabel;
 
+  @FXML protected VBox autoBidCard;
   @FXML protected TextField autoBidMaxField;
   @FXML protected TextField autoBidStepField;
   @FXML protected Button setAutoBidButton;
   @FXML protected Button cancelAutoBidButton;
   @FXML protected Label autoBidMessageLabel;
+
+  @FXML protected VBox sellerSettingsCard;
+  @FXML protected TextField editItemNameField;
+  @FXML protected TextArea editItemDescriptionArea;
+  @FXML protected VBox editElectronicsAttrsBox;
+  @FXML protected TextField editElecBrandField;
+  @FXML protected TextField editElecModelField;
+  @FXML protected TextField editElecWarrantyField;
+  @FXML protected VBox editArtAttrsBox;
+  @FXML protected TextField editArtArtistField;
+  @FXML protected TextField editArtYearField;
+  @FXML protected TextField editArtMediumField;
+  @FXML protected VBox editVehicleAttrsBox;
+  @FXML protected TextField editVehMakeField;
+  @FXML protected TextField editVehModelField;
+  @FXML protected TextField editVehYearField;
+  @FXML protected TextField editVehMileageField;
+  @FXML protected VBox editFashionAttrsBox;
+  @FXML protected TextField editFashionBrandField;
+  @FXML protected TextField editFashionSizeField;
+  @FXML protected TextField editFashionMaterialField;
+  @FXML protected VBox editCollectibleAttrsBox;
+  @FXML protected TextField editColOriginField;
+  @FXML protected TextField editColYearField;
+  @FXML protected TextField editColRarityField;
+  @FXML protected Button saveSellerSettingsButton;
+  @FXML protected Button closeAuctionEarlyButton;
+  @FXML protected Label sellerSettingsMessageLabel;
 
   @FXML protected AreaChart<String, Number> priceChart;
   @FXML protected CategoryAxis timeAxis;
@@ -96,6 +129,7 @@ public class BiddingController {
   @FXML protected Button btnRangeAll;
   @FXML protected Button btnRange1h;
   @FXML protected Button btnRangeToday;
+  @FXML protected Label chartHoverLabel;
 
   @FXML protected Label historyCountPill;
   @FXML protected TableView<Map<String, Object>> bidHistoryTable;
@@ -105,8 +139,11 @@ public class BiddingController {
   @FXML protected TableColumn<Map<String, Object>, String> colBidStatus;
 
   protected String auctionId;
+  protected String itemId;
+  protected String itemCategory = "OTHER";
   protected String sellerId;
   protected String sellerUsername;
+  protected boolean sellerEditFormPopulated;
   protected String currentStatus = "RUNNING";
   protected BigDecimal startingPrice = BigDecimal.ZERO;
   protected BigDecimal currentPrice = BigDecimal.ZERO;
@@ -135,6 +172,27 @@ public class BiddingController {
     MoneyInputFormatter.attach(bidAmountField);
     MoneyInputFormatter.attach(autoBidMaxField);
     MoneyInputFormatter.attach(autoBidStepField);
+    if (editItemDescriptionArea != null) {
+      int maxLen = SellerDashboardController.MAX_DESCRIPTION_LENGTH;
+      editItemDescriptionArea.setTextFormatter(new TextFormatter<String>(change -> {
+        String newText = change.getControlNewText();
+        if (newText.length() <= maxLen) {
+          return change;
+        }
+        int overflow = newText.length() - maxLen;
+        String added = change.getText();
+        if (added != null && added.length() > overflow) {
+          change.setText(added.substring(0, added.length() - overflow));
+          return change;
+        }
+        return null;
+      }));
+      editItemDescriptionArea.textProperty().addListener((obs, oldVal, newVal) -> {
+        if (newVal != null && newVal.length() > maxLen) {
+          editItemDescriptionArea.setText(newVal.substring(0, maxLen));
+        }
+      });
+    }
     this.auctionId = ClientModel.getInstance().getSelectedAuctionId();
     initPriceChart();
     configureBidHistoryTable();
@@ -552,15 +610,47 @@ public class BiddingController {
     });
   }
 
-  /** Gắn Tooltip hiển thị giá, mốc giờ và tên người đặt khi di chuột qua từng điểm trên biểu đồ. */
+  /** Gắn sự kiện hover nội tuyến để hiển thị người dẫn đầu, giá và mốc giờ ngay trong thẻ biểu đồ (không mở popup). */
   private void installPointTooltip(
       XYChart.Data<String, Number> point, BigDecimal amount, String timeText, String bidder) {
-    if (point == null || point.getNode() == null) {
+    if (point == null) {
       return;
     }
-    String userText = (bidder != null && !bidder.isBlank()) ? bidder : "ẩn danh";
-    String tip = MoneyInputFormatter.formatCommaVnd(amount) + " · " + timeText + " · " + userText;
-    Tooltip.install(point.getNode(), new Tooltip(tip));
+    String userText = (bidder != null && !bidder.isBlank()) ? bidder : "Chưa có";
+    String safeTime = (timeText != null && !timeText.isBlank()) ? timeText : "--:--:--";
+    String hoverText = "Người dẫn đầu: " + userText
+        + "  ·  Giá: " + MoneyInputFormatter.formatCommaVnd(amount)
+        + "  ·  Thời gian: " + safeTime;
+
+    if (point.getNode() != null) {
+      attachChartHoverHandlers(point.getNode(), hoverText);
+    } else {
+      point.nodeProperty().addListener((obs, oldNode, newNode) -> {
+        if (newNode != null) {
+          attachChartHoverHandlers(newNode, hoverText);
+        }
+      });
+    }
+  }
+
+  private void attachChartHoverHandlers(javafx.scene.Node node, String hoverText) {
+    node.setStyle("-fx-cursor: hand;");
+    node.setOnMouseEntered(e -> {
+      node.setScaleX(1.35);
+      node.setScaleY(1.35);
+      if (chartHoverLabel != null) {
+        chartHoverLabel.setText(hoverText);
+        chartHoverLabel.setStyle("-fx-text-fill: #1d4ed8; -fx-font-weight: bold;");
+      }
+    });
+    node.setOnMouseExited(e -> {
+      node.setScaleX(1.0);
+      node.setScaleY(1.0);
+      if (chartHoverLabel != null) {
+        chartHoverLabel.setText("Di chuột lên điểm trên biểu đồ để xem người dẫn đầu tại thời điểm đó");
+        chartHoverLabel.setStyle("");
+      }
+    });
   }
 
   /**
@@ -745,12 +835,19 @@ public class BiddingController {
    * Triển khai: Bọc toàn bộ thao tác đổi text và nạp ảnh trong Platform.runLater().
    */
   protected void renderAuctionDetails(Map<?, ?> map) {
-    String itemId = readString(map, "itemId");
+    String loadedItemId = readString(map, "itemId");
+    if (!loadedItemId.isBlank()) {
+      this.itemId = loadedItemId;
+    }
     String itemName = readString(map, "itemName", "name", "title");
     String category = readString(map, "category", "itemCategory");
+    if (!category.isBlank()) {
+      this.itemCategory = category.trim().toUpperCase(Locale.ROOT);
+    }
     String descriptionRaw = readString(map, "itemDescription", "description");
     String cleanDesc = ProductImageCodec.stripImageMarker(descriptionRaw);
-    String attrsSummary = formatItemAttributesSummary(map.get("attributes"));
+    Object rawAttrs = map.get("attributes");
+    String attrsSummary = formatItemAttributesSummary(rawAttrs);
     String description = !attrsSummary.isBlank()
         ? (cleanDesc.isBlank() ? attrsSummary : cleanDesc + "\n" + attrsSummary)
         : cleanDesc;
@@ -784,6 +881,7 @@ public class BiddingController {
       if (bidCountLabel != null) {
         bidCountLabel.setText(String.valueOf(bidCount));
       }
+      updateSellerSettingsPanel(itemName, cleanDesc, rawAttrs);
       if (leaderLabel != null) {
         leaderLabel.setText(currentWinner.isBlank() ? "Chưa có" : currentWinner);
       }
@@ -882,8 +980,265 @@ public class BiddingController {
       if (setAutoBidButton != null) {
         setAutoBidButton.setDisable(endedFinal);
       }
+      if (saveSellerSettingsButton != null) {
+        saveSellerSettingsButton.setDisable(endedFinal);
+      }
+      if (closeAuctionEarlyButton != null) {
+        closeAuctionEarlyButton.setDisable(endedFinal);
+      }
       updateWinnerBanner(finalStatus);
     });
+  }
+
+  /** Hiển thị thẻ cài đặt phiên đấu giá cho chủ phiên (Seller) và ẩn thẻ đặt giá / Auto-Bid. */
+  protected void updateSellerSettingsPanel(String itemName, String cleanDesc, Object rawAttrs) {
+    ClientModel model = ClientModel.getInstance();
+    boolean isOwner = isSellerSelfBidding(
+        model.getUserId(), model.getUsername(), sellerId, sellerUsername);
+
+    setNodeVisible(manualBidCard, !isOwner);
+    setNodeVisible(autoBidCard, !isOwner);
+    setNodeVisible(sellerSettingsCard, isOwner);
+
+    if (!isOwner) {
+      return;
+    }
+
+    String cat = itemCategory != null ? itemCategory.trim().toUpperCase(Locale.ROOT) : "OTHER";
+    setNodeVisible(editElectronicsAttrsBox, "ELECTRONICS".equals(cat));
+    setNodeVisible(editArtAttrsBox, "ART".equals(cat));
+    setNodeVisible(editVehicleAttrsBox, "VEHICLE".equals(cat));
+    setNodeVisible(editFashionAttrsBox, "FASHION".equals(cat));
+    setNodeVisible(editCollectibleAttrsBox, "COLLECTIBLE".equals(cat));
+
+    if (!sellerEditFormPopulated) {
+      sellerEditFormPopulated = true;
+      if (editItemNameField != null) {
+        editItemNameField.setText(itemName != null ? itemName : "");
+      }
+      if (editItemDescriptionArea != null) {
+        editItemDescriptionArea.setText(cleanDesc != null ? cleanDesc : "");
+      }
+      if (rawAttrs instanceof Map<?, ?> attrs) {
+        if ("ELECTRONICS".equals(cat)) {
+          setFieldText(editElecBrandField, attrs.get("brand"));
+          setFieldText(editElecModelField, attrs.get("model"));
+          setFieldText(editElecWarrantyField, formatNumericAttr(attrs.get("warrantyMonths")));
+        } else if ("ART".equals(cat)) {
+          setFieldText(editArtArtistField, attrs.get("artist"));
+          setFieldText(editArtYearField, formatNumericAttr(attrs.get("yearCreated")));
+          setFieldText(editArtMediumField, attrs.get("medium"));
+        } else if ("VEHICLE".equals(cat)) {
+          setFieldText(editVehMakeField, attrs.get("make"));
+          setFieldText(editVehModelField, attrs.get("model"));
+          setFieldText(editVehYearField, formatNumericAttr(attrs.get("year")));
+          setFieldText(editVehMileageField, formatNumericAttr(attrs.get("mileageKm")));
+        } else if ("FASHION".equals(cat)) {
+          setFieldText(editFashionBrandField, attrs.get("brand"));
+          setFieldText(editFashionSizeField, attrs.get("size"));
+          setFieldText(editFashionMaterialField, attrs.get("material"));
+        } else if ("COLLECTIBLE".equals(cat)) {
+          setFieldText(editColOriginField, attrs.get("origin"));
+          setFieldText(editColYearField, formatNumericAttr(attrs.get("year")));
+          setFieldText(editColRarityField, attrs.get("rarity"));
+        }
+      }
+    }
+  }
+
+  /** Lưu thay đổi tên, mô tả và thuộc tính sản phẩm của phiên đấu giá hiện tại. */
+  @FXML
+  public void handleSaveSellerSettings() {
+    String name = editItemNameField != null ? editItemNameField.getText().trim() : "";
+    String description = editItemDescriptionArea != null ? editItemDescriptionArea.getText().trim() : "";
+    if (name.isBlank()) {
+      setLabelMessage(sellerSettingsMessageLabel, "Tên sản phẩm không được để trống!", true);
+      return;
+    }
+    if (description.length() > SellerDashboardController.MAX_DESCRIPTION_LENGTH) {
+      setLabelMessage(
+          sellerSettingsMessageLabel,
+          "Mô tả sản phẩm không được vượt quá "
+              + SellerDashboardController.MAX_DESCRIPTION_LENGTH + " ký tự!",
+          true);
+      return;
+    }
+
+    Map<String, Object> attributes;
+    try {
+      attributes = collectSellerEditAttributes();
+    } catch (IllegalArgumentException e) {
+      setLabelMessage(sellerSettingsMessageLabel, e.getMessage(), true);
+      return;
+    }
+
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(sellerSettingsMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+
+    setButtonDisabled(saveSellerSettingsButton, true);
+    setLabelMessage(sellerSettingsMessageLabel, "Đang lưu thay đổi...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Map<String, Object> payload = new HashMap<>();
+        if (itemId != null && !itemId.isBlank()) {
+          payload.put("itemId", itemId);
+        }
+        if (auctionId != null && !auctionId.isBlank()) {
+          payload.put("auctionId", auctionId);
+        }
+        payload.put("name", name);
+        payload.put("description", description);
+        payload.put("attributes", attributes);
+
+        Response res = model.sendAndWait(ActionType.UPDATE_ITEM.name(), payload, RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(sellerSettingsMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          sellerEditFormPopulated = false;
+          setLabelMessage(sellerSettingsMessageLabel, "✓ Đã lưu thay đổi sản phẩm!", false);
+          loadAuctionDetailAsync();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              sellerSettingsMessageLabel,
+              err != null && !err.isBlank() ? err : "Không thể cập nhật sản phẩm!",
+              true);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(sellerSettingsMessageLabel, "Thao tác cập nhật bị gián đoạn.", true);
+      } finally {
+        setButtonDisabled(saveSellerSettingsButton, false);
+      }
+    }, "client-update-item-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  /** Kết thúc phiên đấu giá sớm ngay trong phòng đấu giá của người bán. */
+  @FXML
+  public void handleCloseAuctionEarly() {
+    if (auctionId == null || auctionId.isBlank()) {
+      return;
+    }
+    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+    confirm.setTitle("Xác nhận kết thúc phiên");
+    confirm.setHeaderText("Kết thúc phiên đấu giá sớm?");
+    confirm.setContentText(
+        "Nếu đã có người đặt giá, phiên sẽ chuyển sang Đã kết thúc cho người dẫn đầu; nếu chưa có ai đặt, phiên sẽ bị Hủy.");
+    if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+      return;
+    }
+
+    ClientModel model = ClientModel.getInstance();
+    if (!model.isConnected()) {
+      setLabelMessage(sellerSettingsMessageLabel, "Chưa kết nối tới máy chủ!", true);
+      return;
+    }
+
+    setButtonDisabled(closeAuctionEarlyButton, true);
+    setLabelMessage(sellerSettingsMessageLabel, "Đang đóng phiên đấu giá...", false);
+
+    Thread worker = new Thread(() -> {
+      try {
+        Response res = model.sendAndWait(
+            ActionType.CLOSE_MY_AUCTION.name(), Map.of("auctionId", auctionId), RESPONSE_TIMEOUT_MS);
+        if (res == null) {
+          setLabelMessage(sellerSettingsMessageLabel, "Máy chủ không phản hồi (hết thời gian chờ).", true);
+          return;
+        }
+        if (res.isSuccess()) {
+          setLabelMessage(sellerSettingsMessageLabel, "✓ Đã kết thúc phiên đấu giá!", false);
+          loadAuctionDetailAsync();
+        } else {
+          String err = res.getMessage();
+          setLabelMessage(
+              sellerSettingsMessageLabel,
+              err != null && !err.isBlank() ? err : "Không thể kết thúc phiên đấu giá!",
+              true);
+          setButtonDisabled(closeAuctionEarlyButton, false);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        setLabelMessage(sellerSettingsMessageLabel, "Thao tác đóng phiên bị gián đoạn.", true);
+        setButtonDisabled(closeAuctionEarlyButton, false);
+      }
+    }, "client-close-early-worker");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  private Map<String, Object> collectSellerEditAttributes() {
+    String cat = itemCategory != null ? itemCategory.trim().toUpperCase(Locale.ROOT) : "OTHER";
+    if ("ELECTRONICS".equals(cat)) {
+      return SellerDashboardController.buildElectronicsAttributes(
+          safeFieldText(editElecBrandField),
+          safeFieldText(editElecModelField),
+          safeFieldText(editElecWarrantyField));
+    }
+    if ("ART".equals(cat)) {
+      return SellerDashboardController.buildArtAttributes(
+          safeFieldText(editArtArtistField),
+          safeFieldText(editArtYearField),
+          safeFieldText(editArtMediumField));
+    }
+    if ("VEHICLE".equals(cat)) {
+      return SellerDashboardController.buildVehicleAttributes(
+          safeFieldText(editVehMakeField),
+          safeFieldText(editVehModelField),
+          safeFieldText(editVehYearField),
+          safeFieldText(editVehMileageField));
+    }
+    if ("FASHION".equals(cat)) {
+      return SellerDashboardController.buildFashionAttributes(
+          safeFieldText(editFashionBrandField),
+          safeFieldText(editFashionSizeField),
+          safeFieldText(editFashionMaterialField));
+    }
+    if ("COLLECTIBLE".equals(cat)) {
+      return SellerDashboardController.buildCollectibleAttributes(
+          safeFieldText(editColOriginField),
+          safeFieldText(editColYearField),
+          safeFieldText(editColRarityField));
+    }
+    return Collections.emptyMap();
+  }
+
+  private static void setNodeVisible(javafx.scene.Node node, boolean visible) {
+    if (node != null) {
+      node.setVisible(visible);
+      node.setManaged(visible);
+    }
+  }
+
+  private static void setFieldText(TextField field, Object value) {
+    if (field != null && value != null) {
+      field.setText(value.toString().trim());
+    }
+  }
+
+  private static String safeFieldText(TextField field) {
+    return (field != null && field.getText() != null) ? field.getText().trim() : "";
+  }
+
+  private static String formatNumericAttr(Object value) {
+    if (value == null) {
+      return "";
+    }
+    if (value instanceof Number n) {
+      return String.valueOf(n.intValue());
+    }
+    String raw = value.toString().trim();
+    if (raw.endsWith(".0")) {
+      return raw.substring(0, raw.length() - 2);
+    }
+    return raw;
   }
 
   /**

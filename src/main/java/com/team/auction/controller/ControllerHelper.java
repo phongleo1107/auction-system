@@ -4,7 +4,9 @@ import com.team.auction.model.entity.Art;
 import com.team.auction.model.entity.Auction;
 import com.team.auction.model.entity.AutoBid;
 import com.team.auction.model.entity.BidTransaction;
+import com.team.auction.model.entity.Collectible;
 import com.team.auction.model.entity.Electronics;
+import com.team.auction.model.entity.Fashion;
 import com.team.auction.model.entity.Item;
 import com.team.auction.model.entity.User;
 import com.team.auction.model.entity.Vehicle;
@@ -206,7 +208,9 @@ final class ControllerHelper {
         map.put("condition", item.getCondition() != null ? item.getCondition().name() : null);
         map.put("startingPrice", item.getStartingPrice());
         map.put("attributes", extractItemAttributes(item));
-        String imageUrl = itemManager.getImageUrl(item.getId());
+        String imageUrl = item.getImageUrl() != null
+            ? item.getImageUrl()
+            : itemManager.getImageUrl(item.getId());
         if (imageUrl != null) {
           map.put("imageUrl", imageUrl);
         }
@@ -232,11 +236,12 @@ final class ControllerHelper {
     map.put("category", item.getCategory() != null ? item.getCategory().name() : null);
     map.put("condition", item.getCondition() != null ? item.getCondition().name() : null);
     map.put("attributes", extractItemAttributes(item));
-    if (itemManager != null && item.getId() != null) {
-      String imageUrl = itemManager.getImageUrl(item.getId());
-      if (imageUrl != null) {
-        map.put("imageUrl", imageUrl);
-      }
+    String imageUrl = item.getImageUrl();
+    if (imageUrl == null && itemManager != null && item.getId() != null) {
+      imageUrl = itemManager.getImageUrl(item.getId());
+    }
+    if (imageUrl != null) {
+      map.put("imageUrl", imageUrl);
     }
     return map;
   }
@@ -257,6 +262,14 @@ final class ControllerHelper {
       attrs.put(ItemFactory.ATTR_MODEL, vehicle.getModel());
       attrs.put(ItemFactory.ATTR_YEAR, vehicle.getYear());
       attrs.put(ItemFactory.ATTR_MILEAGE_KM, vehicle.getMileageKm());
+    } else if (item instanceof Fashion fashion) {
+      attrs.put(ItemFactory.ATTR_BRAND, fashion.getBrand());
+      attrs.put(ItemFactory.ATTR_SIZE, fashion.getSize());
+      attrs.put(ItemFactory.ATTR_MATERIAL, fashion.getMaterial());
+    } else if (item instanceof Collectible collectible) {
+      attrs.put(ItemFactory.ATTR_ORIGIN, collectible.getOrigin());
+      attrs.put(ItemFactory.ATTR_YEAR, collectible.getYear());
+      attrs.put(ItemFactory.ATTR_RARITY, collectible.getRarity());
     }
     return attrs;
   }

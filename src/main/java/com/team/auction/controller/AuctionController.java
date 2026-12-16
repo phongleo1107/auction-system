@@ -7,6 +7,7 @@ import com.team.auction.model.enums.AuctionStatus;
 import com.team.auction.model.enums.ItemCategory;
 import com.team.auction.model.enums.ItemCondition;
 import com.team.auction.model.enums.UserStatus;
+import com.team.auction.model.exception.AuctionException;
 import com.team.auction.model.exception.AuthenticationException;
 import com.team.auction.protocol.ActionType;
 import com.team.auction.protocol.Request;
@@ -84,6 +85,43 @@ public class AuctionController {
       }
       return Response.success(action, "Tạo sản phẩm thành công",
           ControllerHelper.toItemMap(item, itemManager), requestId);
+    } catch (Exception e) {
+      return Response.error(action, ControllerHelper.errorMessage(e), requestId);
+    }
+  }
+
+  /** Mục tiêu: Cập nhật tên, mô tả và thuộc tính sản phẩm bởi chính người bán sở hữu sản phẩm. */
+  public Response updateItem(Request request, Session session) {
+    String action = ActionType.UPDATE_ITEM.name();
+    String requestId = ControllerHelper.requestId(request);
+    try {
+      String sellerId = ControllerHelper.requireAuthenticatedUserId(session);
+      requireActiveSeller(sellerId);
+      Map<String, Object> data = ControllerHelper.dataOf(request);
+      String itemId = ControllerHelper.getOptionalString(data, "itemId");
+      if (itemId == null || itemId.isBlank()) {
+        String auctionId = ControllerHelper.getOptionalString(data, "auctionId");
+        if (auctionId != null && !auctionId.isBlank()) {
+          Auction auction = auctionManager.findById(auctionId)
+              .orElseThrow(() -> new AuctionException("Không tìm thấy phiên đấu giá: " + auctionId));
+          itemId = auction.getItemId();
+        }
+      }
+      if (itemId == null || itemId.isBlank()) {
+        throw new AuctionException("Thiếu mã sản phẩm (itemId)");
+      }
+      String name = ControllerHelper.getRequiredString(data, "name", "name");
+      String description = ControllerHelper.getOptionalString(data, "description");
+      Map<String, Object> attributes = new HashMap<>(ControllerHelper.getOptionalMap(data, "attributes"));
+      for (String key : List.of("brand", "model", "warrantyMonths", "artist", "yearCreated",
+          "medium", "make", "year", "mileageKm", "size", "material", "origin", "rarity")) {
+        if (!attributes.containsKey(key) && data.containsKey(key)) {
+          attributes.put(key, data.get(key));
+        }
+      }
+      Item updated = itemManager.updateItem(itemId, sellerId, name, description, attributes);
+      return Response.success(action, "Cập nhật sản phẩm thành công",
+          ControllerHelper.toItemMap(updated, itemManager), requestId);
     } catch (Exception e) {
       return Response.error(action, ControllerHelper.errorMessage(e), requestId);
     }

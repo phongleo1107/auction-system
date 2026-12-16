@@ -424,6 +424,13 @@ public class ProfileController {
       setLabelMessage(topUpMessageLabel, "Số tiền nạp phải lớn hơn 0!", true);
       return;
     }
+    if (amount.compareTo(com.team.auction.service.UserManager.MAX_BALANCE) > 0) {
+      setLabelMessage(
+          topUpMessageLabel,
+          "Số tiền nạp quá lớn! Tối đa cho phép là 9,999,999,999,999,999 VNĐ.",
+          true);
+      return;
+    }
 
     ClientModel model = ClientModel.getInstance();
     if (!model.isConnected()) {

@@ -20,9 +20,9 @@ Tài liệu tổng hợp các lỗi còn tồn đọng (bao gồm các đầu vi
 
 ### Lỗi / Đầu việc cần vá
 
-- [ ] **[P0 - Nghiêm trọng] [Lưu trữ MySQL] Chuyển tầng lưu trữ sang MySQL qua JDBC (`persistence/db/`, `Jdbc*Dao`, `Service`):**
-  - Thêm `mysql-connector-j` vào `pom.xml`, xây dựng `DatabaseConnection` (an toàn đa luồng, không dùng chung 1 `Connection` static) và 5 lớp `Jdbc*Dao`.
-  - Gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`tryReserve`, `release`, `placeBid`, `OUTBID`, `addRevenue`, `payAuction`, `forfeitAuction`), bọc Transaction khi đặt giá.
+- [x] **[P0 - Nghiêm trọng] [Lưu trữ MySQL] Chuyển tầng lưu trữ sang MySQL qua JDBC (`persistence/db/`, `Jdbc*Dao`, `Service`):**
+  - Đã thêm `mysql-connector-j` vào `pom.xml`, xây dựng `DatabaseConnection` (an toàn đa luồng, `ThreadLocal<Connection>` cho Transaction) và 5 lớp `Jdbc*Dao` (bao gồm `image_url`, thuộc tính `Fashion`/`Collectible` trong `JdbcItemDao` và `step` trong `JdbcAutoBidDao`).
+  - Đã gọi `save/update` xuống MySQL sau mọi thao tác mutate Entity (`tryReserve`, `release`, `placeBid`, `OUTBID`, `addRevenue`, `payAuction`, `forfeitAuction`) và bọc Transaction khi đặt giá/thanh toán.
 
 - [x] **[P0 - Nghiêm trọng] [Hiệu năng / Đa luồng] Lag/đơ hệ thống khi Auto-Bid 900 bước nhảy (`BidManager`, `InMemoryBidTransactionDao`):**
   - Đã thay `CopyOnWriteArrayList` + sort mỗi lần đọc trong `InMemoryBidTransactionDao` bằng danh sách đồng bộ riêng theo từng phiên (ghi $O(1)$, `findLatestByAuctionId` $O(1)$, chỉ sort khi mốc thời gian lệch thứ tự).

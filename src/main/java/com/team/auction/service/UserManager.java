@@ -23,6 +23,8 @@ import java.util.regex.Pattern;
 public final class UserManager {
 
   private static final int MIN_PASSWORD_LENGTH = 6;
+  /** Giới hạn số dư tối đa khớp kiểu DECIMAL(18, 2) của cột users.balance trong MySQL. */
+  public static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999999999.99");
   private static final Pattern EMAIL_PATTERN =
       Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
@@ -137,13 +139,22 @@ public final class UserManager {
     if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new AuctionException("Số tiền nạp phải lớn hơn 0");
     }
+    if (amount.compareTo(MAX_BALANCE) > 0) {
+      throw new AuctionException(
+          "Số tiền nạp quá lớn (tổng số dư tối đa cho phép là 9,999,999,999,999,999 VNĐ)");
+    }
     User user = requireUser(userId);
     synchronized (user) {
       if (user.getStatus() == UserStatus.BANNED) {
         throw new AuthenticationException("Tài khoản đã bị khóa");
       }
       BigDecimal current = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
-      user.setBalance(current.add(amount));
+      BigDecimal updatedBalance = current.add(amount);
+      if (updatedBalance.compareTo(MAX_BALANCE) > 0) {
+        throw new AuctionException(
+            "Tổng số dư sau khi nạp vượt quá giới hạn tối đa (9,999,999,999,999,999 VNĐ)");
+      }
+      user.setBalance(updatedBalance);
     }
     userDao.save(user);
   }

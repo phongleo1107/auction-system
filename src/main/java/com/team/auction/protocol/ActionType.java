@@ -14,6 +14,7 @@ public enum ActionType {
   UPDATE_PASSWORD,
   TOP_UP,
   CREATE_ITEM,
+  UPDATE_ITEM,
   MY_ITEMS,
   LIST_AUCTIONS,
   GET_AUCTION,
